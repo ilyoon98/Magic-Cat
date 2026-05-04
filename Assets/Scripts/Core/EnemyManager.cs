@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 using System.Collections.Generic;
 
 public class EnemyManager : MonoBehaviour
@@ -6,6 +7,12 @@ public class EnemyManager : MonoBehaviour
     public static EnemyManager Instance { get; private set; }
 
     private List<EnemyUnit> activeEnemies = new List<EnemyUnit>();
+
+    /// <summary>
+    /// MapClear 체크 대기 중 여부.
+    /// 여러 적이 동시에 사망해도 체크는 1회만 실행.
+    /// </summary>
+    private bool _mapClearCheckPending = false;
 
     private void Awake()
     {
@@ -22,6 +29,19 @@ public class EnemyManager : MonoBehaviour
     {
         activeEnemies.Remove(enemy);
         Debug.Log($"[EnemyManager] 적 처치. 남은: {activeEnemies.Count}");
+
+        // 1프레임 지연 후 체크 — 슬라임 분열 등 사망 직후 스폰이 완료된 뒤 판정
+        if (activeEnemies.Count == 0 && !_mapClearCheckPending)
+        {
+            _mapClearCheckPending = true;
+            StartCoroutine(CheckMapClearNextFrame());
+        }
+    }
+
+    private IEnumerator CheckMapClearNextFrame()
+    {
+        yield return null; // 이번 프레임의 분열 스폰 등 완료 대기
+        _mapClearCheckPending = false;
 
         if (activeEnemies.Count == 0)
             StageManager.Instance?.OnMapCleared();
