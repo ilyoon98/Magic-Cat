@@ -134,11 +134,21 @@ public class BlackWhitePlayerUnit : PlayerUnit
             if (captured == null || !captured.IsAlive) return;
 
             EffectManager.Instance?.PlayFireHit(captured.transform.position);
+
+            // 체인 순서 보장: OnDeath의 즉시 분열을 억제하고 체인 이후 분열
+            captured.PrepareForChainKill();
             captured.TakeDamage(self.attackDamage);
 
-            // 처치 시 인접 적에게 튕김
             if (!captured.IsAlive)
+            {
+                // 처치 시 인접 적에게 튕김 → 이후 분열 (SmallSlime이 체인에 맞지 않음)
                 self.ChainKillSplash(captured.GridPos);
+                captured.OnAfterChainKill();
+            }
+            else
+            {
+                captured.CancelChainKillPrep(); // 생존 시 플래그 롤백
+            }
         });
 
         // 게이지 충전 (흑 +50)
@@ -146,7 +156,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
         return true;
     }
 
-    /// <summary>처치한 위치 주변 4칸의 살아있는 적에게 데미지 1</summary>
+    /// <summary>처치한 위치 주변 4칸의 살아있는 적에게 평타 데미지 (연쇄 1회만)</summary>
     private void ChainKillSplash(Vector2Int origin)
     {
         Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
@@ -157,7 +167,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
             if (tile == null) continue;
             if (tile.OccupiedUnit is EnemyUnit adj && adj.IsAlive)
             {
-                adj.TakeDamage(1);
+                adj.TakeDamage(attackDamage); // 원본 평타 데미지와 동일, 추가 연쇄 없음
                 EffectManager.Instance?.PlayBlood(adj.transform.position);
                 splashed = true;
             }

@@ -283,6 +283,14 @@ public class EnemyUnit : Unit
         }
     }
 
+    // ── 체인킬 훅 — 흑마법 체인 순서 제어용 ────────────────────────────
+    /// <summary>흑마법 평타가 TakeDamage를 호출하기 직전에 실행 (분열 억제 등 준비)</summary>
+    public virtual void PrepareForChainKill() { }
+    /// <summary>ChainKillSplash 완료 후 실행 (분열 등 사후 처리)</summary>
+    public virtual void OnAfterChainKill() { }
+    /// <summary>TakeDamage 후 생존 시 실행 — PrepareForChainKill 상태 롤백</summary>
+    public virtual void CancelChainKillPrep() { }
+
     // ── 공격 오버라이드 — 킬러 이름 기록 ────────────────────────────────
     public override void Attack(Unit target)
     {

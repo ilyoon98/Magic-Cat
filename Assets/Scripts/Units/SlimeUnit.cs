@@ -8,12 +8,28 @@ using UnityEngine;
 /// </summary>
 public class SlimeUnit : EnemyUnit
 {
+    /// <summary>
+    /// true이면 OnDeath에서 즉시 분열하지 않음.
+    /// 흑마법 체인킬 시 ChainKillSplash 이후 OnAfterChainKill에서 분열.
+    /// </summary>
+    private bool _deferSplit = false;
+
     protected override void Awake() { base.Awake(); }
+
+    // ── 체인킬 훅 오버라이드 ─────────────────────────────────────────────
+    public override void PrepareForChainKill() => _deferSplit = true;
+    public override void CancelChainKillPrep() => _deferSplit = false;
+    public override void OnAfterChainKill()
+    {
+        _deferSplit = false;
+        SpawnSplitSlimes(); // ChainKillSplash 완료 후 분열
+    }
 
     protected override void OnDeath()
     {
-        // 분열 — 소형슬라임 2마리를 인접 빈 칸에 스폰
-        SpawnSplitSlimes();
+        // 흑마법 체인킬 시에는 OnAfterChainKill에서 분열 → 여기선 억제
+        if (!_deferSplit)
+            SpawnSplitSlimes();
         base.OnDeath(); // ClearWarning + EnemyManager 해제 + SetActive(false)
     }
 
