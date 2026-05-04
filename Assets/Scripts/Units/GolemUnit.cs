@@ -2,7 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 
 /// <summary>
-/// 암흑 거인 (보스) — INDEX 6
+/// 골렘 (보스) — INDEX 6
 ///
 /// 3턴 주기 5×5 광역 패턴.
 ///
@@ -14,11 +14,11 @@ using System.Collections.Generic;
 ///
 /// [턴 3 — 공격]
 ///   · 5×5 범위 내 플레이어 → attackDamage(3) 피해
-///   · 5×5 범위 내 벽 → DarkGiant→벽 방향으로 WallManager.LaunchWall
+///   · 5×5 범위 내 벽 → 골렘→벽 방향으로 WallManager.LaunchWall
 ///
 /// 5×5 범위: 상하좌우 각 2칸 (attackRange=2), 마름모 아닌 정사각형
 /// </summary>
-public class DarkGiantUnit : EnemyUnit
+public class GolemUnit : EnemyUnit
 {
     private int giantTurn = 0;
 

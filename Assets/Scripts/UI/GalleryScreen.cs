@@ -591,7 +591,7 @@ public class GalleryScreen : MonoBehaviour
         string[] keys = stage switch
         {
             1 => new[] { "Orc", "Goblin", "Centaur" },
-            2 => new[] { "Slime", "Eyeball", "ShadowHand", "DarkGiant" },
+            2 => new[] { "Slime", "Eyeball", "ShadowHand", "Golem" },
             3 => new string[0], // TODO: 3스테이지 몬스터 미정
             _ => new string[0]
         };
@@ -612,7 +612,7 @@ public class GalleryScreen : MonoBehaviour
         "Slime"      => "슬라임",
         "Eyeball"    => "아이볼",
         "ShadowHand" => "그림자 손",
-        "DarkGiant"  => "암흑 거인",
+        "Golem"      => "골렘",
         _            => key   // 미등록 키는 영문 그대로
     };
 

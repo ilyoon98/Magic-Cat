@@ -181,7 +181,7 @@ public class EnemySpawnManager : MonoBehaviour
             3 => go.GetComponent<CentaurusUnit>()  ?? go.AddComponent<CentaurusUnit>(),  // 돌진 보스
             4 => go.GetComponent<SlimeUnit>()      ?? go.AddComponent<SlimeUnit>(),      // 분열 슬라임
             5 => go.GetComponent<SmallSlimeUnit>() ?? go.AddComponent<SmallSlimeUnit>(), // 소형 슬라임
-            6 => go.GetComponent<DarkGiantUnit>()  ?? go.AddComponent<DarkGiantUnit>(),  // 광역 보스
+            6 => go.GetComponent<GolemUnit>()      ?? go.AddComponent<GolemUnit>(),      // 광역 보스
             7 => go.GetComponent<EyeballUnit>()    ?? go.AddComponent<EyeballUnit>(),    // 레인저
             8 => go.GetComponent<ShadowHandUnit>() ?? go.AddComponent<ShadowHandUnit>(), // 스피더
             _ => go.GetComponent<EnemyUnit>()      ?? go.AddComponent<EnemyUnit>()       // 기본 AI
@@ -300,7 +300,7 @@ public class EnemySpawnManager : MonoBehaviour
         3 => "Centaurus",
         4 => "Slime",
         5 => "SmallSlime",
-        6 => "DarkGiant",
+        6 => "Golem",
         7 => "Eyeball",
         8 => "ShadowHand",
         _ => null,
