@@ -39,6 +39,14 @@ public class Tile : MonoBehaviour
     /// <summary>현재 설정된 하이라이트 타입 (마우스 호버 복원에 사용)</summary>
     public HighlightType CurrentHighlight { get; private set; } = HighlightType.None;
 
+    /// <summary>
+    /// 적 공격 예고 범위에 속하는지를 나타내는 논리 플래그.
+    /// SetHighlight(Danger)→true, SetHighlight(None)→false.
+    /// Attack/Skill/Move 등 미리보기로 덮어써도 값이 유지되므로,
+    /// 미리보기 해제 시 Danger 색상을 안전하게 복원할 수 있음.
+    /// </summary>
+    public bool IsDangerTile { get; private set; } = false;
+
     /// <summary>벽 상태 설정 — true 시 갈색으로 변하고 이동 불가</summary>
     public void SetWall(bool wall)
     {
@@ -48,6 +56,11 @@ public class Tile : MonoBehaviour
 
     public void SetHighlight(HighlightType type)
     {
+        // Danger 논리 플래그: Danger 설정 시 true, None 설정 시 false.
+        // 그 외 타입(Attack/Skill/Move 등 미리보기)은 플래그를 건드리지 않음.
+        if      (type == HighlightType.Danger) IsDangerTile = true;
+        else if (type == HighlightType.None)   IsDangerTile = false;
+
         CurrentHighlight = type;
         if (spriteRenderer == null) return;
         if (IsWall) { spriteRenderer.color = wallColor; return; } // 벽은 항상 갈색

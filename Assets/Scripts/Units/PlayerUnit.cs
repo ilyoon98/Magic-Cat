@@ -34,13 +34,17 @@ public abstract class PlayerUnit : Unit
     /// <summary>평타 도달 거리. 0 = 방향 직선 무제한, 1 = 인접 1칸 등</summary>
     public virtual int AttackReach => 0;
 
-    // ── 턴 시작 시 행동 초기화 ───────────────────────────────────────────
+    // ── 턴 시작 시 행동 초기화 + 쿨타임 1 감소 ────────────────────────────
     public virtual void StartTurn()
     {
         hasMovedThisTurn     = false;
         hasAttackedThisTurn  = false;
         hasUsedSkillThisTurn = false;
         ActionsUsed          = 0;
+
+        // 쿨타임은 행동이 아닌 턴 단위로 감소
+        skill1?.ReduceCooldown(1);
+        skill2?.ReduceCooldown(1);
     }
 
     // ── 이동 ─────────────────────────────────────────────────────────────
@@ -63,8 +67,6 @@ public abstract class PlayerUnit : Unit
         PlaceOnBoard(target);
         hasMovedThisTurn = true;
         ActionsUsed++;
-        skill1?.ReduceCooldown(1);
-        skill2?.ReduceCooldown(1);
         return true;
     }
 
@@ -92,8 +94,6 @@ public abstract class PlayerUnit : Unit
 
         hasAttackedThisTurn = true;
         ActionsUsed++;
-        skill1?.ReduceCooldown(1);
-        skill2?.ReduceCooldown(1);
         return true;
     }
 
@@ -118,8 +118,6 @@ public abstract class PlayerUnit : Unit
 
         hasUsedSkillThisTurn = true;
         ActionsUsed++;
-        skill1?.ReduceCooldown(1);
-        skill2?.ReduceCooldown(1);
         return true;
     }
 
