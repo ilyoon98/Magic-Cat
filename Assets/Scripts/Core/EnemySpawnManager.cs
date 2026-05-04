@@ -195,6 +195,7 @@ public class EnemySpawnManager : MonoBehaviour
         enemy.attackDamage = data.Damage;
         enemy.attackRange  = data.AttackRange;
         enemy.moveSpeed    = data.MoveSpeed;
+        enemy.attackType   = data.AttackType;
 
         // ── 보조 컴포넌트 ─────────────────────────────────────────────────
         if (go.GetComponent<StatusEffectHandler>() == null)

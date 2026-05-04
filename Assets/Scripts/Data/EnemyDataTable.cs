@@ -8,23 +8,34 @@ using UnityEngine;
 /// Resources/Table/Enemy.csv 를 TextAsset으로 로드해 파싱한다.
 ///
 /// Enemy.csv 헤더 (1행):
-///   INDEX, EnemyName, Health, Damage, ATTackRange, MoveSpeed, Type
+///   INDEX, EnemyName, Health, AttackType, ATTackRange, Damage, MoveSpeed, Type
 ///
+/// AttackType: Strike(기본) / Diamond
 /// Type 열: "Boss" 이면 IsBoss=true, 그 외("Nomal" 등) false
 /// INDEX는 연속이 아닐 수 있음 (예: 1,2,3,4,6 — 5번 없음)
 /// </summary>
 public static class EnemyDataTable
 {
+    // ── 공격 타입 ─────────────────────────────────────────────────────────
+    public enum AttackType
+    {
+        /// <summary>직선 공격 — 플레이어 방향 직선상 첫 번째 대상</summary>
+        Strike,
+        /// <summary>마름모 범위 공격 — 맨해튼 거리 N 이내 모든 대상</summary>
+        Diamond,
+    }
+
     // ── 데이터 구조체 ─────────────────────────────────────────────────────
     public struct EnemyData
     {
-        public int    Index;
-        public string Name;
-        public int    HP;
-        public int    Damage;
-        public int    AttackRange;
-        public int    MoveSpeed;
-        public bool   IsBoss;
+        public int        Index;
+        public string     Name;
+        public int        HP;
+        public int        Damage;
+        public int        AttackRange;
+        public int        MoveSpeed;
+        public bool       IsBoss;
+        public AttackType AttackType;
     }
 
     // ── 내부 테이블 (지연 초기화) ─────────────────────────────────────────
@@ -83,13 +94,14 @@ public static class EnemyDataTable
 
         // 헤더에서 열 인덱스 검색 (대소문자 무시)
         string[] header = rows[0];
-        int cIdx   = FindCol(header, "INDEX");
-        int cName  = FindCol(header, "EnemyName");
-        int cHP    = FindCol(header, "Health");
-        int cDmg   = FindCol(header, "Damage");
-        int cRange = FindCol(header, "ATTackRange");   // CSV 오타 그대로
-        int cSpeed = FindCol(header, "MoveSpeed");
-        int cType  = FindCol(header, "Type");
+        int cIdx        = FindCol(header, "INDEX");
+        int cName       = FindCol(header, "EnemyName");
+        int cHP         = FindCol(header, "Health");
+        int cDmg        = FindCol(header, "Damage");
+        int cRange      = FindCol(header, "ATTackRange");   // CSV 오타 그대로
+        int cSpeed      = FindCol(header, "MoveSpeed");
+        int cType       = FindCol(header, "Type");
+        int cAtkType    = FindCol(header, "AttackType");    // Strike / Diamond
 
         if (cIdx < 0 || cName < 0)
         {
@@ -108,13 +120,14 @@ public static class EnemyDataTable
             {
                 Index       = idx,
                 Name        = Get(row, cName),
-                HP          = GetInt(row, cHP,    1),
-                Damage      = GetInt(row, cDmg,   1),
-                AttackRange = GetInt(row, cRange,  1),
-                MoveSpeed   = GetInt(row, cSpeed,  1),
+                HP          = GetInt(row, cHP,   1),
+                Damage      = GetInt(row, cDmg,  1),
+                AttackRange = GetInt(row, cRange, 1),
+                MoveSpeed   = GetInt(row, cSpeed, 1),
                 // "Boss" 외에는 false (CSV 오타 "Nomal" 포함)
                 IsBoss      = string.Equals(Get(row, cType), "Boss",
-                                  StringComparison.OrdinalIgnoreCase)
+                                  StringComparison.OrdinalIgnoreCase),
+                AttackType  = ParseAttackType(Get(row, cAtkType)),
             };
             _table[idx] = d;
         }
@@ -124,6 +137,11 @@ public static class EnemyDataTable
     }
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
+
+    private static AttackType ParseAttackType(string s) =>
+        string.Equals(s.Trim(), "Diamond", StringComparison.OrdinalIgnoreCase)
+            ? AttackType.Diamond
+            : AttackType.Strike; // 기본값: Strike
 
     private static int FindCol(string[] header, string name)
     {

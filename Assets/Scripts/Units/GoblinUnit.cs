@@ -42,8 +42,8 @@ public class GoblinUnit : EnemyUnit
             return;
         }
 
-        // ③ 플레이어가 사거리 밖 → 최대 2칸 이동
-        var path = ComputeMovePath(player, maxSteps: 2);
+        // ③ 플레이어가 사거리 밖 → moveSpeed칸 이동 (테이블 값 사용)
+        var path = ComputeMovePath(player, maxSteps: moveSpeed);
         if (path.Count == 0) return;
 
         // ── 최종 목적지를 즉시 선점 ─────────────────────────────────────

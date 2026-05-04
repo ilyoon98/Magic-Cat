@@ -39,8 +39,8 @@ public class ShadowHandUnit : EnemyUnit
             return;
         }
 
-        // ③ 사거리 밖 → 최대 2칸 이동 (스피더)
-        var path = ComputeMovePath(player, maxSteps: 2);
+        // ③ 사거리 밖 → moveSpeed칸 이동 (테이블 값 사용)
+        var path = ComputeMovePath(player, maxSteps: moveSpeed);
         if (path.Count == 0) return;
 
         Vector2Int originalPos = GridPos;

@@ -18,7 +18,8 @@ using System.Collections.Generic;
 /// </summary>
 public class EnemyUnit : Unit
 {
-    [HideInInspector] public int moveSpeed = 1;
+    [HideInInspector] public int moveSpeed  = 1;
+    [HideInInspector] public EnemyDataTable.AttackType attackType = EnemyDataTable.AttackType.Strike;
 
     protected bool willAttackNextTurn = false;
 
@@ -57,12 +58,11 @@ public class EnemyUnit : Unit
             willAttackNextTurn = false;
             GameUI.Instance?.ShowNotify($"⚠ {name} 공격!", 1.0f);
 
-            // 사거리 확인 후 범위 안에 있을 때만 이펙트·데미지 처리
             if (IsInAttackRange(player))
             {
                 Vector3 targetPos = BoardManager.Instance.GridToWorld(player.GridPos);
                 EffectManager.Instance?.PlayAttack(targetPos);
-                Attack(player);
+                PerformAttack(player);
             }
             return;
         }
@@ -82,6 +82,37 @@ public class EnemyUnit : Unit
             if (tile != null && !tile.IsOccupied && !tile.IsWall)
                 PlaceOnBoard(next.Value);
         }
+    }
+
+    /// <summary>
+    /// AttackType에 따른 공격 실행.
+    ///   Strike  : 기존 Attack(player) — 직선 단일 대상
+    ///   Diamond : 맨해튼 범위 내 모든 대상에게 데미지 (현재 플레이어 1명이므로 동일)
+    /// </summary>
+    protected virtual void PerformAttack(PlayerUnit player)
+    {
+        if (attackType == EnemyDataTable.AttackType.Diamond)
+        {
+            // Diamond: 범위 내 대상 전체 피해 (구조 준비 — 현재 플레이어 1명)
+            if (IsInDiamondRange(player))
+            {
+                GameManager.LastKillerName = gameObject.name.Replace(" ", "");
+                player.TakeDamage(attackDamage);
+            }
+        }
+        else
+        {
+            // Strike: 기존 로직 유지
+            Attack(player);
+        }
+    }
+
+    /// <summary>맨해튼 거리 기반 Diamond 범위 체크</summary>
+    protected bool IsInDiamondRange(Unit target)
+    {
+        int dx = Mathf.Abs(target.GridPos.x - GridPos.x);
+        int dy = Mathf.Abs(target.GridPos.y - GridPos.y);
+        return dx + dy <= attackRange;
     }
 
     // ── 보스 AI ───────────────────────────────────────────────────────────
@@ -135,7 +166,7 @@ public class EnemyUnit : Unit
             {
                 Vector3 targetPos = BoardManager.Instance.GridToWorld(player.GridPos);
                 EffectManager.Instance?.PlayAttack(targetPos);
-                Attack(player);
+                PerformAttack(player);
             }
             return;
         }
@@ -160,18 +191,36 @@ public class EnemyUnit : Unit
         ClearWarning();
         if (!willAttackNextTurn && !bossCharging) return;
 
-        // 4방향 직선으로 attackRange칸까지 표시 (실제 공격 범위와 동일한 직선 방향)
-        Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
-        foreach (var dir in dirs)
+        if (attackType == EnemyDataTable.AttackType.Diamond)
         {
-            for (int i = 1; i <= attackRange; i++)
+            // Diamond: 맨해튼 거리 N 이내 마름모 전체 표시
+            for (int dx = -attackRange; dx <= attackRange; dx++)
+            for (int dy = -attackRange; dy <= attackRange; dy++)
             {
-                Vector2Int pos = GridPos + dir * i;
-                Tile tile = BoardManager.Instance.GetTile(pos);
-                if (tile == null || tile.IsWall) break;
+                if (Mathf.Abs(dx) + Mathf.Abs(dy) > attackRange) continue;
+                if (dx == 0 && dy == 0) continue;
+                Vector2Int pos  = GridPos + new Vector2Int(dx, dy);
+                Tile        tile = BoardManager.Instance.GetTile(pos);
+                if (tile == null || tile.IsWall) continue;
                 tile.SetHighlight(Tile.HighlightType.Danger);
                 warningTiles.Add(pos);
-                if (tile.IsOccupied) break; // 유닛에 막히면 그 너머는 표시 안 함
+            }
+        }
+        else
+        {
+            // Strike: 4방향 직선 표시 (기존 로직 유지)
+            Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+            foreach (var dir in dirs)
+            {
+                for (int i = 1; i <= attackRange; i++)
+                {
+                    Vector2Int pos  = GridPos + dir * i;
+                    Tile        tile = BoardManager.Instance.GetTile(pos);
+                    if (tile == null || tile.IsWall) break;
+                    tile.SetHighlight(Tile.HighlightType.Danger);
+                    warningTiles.Add(pos);
+                    if (tile.IsOccupied) break;
+                }
             }
         }
     }
