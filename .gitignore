@@ -24,3 +24,13 @@ Thumbs.db
 *.mdb
 *.opendb
 *.VC.db
+
+# 에디터 비정상 종료 시 Unity가 만드는 씬 백업 — 저장소에 들어갈 물건이 아님
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta
+
+# 작업용 참고 이미지 — 저장소·빌드에 포함하지 않는다.
+# 주의: Resources/ 아래에 있으면 코드에서 참조하지 않아도 빌드에 통째로 번들링된다.
+#       실질적인 해결은 무시가 아니라 Assets/Resources/ 밖으로 옮기는 것.
+/[Aa]ssets/[Rr]esources/초상화참고자료/
+/[Aa]ssets/[Rr]esources/초상화참고자료.meta
