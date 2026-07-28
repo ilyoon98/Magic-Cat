@@ -116,7 +116,7 @@ public class DarkGiantUnit : EnemyUnit
                 Tile        tile = BoardManager.Instance.GetTile(pos);
                 if (tile == null || tile.IsWall) continue;
 
-                tile.SetHighlight(Tile.HighlightType.Danger);
+                tile.SetDanger(true);
                 aoeDangerTiles.Add(pos);
             }
         }
@@ -126,7 +126,7 @@ public class DarkGiantUnit : EnemyUnit
     private void ClearAoeDanger()
     {
         foreach (var pos in aoeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.None);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         aoeDangerTiles.Clear();
     }
 
@@ -135,7 +135,7 @@ public class DarkGiantUnit : EnemyUnit
         base.RefreshWarning();
         // 경고 턴(% 3 == 2) 이후 리프레시 시 Danger 재표시
         foreach (var pos in aoeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.Danger);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
     }
 
     protected override void OnDeath()

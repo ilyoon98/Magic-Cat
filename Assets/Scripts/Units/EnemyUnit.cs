@@ -163,15 +163,17 @@ public class EnemyUnit : Unit
         // 실제 공격 판정(IsInAttackRange)과 같은 목록을 그대로 칠한다 — 예고와 판정이 어긋날 수 없다.
         foreach (var pos in GetAttackableTiles())
         {
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.Danger);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
             warningTiles.Add(pos);
         }
     }
 
     public virtual void ClearWarning()
     {
+        // SetDanger(false)는 현재 하이라이트를 유지한 채 예고만 걷어낸다.
+        // (예전처럼 SetHighlight(None)을 쓰면 이동 범위 표시까지 같이 지워졌다)
         foreach (var pos in warningTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.None);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         warningTiles.Clear();
     }
 

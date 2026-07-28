@@ -68,9 +68,8 @@ public class PlayerInputController : MonoBehaviour
         {
             Vector2Int pos = player.GridPos + dir;
             var tile = BoardManager.Instance.GetTile(pos);
-            // Danger(적 공격 예고) 타일은 이동 하이라이트로 덮지 않음
-            if (tile != null && !tile.IsOccupied
-                && tile.CurrentHighlight != Tile.HighlightType.Danger)
+            // Danger(적 공격 예고) 타일은 이동 하이라이트로 덮지 않음 — 위험 정보가 우선
+            if (tile != null && !tile.IsOccupied && !tile.IsDanger)
             {
                 tile.SetHighlight(Tile.HighlightType.Move);
                 moveTiles.Add(pos);
@@ -81,13 +80,18 @@ public class PlayerInputController : MonoBehaviour
     private void ClearMoveHighlight()
     {
         foreach (var pos in moveTiles)
-        {
-            var t = BoardManager.Instance.GetTile(pos);
-            // Danger 타일은 이동 하이라이트 해제 시에도 건드리지 않음
-            if (t != null && t.CurrentHighlight != Tile.HighlightType.Danger)
-                t.SetHighlight(Tile.HighlightType.None);
-        }
+            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.None);
         moveTiles.Clear();
+    }
+
+    /// <summary>
+    /// 미리보기를 걷어낸 뒤 되돌릴 기본 하이라이트.
+    /// 공격 예고는 Tile.IsDanger 레이어가 따로 들고 있으므로 None만 돌려주면
+    /// Tile이 알아서 빨간색으로 렌더한다 — 여기서 신경 쓸 것은 이동 범위뿐이다.
+    /// </summary>
+    private Tile.HighlightType BaseHighlight(Vector2Int pos)
+    {
+        return moveTiles.Contains(pos) ? Tile.HighlightType.Move : Tile.HighlightType.None;
     }
 
     private void OnDestroy()
@@ -224,15 +228,10 @@ public class PlayerInputController : MonoBehaviour
                 bool isEnemy = prevTile.IsOccupied && prevTile.OccupiedUnit is EnemyUnit;
                 prevTile.SetHighlight(isEnemy ? Tile.HighlightType.Attack : Tile.HighlightType.Skill);
             }
-            else if (prevTile.CurrentHighlight == Tile.HighlightType.Danger)
-            {
-                // Danger(적 공격 예고) 하이라이트는 마우스 이탈 시 건드리지 않음
-            }
             else
             {
-                prevTile.SetHighlight(moveTiles.Contains(lastHover)
-                    ? Tile.HighlightType.Move
-                    : Tile.HighlightType.None);
+                // 공격 예고는 Tile.IsDanger가 들고 있으므로 여기서 따로 지킬 필요가 없다
+                prevTile.SetHighlight(BaseHighlight(lastHover));
             }
         }
 
@@ -242,9 +241,9 @@ public class PlayerInputController : MonoBehaviour
             bool cheatTp = CheatManager.Instance != null && CheatManager.Instance.TeleportMode;
             if (cheatTp && !cur.IsOccupied)
                 cur.SetHighlight(Tile.HighlightType.Selected);
-            else if (cur.CurrentHighlight == Tile.HighlightType.Danger)
+            else if (cur.IsDanger)
             {
-                // Danger(적 공격 예고) 타일은 마우스 진입 시에도 건드리지 않음
+                // 공격 예고 타일은 마우스가 올라와도 덮지 않는다 — 위험 정보가 우선
             }
             else if (isMoveTile)
                 cur.SetHighlight(Tile.HighlightType.Move);
@@ -729,7 +728,7 @@ public class PlayerInputController : MonoBehaviour
     private void ClearTeleportRange()
     {
         foreach (var pos in teleportRangeTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.None);
+            BoardManager.Instance.GetTile(pos)?.SetHighlight(BaseHighlight(pos));
         teleportRangeTiles.Clear();
     }
 
@@ -811,7 +810,8 @@ public class PlayerInputController : MonoBehaviour
         }
         else
         {
-            GameUI.Instance?.ShowNotify("스킬 사용 불가", 0.7f);
+            // 스킬이 자체 사유를 이미 띄웠으면 그걸 남긴다 (없을 때만 일반 메시지)
+            GameUI.Instance?.ShowNotify("스킬 사용 불가", 0.7f, onlyIfIdle: true);
         }
     }
 
@@ -826,14 +826,16 @@ public class PlayerInputController : MonoBehaviour
 
     private void ClearSkillPreview()
     {
+        // BaseHighlight로 되돌린다 — 공격 예고(IsDanger)와 이동 범위가 함께 복구된다.
+        // 예전엔 무조건 None으로 지워서 위험 표시가 영구히 사라졌다.
         foreach (var pos in previewTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.None);
+            BoardManager.Instance.GetTile(pos)?.SetHighlight(BaseHighlight(pos));
         previewTiles.Clear();
 
         ClearTeleportRange();
 
         if (lastPreviewTarget.x != -999)
-            BoardManager.Instance.GetTile(lastPreviewTarget)?.SetHighlight(Tile.HighlightType.None);
+            BoardManager.Instance.GetTile(lastPreviewTarget)?.SetHighlight(BaseHighlight(lastPreviewTarget));
 
         lastPreviewDir    = Vector2Int.zero;
         lastPreviewTarget = new Vector2Int(-999, -999);
@@ -898,15 +900,7 @@ public class PlayerInputController : MonoBehaviour
     private void ClearAttackPreview()
     {
         foreach (var pos in attackPreviewTiles)
-        {
-            var tile = BoardManager.Instance.GetTile(pos);
-            if (tile == null) continue;
-            // Danger 타일은 공격 미리보기 해제 시에도 건드리지 않음
-            if (tile.CurrentHighlight == Tile.HighlightType.Danger) continue;
-            tile.SetHighlight(moveTiles.Contains(pos)
-                ? Tile.HighlightType.Move
-                : Tile.HighlightType.None);
-        }
+            BoardManager.Instance.GetTile(pos)?.SetHighlight(BaseHighlight(pos));
         attackPreviewTiles.Clear();
         lastAttackPreviewDir   = Vector2Int.zero;
         // 다음 프레임에 백모드 미리보기 재빌드 허용 (적이 죽으면 목록이 바뀌므로)
@@ -915,7 +909,7 @@ public class PlayerInputController : MonoBehaviour
 
     private void ClearHoverHighlight()
     {
-        BoardManager.Instance.GetTile(lastHover)?.SetHighlight(Tile.HighlightType.None);
+        BoardManager.Instance.GetTile(lastHover)?.SetHighlight(BaseHighlight(lastHover));
         lastHover = new Vector2Int(-1, -1);
     }
 

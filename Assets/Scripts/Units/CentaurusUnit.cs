@@ -82,7 +82,7 @@ public class CentaurusUnit : EnemyUnit
             Tile tile = BoardManager.Instance.GetTile(pos);
             if (tile == null || tile.IsWall) break;
 
-            tile.SetHighlight(Tile.HighlightType.Danger);
+            tile.SetDanger(true);
             chargeDangerTiles.Add(pos);
 
             if (pos == player.GridPos) break;
@@ -209,7 +209,7 @@ public class CentaurusUnit : EnemyUnit
     private void ClearChargeDanger()
     {
         foreach (var pos in chargeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.None);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         chargeDangerTiles.Clear();
     }
 
@@ -218,7 +218,7 @@ public class CentaurusUnit : EnemyUnit
     {
         base.RefreshWarning();
         foreach (var pos in chargeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.Danger);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
     }
 
     protected override void OnDeath()
