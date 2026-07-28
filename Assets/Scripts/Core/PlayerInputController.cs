@@ -27,6 +27,8 @@ public class PlayerInputController : MonoBehaviour
 
     private int        pendingSkillIndex  = 0;
     private Vector2Int pendingAttackDir   = Vector2Int.zero; // AttackPending 상태의 현재 방향
+    // 백마법 모드처럼 방향이 아닌 절대 좌표로 대상을 지정하는 경우에만 값이 들어간다.
+    private Vector2Int? pendingAttackTarget = null;
 
     // ── 미리보기 타일 목록 ────────────────────────────────────────────────
     private readonly List<Vector2Int> previewTiles       = new List<Vector2Int>();
@@ -37,6 +39,8 @@ public class PlayerInputController : MonoBehaviour
     private Vector2Int lastPreviewDir       = Vector2Int.zero;
     private Vector2Int lastPreviewTarget    = new Vector2Int(-999, -999);
     private Vector2Int lastAttackPreviewDir = Vector2Int.zero;
+    // 백마법 모드 미리보기는 방향과 무관하므로 dir이 아닌 별도 플래그로 중복 빌드를 막는다.
+    private bool       whiteEnemyPreviewBuilt = false;
     private Vector2Int lastHover            = new Vector2Int(-1, -1);
 
     public void Init(PlayerUnit p)
@@ -176,23 +180,20 @@ public class PlayerInputController : MonoBehaviour
         bool isMoveTile = moveTiles.Contains(hover);
         bool canShowAtk = player.CanAttack && !isMoveTile;
 
-        // 백마법 모드: 맵 전체 타일 하이라이트 (사거리 무제한)
+        // 백마법 모드: 사거리 무제한 — 맵 위의 모든 적을 대상으로 표시
         bool isWhiteMode = player is BlackWhitePlayerUnit bwHov
             && bwHov.CurrentMode == BlackWhitePlayerUnit.Mode.White;
 
-        // 전체 맵 하이라이트 완료 여부 추적용 센티넬
-        var whiteMapSentinel = new Vector2Int(-998, -998);
-
-        if (canShowAtk && isWhiteMode)
+        // 방향과 무관한 미리보기라 isMoveTile 여부로 지웠다 그렸다 하지 않는다.
+        // (이동 범위 하이라이트와 대상이 겹치지 않으므로 동시에 유지 가능)
+        if (isWhiteMode && player.CanAttack)
         {
-            // 아직 전체 맵 하이라이트를 안 그렸으면 한 번만 그림
-            if (lastAttackPreviewDir != whiteMapSentinel)
+            if (!whiteEnemyPreviewBuilt)
             {
                 ClearAttackPreview();
-                BuildWhiteModeFullMapPreview();
-                lastAttackPreviewDir = whiteMapSentinel;
+                BuildWhiteModeEnemyPreview();
+                whiteEnemyPreviewBuilt = true;
             }
-            // 마우스 이하 hover 처리는 하단 lastHover 로직에서 담당
         }
         else if (canShowAtk && !isWhiteMode)
         {
@@ -337,8 +338,9 @@ public class PlayerInputController : MonoBehaviour
         ClearHoverHighlight();
         lastAttackPreviewDir = Vector2Int.zero;
 
-        state            = InputState.AttackPending;
-        pendingAttackDir = dir;
+        state               = InputState.AttackPending;
+        pendingAttackDir    = dir;
+        pendingAttackTarget = null; // 방향 기반 — 절대 좌표 대상 없음
 
         BuildAttackPreview(dir);
         lastAttackPreviewDir = dir;
@@ -353,8 +355,9 @@ public class PlayerInputController : MonoBehaviour
         ClearMoveHighlight();
         ClearHoverHighlight();
 
-        state            = InputState.AttackPending;
-        pendingAttackDir = enemyPos - player.GridPos; // 선택된 적의 상대 위치 저장
+        state               = InputState.AttackPending;
+        pendingAttackDir    = Vector2Int.zero; // 사거리 무제한이라 방향 개념이 없음
+        pendingAttackTarget = enemyPos;        // 선택된 적의 절대 좌표
 
         // 선택된 적 타일을 노란색(Selected)으로 표시
         var tile = BoardManager.Instance.GetTile(enemyPos);
@@ -401,10 +404,9 @@ public class PlayerInputController : MonoBehaviour
             if (player is BlackWhitePlayerUnit bwCancel
                 && bwCancel.CurrentMode == BlackWhitePlayerUnit.Mode.White)
             {
-                Vector2Int clickedPos     = GetMouseGridPos();
-                Vector2Int selectedEnemy  = player.GridPos + pendingAttackDir;
+                Vector2Int clickedPos = GetMouseGridPos();
 
-                if (clickedPos == selectedEnemy)
+                if (pendingAttackTarget.HasValue && clickedPos == pendingAttackTarget.Value)
                 {
                     // 같은 적 재클릭 → 확정
                     ConfirmAttack();
@@ -470,14 +472,14 @@ public class PlayerInputController : MonoBehaviour
 
     private void ConfirmAttack()
     {
-        Vector2Int dir = pendingAttackDir;
-        ClearAttackPreview();
-        state            = InputState.Normal;
-        pendingAttackDir = Vector2Int.zero;
-
-        // 백마법 모드: 저장된 선택 적 위치 사용 (player.GridPos + dir = 선택한 적 GridPos)
+        // 백마법 모드: 선택해 둔 적의 절대 좌표를 그대로 사용 (사거리 무제한)
         // 일반 모드: 플레이어 위치 + 방향 = 공격 목표
-        Vector2Int targetPos = player.GridPos + dir;
+        Vector2Int targetPos = pendingAttackTarget ?? (player.GridPos + pendingAttackDir);
+
+        ClearAttackPreview();
+        state               = InputState.Normal;
+        pendingAttackDir    = Vector2Int.zero;
+        pendingAttackTarget = null;
 
         if (player.TryAttackToward(targetPos))
             turnManager.OnPlayerActed();
@@ -488,8 +490,9 @@ public class PlayerInputController : MonoBehaviour
     private void CancelAttackPending(bool silent = false)
     {
         ClearAttackPreview();
-        state            = InputState.Normal;
-        pendingAttackDir = Vector2Int.zero;
+        state                = InputState.Normal;
+        pendingAttackDir     = Vector2Int.zero;
+        pendingAttackTarget  = null;
         lastAttackPreviewDir = Vector2Int.zero;
 
         if (!silent)
@@ -840,20 +843,23 @@ public class PlayerInputController : MonoBehaviour
     // 공통 유틸
     // ═══════════════════════════════════════════════════════════════════════
 
-    /// <summary>백마법 모드: 플레이어 타일 제외 맵 전체 비벽 타일 하이라이트.</summary>
-    private void BuildWhiteModeFullMapPreview()
+    /// <summary>
+    /// 백마법 모드: 사거리 무제한 — 맵 위의 모든 적 타일을 공격 대상으로 표시.
+    /// 빈 칸은 실제로 선택할 수 없으므로(HandleFirstClickAttack) 칠하지 않는다.
+    /// </summary>
+    private void BuildWhiteModeEnemyPreview()
     {
         int w = BoardManager.Instance.Width;
         int h = BoardManager.Instance.Height;
         for (int x = 0; x < w; x++)
         for (int y = 0; y < h; y++)
         {
-            var pos = new Vector2Int(x, y);
-            if (pos == player.GridPos) continue;
+            var pos  = new Vector2Int(x, y);
             var tile = BoardManager.Instance.GetTile(pos);
-            if (tile == null || tile.IsWall) continue;
-            bool isEnemy = tile.IsOccupied && tile.OccupiedUnit is EnemyUnit;
-            tile.SetHighlight(isEnemy ? Tile.HighlightType.Attack : Tile.HighlightType.Skill);
+            if (tile == null || !tile.IsOccupied) continue;
+            if (!(tile.OccupiedUnit is EnemyUnit)) continue;
+
+            tile.SetHighlight(Tile.HighlightType.Attack);
             attackPreviewTiles.Add(pos);
         }
     }
@@ -902,8 +908,9 @@ public class PlayerInputController : MonoBehaviour
                 : Tile.HighlightType.None);
         }
         attackPreviewTiles.Clear();
-        // 전체맵 sentinel도 초기화 → 다음 프레임에 백모드 미리보기 재빌드 허용
-        lastAttackPreviewDir = Vector2Int.zero;
+        lastAttackPreviewDir   = Vector2Int.zero;
+        // 다음 프레임에 백모드 미리보기 재빌드 허용 (적이 죽으면 목록이 바뀌므로)
+        whiteEnemyPreviewBuilt = false;
     }
 
     private void ClearHoverHighlight()

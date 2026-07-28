@@ -10,6 +10,8 @@ public class GameManager : MonoBehaviour
     public enum GameState { Idle, PlayerTurn, EnemyTurn, MapClear, GameOver, Paused }
     public GameState CurrentState    { get; private set; } = GameState.Idle;
     private GameState stateBeforePause;
+    /// <summary>일시정지 중에 상태 전환이 유예되었는가 (Resume 시 부수효과 실행 여부 판단)</summary>
+    private bool      pendingStateChange;
 
     [Header("References")]
     public BoardManager boardManager;
@@ -38,19 +40,46 @@ public class GameManager : MonoBehaviour
     public void Pause()
     {
         if (CurrentState == GameState.Paused || CurrentState == GameState.Idle) return;
-        stateBeforePause = CurrentState;
-        CurrentState = GameState.Paused;
+        stateBeforePause   = CurrentState;
+        pendingStateChange = false;
+        CurrentState       = GameState.Paused;
     }
 
     public void Resume()
     {
         if (CurrentState != GameState.Paused) return;
-        CurrentState = stateBeforePause;
+
+        GameState target   = stateBeforePause;
+        bool      deferred = pendingStateChange;
+        pendingStateChange = false;
+        CurrentState       = target;
+
+        // 일시정지 중 유예된 전환이 있었을 때만 전환 부수효과를 실행한다.
+        // (메뉴만 열었다 닫은 경우 StartPlayerTurn을 다시 부르면 행동 횟수가 초기화된다)
+        if (deferred)
+        {
+            if      (target == GameState.PlayerTurn) turnManager.StartPlayerTurn();
+            else if (target == GameState.GameOver)   OnGameOver();
+        }
+
         GameUI.Instance?.Refresh();
     }
 
     public void ChangeState(GameState newState)
     {
+        // 이미 게임오버면 무시 — 함정 사망과 적 턴 종료 검사가 모두 OnPlayerDead를
+        // 호출해 게임오버 연출·기록이 두 번 실행되는 것을 막는다.
+        if (CurrentState == GameState.GameOver && newState == GameState.GameOver) return;
+
+        // 일시정지 중 진행된 코루틴이 Paused를 덮어쓰지 않도록,
+        // 복귀 대상만 바꾸고 현재 상태는 Paused로 유지한다.
+        if (CurrentState == GameState.Paused && newState != GameState.Paused)
+        {
+            stateBeforePause   = newState;
+            pendingStateChange = true;
+            return;
+        }
+
         CurrentState = newState;
         if (newState == GameState.PlayerTurn)
             turnManager.StartPlayerTurn();
@@ -58,7 +87,11 @@ public class GameManager : MonoBehaviour
             OnGameOver();
     }
 
-    public void OnPlayerDead() => ChangeState(GameState.GameOver);
+    public void OnPlayerDead()
+    {
+        if (CurrentState == GameState.GameOver) return;
+        ChangeState(GameState.GameOver);
+    }
 
     private void OnGameOver()
     {

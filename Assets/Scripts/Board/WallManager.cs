@@ -19,6 +19,10 @@ public class WallManager : MonoBehaviour
     private readonly Dictionary<Vector2Int, GameObject> walls =
         new Dictionary<Vector2Int, GameObject>();
 
+    // 진행 중인 슬라이드 애니메이션 — 같은 벽이 연속으로 밀릴 때 중복 실행을 막는다.
+    private readonly Dictionary<GameObject, Coroutine> slideRoutines =
+        new Dictionary<GameObject, Coroutine>();
+
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -34,6 +38,7 @@ public class WallManager : MonoBehaviour
         // 이미 벽이 있으면 제거 후 재배치
         if (walls.ContainsKey(pos))
         {
+            StopSlide(walls[pos]);
             Destroy(walls[pos]);
             walls.Remove(pos);
         }
@@ -48,9 +53,14 @@ public class WallManager : MonoBehaviour
         foreach (var kv in walls)
         {
             BoardManager.Instance.GetTile(kv.Key)?.SetWall(false);
-            if (kv.Value != null) Destroy(kv.Value);
+            if (kv.Value != null)
+            {
+                StopSlide(kv.Value);
+                Destroy(kv.Value);
+            }
         }
         walls.Clear();
+        slideRoutines.Clear();
     }
 
     // ── 현재 배치된 벽 위치 목록 반환 ────────────────────────────────────────
@@ -116,7 +126,21 @@ public class WallManager : MonoBehaviour
         {
             Vector3 dest = BoardManager.Instance.GridToWorld(stopPos);
             dest.z = -0.3f;
-            StartCoroutine(SlideWall(visual, dest));
+
+            // 이전 슬라이드가 아직 돌고 있으면 중단 — 두 코루틴이 같은 transform을 두고 다투지 않도록
+            StopSlide(visual);
+            slideRoutines[visual] = StartCoroutine(SlideWall(visual, dest));
+        }
+    }
+
+    /// <summary>해당 벽의 진행 중인 슬라이드 코루틴을 중단한다.</summary>
+    private void StopSlide(GameObject visual)
+    {
+        if (visual == null) return;
+        if (slideRoutines.TryGetValue(visual, out Coroutine running))
+        {
+            if (running != null) StopCoroutine(running);
+            slideRoutines.Remove(visual);
         }
     }
 
@@ -137,7 +161,10 @@ public class WallManager : MonoBehaviour
         }
 
         if (visual != null)
+        {
             visual.transform.position = dest;
+            slideRoutines.Remove(visual);
+        }
     }
 
     // ── 시각 오브젝트 생성 ────────────────────────────────────────────────────

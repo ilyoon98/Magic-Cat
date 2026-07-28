@@ -47,5 +47,9 @@ public class EnemyManager : MonoBehaviour
         activeEnemies.Clear();
     }
 
-    public List<EnemyUnit> GetActiveEnemies() => activeEnemies;
+    /// <summary>
+    /// 활성 적 목록의 복사본. 순회 도중 적이 죽으면 OnEnemyDefeated가 내부 리스트를
+    /// 수정하므로, 원본을 그대로 넘기면 순회 중 예외가 난다.
+    /// </summary>
+    public List<EnemyUnit> GetActiveEnemies() => new List<EnemyUnit>(activeEnemies);
 }

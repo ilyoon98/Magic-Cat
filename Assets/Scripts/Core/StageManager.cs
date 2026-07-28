@@ -35,6 +35,7 @@ public class StageManager : MonoBehaviour
     /// <param name="keepPlayerPosition">true = 플레이어 위치 유지, 적/오브젝트만 랜덤 배치</param>
     public void SpawnCurrentMap(bool keepPlayerPosition = false)
     {
+        mapClearing = false; // 새 맵 — 클리어 시퀀스 다시 받을 수 있도록 해제
         FloorObjectManager.Instance?.ClearAll();
         WallManager.Instance?.ClearAll();
         EnemyManager.Instance.Reset();
@@ -216,8 +217,14 @@ public class StageManager : MonoBehaviour
     // ── 맵 클리어 처리 ────────────────────────────────────────────────────
     public void OnMapCleared()
     {
+        // 중복 진입 방지 — 같은 프레임에 여러 적이 죽거나 재호출되면
+        // UnlockMapClear와 씬 전환이 두 번 실행된다.
+        if (mapClearing) return;
+        mapClearing = true;
         StartCoroutine(MapClearSequence());
     }
+
+    private bool mapClearing = false;
 
     private IEnumerator MapClearSequence()
     {

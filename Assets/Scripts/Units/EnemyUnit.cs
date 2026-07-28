@@ -160,19 +160,11 @@ public class EnemyUnit : Unit
         ClearWarning();
         if (!willAttackNextTurn && !bossCharging) return;
 
-        // 4방향 직선으로 attackRange칸까지 표시 (실제 공격 범위와 동일한 직선 방향)
-        Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
-        foreach (var dir in dirs)
+        // 실제 공격 판정(IsInAttackRange)과 같은 목록을 그대로 칠한다 — 예고와 판정이 어긋날 수 없다.
+        foreach (var pos in GetAttackableTiles())
         {
-            for (int i = 1; i <= attackRange; i++)
-            {
-                Vector2Int pos = GridPos + dir * i;
-                Tile tile = BoardManager.Instance.GetTile(pos);
-                if (tile == null || tile.IsWall) break;
-                tile.SetHighlight(Tile.HighlightType.Danger);
-                warningTiles.Add(pos);
-                if (tile.IsOccupied) break; // 유닛에 막히면 그 너머는 표시 안 함
-            }
+            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.Danger);
+            warningTiles.Add(pos);
         }
     }
 
