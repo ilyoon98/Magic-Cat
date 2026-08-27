@@ -229,12 +229,20 @@ public class EnemySpawnManager : MonoBehaviour
         var fallbackGo = new GameObject(data.Name);
         var sr = fallbackGo.AddComponent<SpriteRenderer>();
 
+        // 생성한 스테이지 전용 원화를 우선 사용한다. 기존 Units 이미지는 그대로 폴백으로 보존한다.
+        int currentStage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
+        string generatedPath = GetGeneratedSpritePath(enemyIndex, currentStage);
+        Sprite sp = string.IsNullOrEmpty(generatedPath)
+            ? null
+            : UnitSpriteCache.LoadSprite(generatedPath);
+
         // 스프라이트 경로: Assets/Resources/Units/{EnemyName(공백제거)}.png
         // ① CSV 이름 그대로 시도 (영어 파일명이면 바로 로드)
         // ② 없으면 INDEX 기반 GetEnglishSpriteName() 영어 폴백
         string spriteName = data.Name.Replace(" ", "");
         string spritePath = $"Units/{spriteName}";
-        Sprite sp = UnitSpriteCache.LoadSprite(spritePath);
+        if (sp == null)
+            sp = UnitSpriteCache.LoadSprite(spritePath);
 
         if (sp == null)
         {
@@ -253,7 +261,9 @@ public class EnemySpawnManager : MonoBehaviour
             // Scale 별도 지정 불필요 — UnitSpriteCache.LoadSprite가
             // ppu = 이미지 높이로 설정해 자동으로 1타일 높이가 됨.
             // 보스는 1.15배로 살짝 크게 표시
-            fallbackGo.transform.localScale = data.IsBoss ? Vector3.one * 1.15f : Vector3.one;
+            float generatedScale = GetGeneratedSpriteScale(enemyIndex, currentStage);
+            fallbackGo.transform.localScale = Vector3.one *
+                (generatedScale > 0f ? generatedScale : (data.IsBoss ? 1.15f : 1f));
         }
         else
         {
@@ -285,6 +295,9 @@ public class EnemySpawnManager : MonoBehaviour
         6 => new Color(0.10f, 0.05f, 0.20f),  // 암흑거인    — 진보라 (보스)
         7 => new Color(0.95f, 0.60f, 0.10f),  // 아이볼      — 주황
         8 => new Color(0.20f, 0.20f, 0.30f),  // 그림자손    — 짙은 회청
+        9 => new Color(0.20f, 0.85f, 1.00f),  // 비전 위습   — 청록
+        10 => new Color(0.42f, 0.24f, 0.72f), // 룬 수호자   — 보라
+        11 => new Color(0.12f, 0.04f, 0.25f), // 공허 대마도사 — 심연 보라 (보스)
         _ => new Color(1.00f, 0.45f, 0.45f),  // 기타        — 분홍
     };
 
@@ -304,8 +317,91 @@ public class EnemySpawnManager : MonoBehaviour
         6 => "Golem",
         7 => "Eyeball",
         8 => "ShadowHand",
+        9 => "ArcaneWisp",
+        10 => "RuneSentinel",
+        11 => "VoidArchon",
         _ => null,
     };
+
+    private static string GetGeneratedSpritePath(int enemyIndex, int stage)
+    {
+        if (stage == 1)
+        {
+            return enemyIndex switch
+            {
+                1 => "Units/Generated/Goblin_Stage1",
+                2 => "Units/Generated/Orc_Stage1",
+                3 => "Units/Generated/Centaurus_Stage1",
+                _ => null,
+            };
+        }
+
+        if (stage == 2)
+        {
+            return enemyIndex switch
+            {
+                4 => "Units/Generated/Slime_Stage2",
+                5 => "Units/Generated/SmallSlime_Stage2",
+                6 => "Units/Generated/Golem_Stage2",
+                7 => "Units/Generated/Eyeball_Stage2",
+                8 => "Units/Generated/ShadowHand_Stage2",
+                _ => null,
+            };
+        }
+
+        if (stage == 3)
+        {
+            return enemyIndex switch
+            {
+                9 => "Units/Stage3/ArcaneWisp",
+                10 => "Units/Stage3/RuneSentinel",
+                11 => "Units/Stage3/VoidArchon",
+                _ => null,
+            };
+        }
+
+        return null;
+    }
+
+    private static float GetGeneratedSpriteScale(int enemyIndex, int stage)
+    {
+        if (stage == 1)
+        {
+            return enemyIndex switch
+            {
+                1 => 0.95f,
+                2 => 1.08f,
+                3 => 1.35f,
+                _ => 0f,
+            };
+        }
+
+        if (stage == 2)
+        {
+            return enemyIndex switch
+            {
+                4 => 0.85f,
+                5 => 0.78f,
+                6 => 1.30f,
+                7 => 0.90f,
+                8 => 0.92f,
+                _ => 0f,
+            };
+        }
+
+        if (stage == 3)
+        {
+            return enemyIndex switch
+            {
+                9 => 0.90f,
+                10 => 1.02f,
+                11 => 1.32f,
+                _ => 0f,
+            };
+        }
+
+        return 0f;
+    }
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
 

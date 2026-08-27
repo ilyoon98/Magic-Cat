@@ -31,12 +31,28 @@ public class FloorObject : MonoBehaviour
     private int earthWallTurnsLeft = -1;
 
     private SpriteRenderer sr;
+    private Vector3 visualBaseScale = Vector3.one;
+    private float visualPhase;
 
     private void Awake()
     {
         sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sortingLayerName = "Default";
         sr.sortingOrder = 3;
+        visualPhase = Random.Range(0f, Mathf.PI * 2f);
+    }
+
+    private void LateUpdate()
+    {
+        if (sr == null || sr.sprite == null) return;
+
+        float speed = Type == ObjectType.Heart ? 3.2f : 2.1f;
+        float amount = Type == ObjectType.Heart ? 0.055f : (Type == ObjectType.Trap && IsActive ? 0.025f : 0f);
+        float pulse = 1f + Mathf.Sin(Time.time * speed + visualPhase) * amount;
+        transform.localScale = visualBaseScale * pulse;
+
+        if (Type == ObjectType.Heart)
+            transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 1.8f + visualPhase) * 2.5f);
     }
 
     private void OnDestroy()
@@ -99,7 +115,7 @@ public class FloorObject : MonoBehaviour
     {
         if (!(unit is PlayerUnit)) return false;
         unit.Heal(1);
-        EffectManager.Instance?.PlayExplosion(unit.transform.position);
+        GameUI.Instance?.ShowNotify("회복 아이템 획득  ♥ +1", 0.9f);
         FloorObjectManager.Instance?.Remove(this);
         return true;
     }
@@ -113,7 +129,7 @@ public class FloorObject : MonoBehaviour
             GameManager.LastKillerName = "Trap";
             GameManager.Instance?.OnPlayerDead();
         }
-        EffectManager.Instance?.PlayBlood(unit.transform.position);
+        GameUI.Instance?.ShowNotify("함정 발동!  ♥ -1", 0.9f);
         StartCooldown();
         return true;
     }
@@ -315,18 +331,22 @@ public class FloorObject : MonoBehaviour
         switch (Type)
         {
             case ObjectType.Heart:
-                sr.sprite = MakeHeartSprite();
+                sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HeartPickup")
+                    ?? MakeHeartSprite();
                 sr.color  = Color.white;
+                SetVisualScale(0.78f);
                 break;
 
             case ObjectType.Trap:
             {
-                // 스테이지별 함정 이미지 우선 사용: Resources/Units/Stage{n}_Trap.png
+                // 새 바닥 오브젝트 전용 이미지 우선, 예전 Units 이미지는 호환 폴백으로 유지한다.
                 int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
-                Sprite trapSp = UnitSpriteCache.LoadSprite($"Units/Stage{stage}_Trap");
+                Sprite trapSp = UnitSpriteCache.LoadSprite($"FloorObjects/Generated/Trap_Stage{stage}")
+                    ?? UnitSpriteCache.LoadSprite($"Units/Stage{stage}_Trap");
                 if (trapSp != null)
                 {
                     sr.sprite = trapSp;
+                    SetVisualScale(0.82f);
                     sr.color  = IsActive
                         ? Color.white
                         : new Color(1f, 1f, 1f, 0.35f); // 쿨다운 중: 반투명
@@ -335,6 +355,7 @@ public class FloorObject : MonoBehaviour
                 {
                     // 이미지 없음 → 절차적 X 폴백
                     sr.sprite = MakeTrapSprite();
+                    SetVisualScale(1f);
                     sr.color  = IsActive
                         ? new Color(1f, 0.3f, 0.3f, 0.9f)
                         : new Color(1f, 0.3f, 0.3f, 0.35f);
@@ -345,9 +366,11 @@ public class FloorObject : MonoBehaviour
             case ObjectType.HolyGround:
                 sr.sprite = MakeDiamondSprite();
                 sr.color  = new Color(1.00f, 0.95f, 0.40f, 0.88f); // 금빛
+                SetVisualScale(1f);
                 break;
 
             case ObjectType.Element:
+                SetVisualScale(1f);
                 if (Element == ElementType.Earth)
                 {
                     // 땅 벽 — 큰 사각형으로 타일 전체를 덮는 느낌
@@ -361,6 +384,12 @@ public class FloorObject : MonoBehaviour
                 }
                 break;
         }
+    }
+
+    private void SetVisualScale(float scale)
+    {
+        visualBaseScale = Vector3.one * scale;
+        transform.localScale = visualBaseScale;
     }
 
     private Color GetElementColor()

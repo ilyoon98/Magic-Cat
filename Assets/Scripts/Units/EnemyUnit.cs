@@ -320,7 +320,10 @@ public class EnemyUnit : Unit
             while (elapsed < stepDuration)
             {
                 if (this == null || !gameObject.activeInHierarchy) yield break;
-                transform.position = Vector3.Lerp(startPos, targetPos, elapsed / stepDuration);
+                float t = Mathf.Clamp01(elapsed / stepDuration);
+                float eased = t * t * (3f - 2f * t);
+                Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.06f);
+                transform.position = Vector3.Lerp(startPos, targetPos, eased) + arc;
                 elapsed += Time.deltaTime;
                 yield return null;
             }

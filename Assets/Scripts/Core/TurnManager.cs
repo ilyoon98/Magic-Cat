@@ -64,6 +64,7 @@ public class TurnManager : MonoBehaviour
         player.StartTurn();
         FloorObjectManager.Instance?.OnTurnStart();
         GameUI.Instance?.Refresh();
+        GameUI.Instance?.ShowTurnBanner(true, TurnCount);
         player.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
     }
 
@@ -108,9 +109,10 @@ public class TurnManager : MonoBehaviour
     {
         CurrentPhase = TurnPhase.EnemyTurn;
         GameUI.Instance?.Refresh();
+        GameUI.Instance?.ShowTurnBanner(false, TurnCount);
         player?.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
 
-        yield return new WaitForSeconds(0.15f);
+        yield return new WaitForSeconds(0.34f);
 
         TickAllStatusEffects();
         ClearAllEnemyWarnings();

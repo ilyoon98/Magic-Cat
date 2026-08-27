@@ -110,25 +110,24 @@ public class GalleryScreen : MonoBehaviour
         stageSelectPanel.transform.SetParent(canvasRoot, false);
         var rt = stageSelectPanel.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
-        stageSelectPanel.AddComponent<Image>().color = new Color(0.04f, 0.04f, 0.08f, 1f);
+        UITheme.ApplyScreen(stageSelectPanel.AddComponent<Image>());
 
         MakeText(stageSelectPanel.transform, "Title",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -70), new Vector2(600, 70),
-            "🖼  갤 러 리", 48, new Color(0.85f, 0.88f, 1f), TextAnchor.MiddleCenter);
+            new Vector2(0, -76), new Vector2(760, 80),
+            "기록 갤러리", 56, UITheme.FrostText, TextAnchor.MiddleCenter);
 
         MakeText(stageSelectPanel.transform, "Sub",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -130), new Vector2(700, 38),
-            "스테이지를 선택하세요", 22, new Color(0.55f, 0.65f, 0.75f), TextAnchor.MiddleCenter);
+            new Vector2(0, -142), new Vector2(780, 46),
+            "해금한 초상화와 전장의 기억을 확인하세요", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
 
-        float[] xPos = { -570f, 0f, 570f };
+        float[] xPos = { -535f, 0f, 535f };
         Color[] colors = {
             new Color(0.35f, 0.65f, 1.00f),
             new Color(0.70f, 0.35f, 1.00f),
             new Color(0.95f, 0.85f, 0.30f),
         };
-        string[] emojis = { "🐱", "🌓", "✨" };
 
         for (int i = 0; i < 3; i++)
         {
@@ -138,8 +137,8 @@ public class GalleryScreen : MonoBehaviour
             var crt = card.AddComponent<RectTransform>();
             crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
             crt.anchoredPosition = new Vector2(xPos[i], 0f);
-            crt.sizeDelta = new Vector2(540f, 720f);
-            card.AddComponent<Image>().color = new Color(0.08f, 0.10f, 0.17f, 1f);
+            crt.sizeDelta = new Vector2(500f, 700f);
+            UITheme.ApplyCard(card.AddComponent<Image>());
 
             // 배경 랜드스케이프 이미지 (ShowSensitiveImages 상태에 따라 Show()에서 갱신)
             var bgGo = new GameObject("BgImg"); bgGo.transform.SetParent(card.transform, false);
@@ -163,33 +162,35 @@ public class GalleryScreen : MonoBehaviour
             MakeText(card.transform, "StageLbl",
                 new Vector2(0.5f,1f), new Vector2(0.5f,1f),
                 new Vector2(0,-52), new Vector2(440,48),
-                $"STAGE {stage}", 30, colors[i], TextAnchor.MiddleCenter);
+                $"STAGE 0{stage}", 31, colors[i], TextAnchor.MiddleCenter);
 
             MakeText(card.transform, "Emoji",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(0,120), new Vector2(200,130),
-                emojis[i], 76, Color.white, TextAnchor.MiddleCenter);
+                new Vector2(0,130), new Vector2(340,160),
+                $"0{stage}", 104, new Color(colors[i].r, colors[i].g, colors[i].b, 0.18f), TextAnchor.MiddleCenter);
 
             MakeText(card.transform, "CharLbl",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(0,20), new Vector2(440,48),
-                StageNames[i], 30, Color.white, TextAnchor.MiddleCenter);
+                StageNames[i], 38, UITheme.FrostText, TextAnchor.MiddleCenter);
 
             MakeText(card.transform, "CountLbl",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(0,-50), new Vector2(380,38),
-                "10장", 22, new Color(0.6f,0.7f,0.8f), TextAnchor.MiddleCenter);
+                "수집 기록  10장", 25, UITheme.MutedText, TextAnchor.MiddleCenter);
 
             var btn = card.AddComponent<Button>();
+            card.AddComponent<UIButtonFeedback>();
             btn.transition = Selectable.Transition.ColorTint;
             var colors2 = btn.colors;
             colors2.highlightedColor = new Color(1.2f,1.2f,1.2f,1f);
             btn.colors = colors2;
+            btn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
             btn.onClick.AddListener(() => OpenDetail(stage));
         }
 
         var closeBtn = MakeButton(stageSelectPanel.transform, "CloseBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 58), new Vector2(200, 52));
+            new Vector2(0.5f, 0f), new Vector2(0, 56), new Vector2(230, 62));
         SetBtnStyle(closeBtn, "닫기", new Color(0.28f, 0.28f, 0.33f));
         closeBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
     }
@@ -201,18 +202,18 @@ public class GalleryScreen : MonoBehaviour
         detailPanel.transform.SetParent(canvasRoot, false);
         var rt = detailPanel.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
-        detailPanel.AddComponent<Image>().color = new Color(0.04f, 0.04f, 0.08f, 1f);
+        UITheme.ApplyScreen(detailPanel.AddComponent<Image>());
 
         detailTitle = MakeText(detailPanel.transform, "DetailTitle",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0, -65), new Vector2(800, 64),
-            "", 38, new Color(0.85f, 0.88f, 1f), TextAnchor.MiddleCenter);
+            "", 46, UITheme.FrostText, TextAnchor.MiddleCenter);
 
         // ── Row 0: 세로 초상화 이미지 ─────────────────────────────────────
         MakeText(detailPanel.transform, "Row0Label",
             new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
             new Vector2(0f, CY0 + CH0 * 0.5f + 55f), new Vector2(500f, 30f),
-            "── 캐릭터 초상화 ──", 17,
+            "캐릭터 초상화", 22,
             new Color(0.65f, 0.78f, 0.95f), TextAnchor.MiddleCenter);
 
         string[] hpLabels = { "HP 3 (풀피)", "HP 2", "HP 1", "HP 0" };
@@ -221,7 +222,7 @@ public class GalleryScreen : MonoBehaviour
             MakeText(detailPanel.transform, $"HpHdr{c}",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(CX0[c], CY0 + CH0 * 0.5f + 26f), new Vector2(360f, 26f),
-                hpLabels[c], 16, new Color(1f, 0.5f, 0.55f), TextAnchor.MiddleCenter);
+                hpLabels[c], 20, new Color(1f, 0.5f, 0.55f), TextAnchor.MiddleCenter);
 
             BuildCell(detailPanel.transform, 0, c, CX0[c], CY0, CW0, CH0);
         }
@@ -230,7 +231,7 @@ public class GalleryScreen : MonoBehaviour
         MakeText(detailPanel.transform, "Row1Label",
             new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
             new Vector2(0f, CY1 + CH1 * 0.5f + 52f), new Vector2(700f, 30f),
-            "── 스테이지 이미지 · 패배 이미지 ──", 17,
+            "스테이지 이미지 · 패배 기록", 22,
             new Color(0.65f, 0.88f, 0.65f), TextAnchor.MiddleCenter);
 
         // 고정 3칸: 스테이지 입장, 배경, 클리어
@@ -240,7 +241,7 @@ public class GalleryScreen : MonoBehaviour
             MakeText(detailPanel.transform, $"Row1Hdr{c}",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(CX1[c], CY1 + CH1 * 0.5f + 26f), new Vector2(220f, 26f),
-                row1FixedLabels[c], 15, new Color(0.7f, 0.85f, 0.7f), TextAnchor.MiddleCenter);
+                row1FixedLabels[c], 20, new Color(0.7f, 0.85f, 0.7f), TextAnchor.MiddleCenter);
             BuildCell(detailPanel.transform, 1, c, CX1[c], CY1, CW1, CH1);
         }
 
@@ -250,7 +251,7 @@ public class GalleryScreen : MonoBehaviour
             var hdr = MakeText(detailPanel.transform, $"Row1DefeatHdr{k}",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(CX1[3 + k], CY1 + CH1 * 0.5f + 26f), new Vector2(220f, 26f),
-                "", 15, new Color(1f, 0.75f, 0.55f), TextAnchor.MiddleCenter);
+                "", 20, new Color(1f, 0.75f, 0.55f), TextAnchor.MiddleCenter);
             defeatHdrTexts[k] = hdr;
 
             var cellGO = BuildCell(detailPanel.transform, 1, 3 + k, CX1[3 + k], CY1, CW1, CH1);
@@ -261,7 +262,7 @@ public class GalleryScreen : MonoBehaviour
 
         // 뒤로 버튼
         var backBtn = MakeButton(detailPanel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 58), new Vector2(200, 52));
+            new Vector2(0.5f, 0f), new Vector2(0, 58), new Vector2(230, 62));
         SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
         backBtn.onClick.AddListener(() =>
         {
@@ -350,7 +351,7 @@ public class GalleryScreen : MonoBehaviour
         lmrt.anchoredPosition = Vector2.zero;
         lmrt.sizeDelta = new Vector2(800f, 180f);
         fullViewLockedText = lockMsgGo.AddComponent<Text>();
-        fullViewLockedText.font           = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        fullViewLockedText.font           = UITheme.BodyFont;
         fullViewLockedText.fontSize       = 34;
         fullViewLockedText.alignment      = TextAnchor.MiddleCenter;
         fullViewLockedText.color          = new Color(0.55f, 0.58f, 0.72f);
@@ -453,6 +454,7 @@ public class GalleryScreen : MonoBehaviour
         stageSelectPanel.SetActive(true);
         detailPanel.SetActive(false);
         fullViewPanel.SetActive(false);
+        AudioManager.Instance?.PlayBGM("BGM_Gallery");
     }
 
     /// <summary>갤러리 스테이지 선택 카드의 Landscape 배경을 ShowSensitiveImages 상태에 맞게 갱신</summary>
@@ -592,7 +594,7 @@ public class GalleryScreen : MonoBehaviour
         {
             1 => new[] { "Orc", "Goblin", "Centaur" },
             2 => new[] { "Slime", "Eyeball", "ShadowHand", "Golem" },
-            3 => new string[0], // TODO: 3스테이지 몬스터 미정
+            3 => new[] { "ArcaneWisp", "RuneSentinel", "VoidArchon" },
             _ => new string[0]
         };
 
@@ -613,6 +615,9 @@ public class GalleryScreen : MonoBehaviour
         "Eyeball"    => "아이볼",
         "ShadowHand" => "그림자 손",
         "Golem"      => "골렘",
+        "ArcaneWisp" => "비전 위습",
+        "RuneSentinel" => "룬 수호자",
+        "VoidArchon" => "공허의 대마도사",
         _            => key   // 미등록 키는 영문 그대로
     };
 
@@ -671,7 +676,7 @@ public class GalleryScreen : MonoBehaviour
 
     private void SetBtnStyle(Button btn, string label, Color color)
     {
-        btn.GetComponent<Image>().color         = color;
+        UITheme.SetButtonAccent(btn.GetComponent<Image>(), color);
         btn.GetComponentInChildren<Text>().text = label;
     }
 
@@ -684,12 +689,14 @@ public class GalleryScreen : MonoBehaviour
         rt.anchoredPosition = pos; rt.sizeDelta = size;
         go.AddComponent<Image>();
         var btn = go.AddComponent<Button>();
+        UITheme.PrepareButton(btn, UITheme.CardSoft);
         var lgo = new GameObject("Label"); lgo.transform.SetParent(go.transform, false);
         var lrt = lgo.AddComponent<RectTransform>();
         lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.sizeDelta = Vector2.zero;
         var txt = lgo.AddComponent<Text>();
-        txt.fontSize = 22; txt.color = Color.white; txt.alignment = TextAnchor.MiddleCenter;
-        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.fontSize = 27; txt.color = Color.white; txt.alignment = TextAnchor.MiddleCenter;
+        txt.font = UITheme.BodyFont;
+        UITheme.StyleText(txt, true);
         return btn;
     }
 
@@ -702,10 +709,11 @@ public class GalleryScreen : MonoBehaviour
         rt.anchorMin = anchorMin; rt.anchorMax = anchorMax;
         rt.anchoredPosition = pos; rt.sizeDelta = size;
         var txt = go.AddComponent<Text>();
-        txt.text = content; txt.fontSize = fontSize; txt.color = color;
+        txt.text = content; txt.fontSize = Mathf.Max(20, fontSize); txt.color = color;
         txt.alignment = alignment;
-        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font = UITheme.BodyFont;
         txt.supportRichText = true;
+        UITheme.StyleText(txt, fontSize >= 30);
         return txt;
     }
 }

@@ -16,6 +16,7 @@ public abstract class Unit : MonoBehaviour
     public void SetAsBoss() { IsBoss = true; }
 
     private bool placed = false;
+    private bool deathStarted = false;
 
     protected virtual void Awake()
     {
@@ -37,6 +38,8 @@ public abstract class Unit : MonoBehaviour
         {
             transform.position = targetPos;
             placed = true;
+            if (this is EnemyUnit)
+                StartCoroutine(SpawnAnimation());
             // 초기 배치 시에도 바닥 오브젝트 체크
             FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
         }
@@ -53,7 +56,10 @@ public abstract class Unit : MonoBehaviour
         float elapsed = 0f;
         while (elapsed < duration)
         {
-            transform.position = Vector3.Lerp(start, target, elapsed / duration);
+            float t = Mathf.Clamp01(elapsed / duration);
+            float eased = t * t * (3f - 2f * t);
+            Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.075f);
+            transform.position = Vector3.Lerp(start, target, eased) + arc;
             elapsed += Time.deltaTime;
             yield return null;
         }
@@ -62,8 +68,38 @@ public abstract class Unit : MonoBehaviour
         FloorObjectManager.Instance?.OnUnitEnterTile(this, gridPos);
     }
 
+    private IEnumerator SpawnAnimation()
+    {
+        var sr = GetComponent<SpriteRenderer>();
+        if (sr == null) yield break;
+
+        Vector3 finalScale = transform.localScale;
+        Color finalColor = sr.color;
+        transform.localScale = finalScale * 0.56f;
+        sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, 0f);
+
+        const float duration = 0.26f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            if (deathStarted) yield break;
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float p = t - 1f;
+            float back = 1f + 2.70158f * p * p * p + 1.70158f * p * p;
+            transform.localScale = finalScale * Mathf.LerpUnclamped(0.56f, 1f, back);
+            sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, Mathf.Clamp01(t * 1.8f));
+            yield return null;
+        }
+
+        transform.localScale = finalScale;
+        sr.color = finalColor;
+    }
+
     public virtual void TakeDamage(int amount, bool isCritical = false)
     {
+        if (deathStarted) return;
+
         // 치트: 무적 (플레이어만)
         if (this is PlayerUnit &&
             CheatManager.Instance != null && CheatManager.Instance.Invincible)
@@ -74,6 +110,7 @@ public abstract class Unit : MonoBehaviour
 
         currentHp -= amount;
         currentHp = Mathf.Max(0, currentHp);
+        AudioManager.Instance?.PlaySFX("SFX_Hit");
 
         // 피격 이펙트
         if (this is PlayerUnit)
@@ -84,18 +121,27 @@ public abstract class Unit : MonoBehaviour
         // 데미지 팝업
         DamagePopup.Create(transform.position, amount, isHeal: false, isCritical: isCritical);
 
-        // 피격 플래시
-        StartCoroutine(HitFlash());
-
         OnHpChanged();
-        if (!IsAlive) OnDeath();
+        if (IsAlive)
+            StartCoroutine(HitFlash());
+        else
+            OnDeath();
     }
 
     public virtual void Heal(int amount)
     {
+        int before = currentHp;
         currentHp += amount;
         currentHp = Mathf.Min(maxHp, currentHp);
-        DamagePopup.Create(transform.position, amount, isHeal: true);
+        int healed = currentHp - before;
+
+        if (healed > 0)
+        {
+            EffectManager.Instance?.PlayHeal(transform.position);
+            AudioManager.Instance?.PlaySFX("SFX_Heal");
+        }
+
+        DamagePopup.Create(transform.position, healed, isHeal: true);
         OnHpChanged();
     }
 
@@ -104,21 +150,70 @@ public abstract class Unit : MonoBehaviour
         var sr = GetComponent<SpriteRenderer>();
         if (sr == null) yield break;
         Color original = sr.color;
-        sr.color = Color.white;
-        yield return new WaitForSeconds(0.08f);
+        Vector3 originalScale = transform.localScale;
+
+        sr.color = Color.Lerp(original, new Color(1f, 0.32f, 0.28f, original.a), 0.72f);
+        transform.localScale = new Vector3(originalScale.x * 1.12f, originalScale.y * 0.86f, originalScale.z);
+        yield return new WaitForSeconds(0.065f);
+
+        sr.color = Color.Lerp(original, Color.white, 0.55f);
+        transform.localScale = new Vector3(originalScale.x * 0.94f, originalScale.y * 1.08f, originalScale.z);
+        yield return new WaitForSeconds(0.065f);
+
         sr.color = original;
-        yield return new WaitForSeconds(0.06f);
-        sr.color = Color.white;
-        yield return new WaitForSeconds(0.06f);
-        sr.color = original;
+        transform.localScale = originalScale;
     }
 
     protected virtual void OnHpChanged() { }
 
     protected virtual void OnDeath()
     {
+        if (deathStarted) return;
+        deathStarted = true;
+        AudioManager.Instance?.PlaySFX("SFX_Death");
         Debug.Log($"[Unit] {name} 사망");
         BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
+
+        // 적은 짧게 무너져 사라지고, 플레이어는 게임오버 연출이 즉시 이어지도록 유지한다.
+        if (this is EnemyUnit && gameObject.activeInHierarchy)
+            StartCoroutine(DeathAnimation());
+        else
+            gameObject.SetActive(false);
+    }
+
+    private IEnumerator DeathAnimation()
+    {
+        var hp = transform.Find("HPDisplay");
+        if (hp != null) hp.gameObject.SetActive(false);
+
+        var sr = GetComponent<SpriteRenderer>();
+        if (sr == null)
+        {
+            gameObject.SetActive(false);
+            yield break;
+        }
+
+        Color startColor = sr.color;
+        Vector3 startScale = transform.localScale;
+        Quaternion startRotation = transform.rotation;
+        float tilt = Random.value < 0.5f ? -8f : 8f;
+        const float duration = 0.28f;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float eased = t * t * (3f - 2f * t);
+            transform.localScale = new Vector3(
+                startScale.x * Mathf.Lerp(1f, 1.12f, eased),
+                startScale.y * Mathf.Lerp(1f, 0.22f, eased),
+                startScale.z);
+            transform.rotation = startRotation * Quaternion.Euler(0f, 0f, tilt * eased);
+            sr.color = new Color(startColor.r, startColor.g, startColor.b, 1f - eased);
+            yield return null;
+        }
+
         gameObject.SetActive(false);
     }
 
@@ -130,6 +225,7 @@ public abstract class Unit : MonoBehaviour
         if (dist > attackRange) return;
 
         EffectManager.Instance?.PlayAttack(target.transform.position);
+        AudioManager.Instance?.PlaySFX("SFX_Attack");
         target.TakeDamage(attackDamage);
     }
 

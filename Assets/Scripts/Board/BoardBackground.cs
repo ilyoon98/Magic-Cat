@@ -10,6 +10,8 @@ public class BoardBackground : MonoBehaviour
     public static BoardBackground Instance { get; private set; }
 
     private SpriteRenderer sr;
+    private static Sprite fallbackSprite;
+    private static readonly Color DefaultCameraColor = new Color(0.06f, 0.07f, 0.10f);
 
     private void Awake()
     {
@@ -29,19 +31,39 @@ public class BoardBackground : MonoBehaviour
         {
             sr.sprite = null;
             sr.color  = Color.clear;
+            if (Camera.main != null) Camera.main.backgroundColor = DefaultCameraColor;
             return;
         }
 
         Sprite sp = LoadSprite($"Stage/Background_{stage}");
         if (sp == null)
         {
-            sr.sprite = null;
-            sr.color  = Color.clear;
+            // Stage 이미지가 로컬 작업 환경에서 빠져 있어도 보드가 허공에 뜨지 않도록
+            // 파일을 복구하는 대신 런타임 저대비 후광을 사용한다.
+            sp = GetFallbackSprite();
+            sr.sprite = sp;
+            sr.color = stage switch
+            {
+                1 => new Color(0.12f, 0.23f, 0.18f, 0.72f),
+                2 => new Color(0.12f, 0.16f, 0.29f, 0.74f),
+                _ => new Color(0.18f, 0.14f, 0.25f, 0.72f)
+            };
+            if (Camera.main != null)
+            {
+                Camera.main.backgroundColor = stage switch
+                {
+                    1 => new Color(0.035f, 0.065f, 0.055f),
+                    2 => new Color(0.035f, 0.045f, 0.085f),
+                    _ => new Color(0.055f, 0.04f, 0.075f)
+                };
+            }
+            FitToBoard(sp);
             return;
         }
 
         sr.sprite = sp;
         sr.color  = Color.white;
+        if (Camera.main != null) Camera.main.backgroundColor = DefaultCameraColor;
         FitToBoard(sp);
     }
 
@@ -79,5 +101,35 @@ public class BoardBackground : MonoBehaviour
         Texture2D tex = Resources.Load<Texture2D>(path);
         if (tex == null) return null;
         return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+    }
+
+    private static Sprite GetFallbackSprite()
+    {
+        if (fallbackSprite != null) return fallbackSprite;
+
+        const int size = 64;
+        var tex = new Texture2D(size, size)
+        {
+            name = "RuntimeBoardHalo",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[size * size];
+        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        float maxDistance = center.magnitude;
+
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float distance = Vector2.Distance(new Vector2(x, y), center) / maxDistance;
+            float alpha = Mathf.Lerp(0.92f, 0.08f, Mathf.SmoothStep(0.28f, 1f, distance));
+            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply();
+        fallbackSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        fallbackSprite.name = "RuntimeBoardHaloSprite";
+        return fallbackSprite;
     }
 }

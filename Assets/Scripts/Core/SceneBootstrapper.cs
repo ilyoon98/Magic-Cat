@@ -89,6 +89,17 @@ public class SceneBootstrapper : MonoBehaviour
         innerSr.color      = new Color(0.30f, 0.38f, 0.55f); // 타일 본체
         innerSr.sortingOrder = 1;
 
+        // 실제 타일 원화를 훼손하지 않고 이동/공격/위험 색상을 얹는 전용 레이어
+        var highlight = new GameObject("Highlight");
+        highlight.transform.SetParent(go.transform);
+        highlight.transform.localPosition = Vector3.zero;
+        highlight.transform.localScale    = Vector3.one * 0.82f;
+
+        var highlightSr = highlight.AddComponent<SpriteRenderer>();
+        highlightSr.sprite       = CreateSquareSprite();
+        highlightSr.color        = Color.clear;
+        highlightSr.sortingOrder = 2;
+
         go.AddComponent<Tile>();
         go.SetActive(false);
         return go;
@@ -113,6 +124,9 @@ public class SceneBootstrapper : MonoBehaviour
         var scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode        = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.screenMatchMode     = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight  = 0.5f;
+        UITheme.BindCanvasScaler(scaler);
         canvasGo.AddComponent<GraphicRaycaster>();
         canvasGo.AddComponent<GameUI>().Build(canvas);
 

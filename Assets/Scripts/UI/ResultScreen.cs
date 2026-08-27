@@ -35,29 +35,29 @@ public class ResultScreen : MonoBehaviour
         rt.sizeDelta = Vector2.zero;
 
         bgImage = panel.AddComponent<Image>();
-        bgImage.color = new Color(0f, 0f, 0f, 0.88f);
+        UITheme.ApplyScreen(bgImage, new Color(0.015f, 0.035f, 0.055f, 0.96f));
 
         // ── 이모지 ────────────────────────────────────────────────────────
         emojiText = MakeText(panel.transform, "Emoji",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 175), new Vector2(200, 130),
-            "", 80, Color.white, TextAnchor.MiddleCenter);
+            new Vector2(0, 190), new Vector2(520, 58),
+            "", 30, UITheme.RuneCyan, TextAnchor.MiddleCenter);
 
         // ── 메인 텍스트 ───────────────────────────────────────────────────
         mainText = MakeText(panel.transform, "MainText",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 60), new Vector2(850, 110),
-            "", 66, Color.white, TextAnchor.MiddleCenter);
+            new Vector2(0, 72), new Vector2(1100, 130),
+            "", 76, Color.white, TextAnchor.MiddleCenter);
 
         // ── 서브 텍스트 ───────────────────────────────────────────────────
         subText = MakeText(panel.transform, "SubText",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, -35), new Vector2(700, 55),
-            "", 26, new Color(0.75f, 0.75f, 0.82f), TextAnchor.MiddleCenter);
+            new Vector2(0, -42), new Vector2(900, 66),
+            "", 30, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── 버튼 2개 ─────────────────────────────────────────────────────
-        primaryBtn   = MakeButton(panel.transform, "PrimaryBtn",   new Vector2(-135, -150));
-        secondaryBtn = MakeButton(panel.transform, "SecondaryBtn", new Vector2( 135, -150));
+        primaryBtn   = MakeButton(panel.transform, "PrimaryBtn",   new Vector2(-165, -174));
+        secondaryBtn = MakeButton(panel.transform, "SecondaryBtn", new Vector2( 165, -174));
 
         // 타이틀 버튼은 항상 고정
         SetBtnStyle(secondaryBtn, "타이틀로", new Color(0.28f, 0.28f, 0.34f));
@@ -71,6 +71,7 @@ public class ResultScreen : MonoBehaviour
     {
         panel.SetActive(true);
         primaryBtn.onClick.RemoveAllListeners();
+        primaryBtn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
 
         var sm       = StageManager.Instance;
         int   stage  = sm != null ? sm.CurrentStage : 1;
@@ -81,45 +82,53 @@ public class ResultScreen : MonoBehaviour
             // ── 일반 맵 클리어 ─────────────────────────────────────────
             case ResultType.MapClear:
                 bgImage.color   = new Color(0.03f, 0.09f, 0.18f, 0.90f);
-                emojiText.text  = "✅";
+                emojiText.text  = "MAP COMPLETE";
                 mainText.text   = "MAP CLEAR!";
                 mainText.color  = new Color(0.40f, 1.00f, 0.55f);
                 subText.text    = $"Stage {stage} · {map} 클리어!";
                 SetBtnStyle(primaryBtn, "다음 맵 →", new Color(0.15f, 0.55f, 0.95f));
                 primaryBtn.onClick.AddListener(() => { Hide(); StageManager.Instance.AdvanceMap(); });
+                AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.8f);
+                AudioManager.Instance?.PlaySFX("SFX_MapClear");
                 break;
 
             // ── 보스 맵(스테이지) 클리어 ──────────────────────────────
             case ResultType.StageClear:
                 bgImage.color   = new Color(0.10f, 0.08f, 0.01f, 0.92f);
-                emojiText.text  = "⭐";
+                emojiText.text  = "NEW PATH UNLOCKED";
                 mainText.text   = $"STAGE {stage} CLEAR!";
                 mainText.color  = new Color(1.00f, 0.88f, 0.25f);
                 subText.text    = "다음 스테이지가 해금됩니다";
                 SetBtnStyle(primaryBtn, "계속하기 →", new Color(0.80f, 0.60f, 0.10f));
                 primaryBtn.onClick.AddListener(() => { Hide(); StageManager.Instance.AdvanceMap(); });
+                AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.9f);
+                AudioManager.Instance?.PlaySFX("SFX_Result_Clear");
                 break;
 
             // ── 전체 클리어 ────────────────────────────────────────────
             case ResultType.AllClear:
                 bgImage.color   = new Color(0.06f, 0.02f, 0.14f, 0.93f);
-                emojiText.text  = "🎉";
+                emojiText.text  = "JOURNEY COMPLETE";
                 mainText.text   = "ALL CLEAR!!";
                 mainText.color  = new Color(1.00f, 0.82f, 0.30f);
                 subText.text    = "모든 스테이지를 클리어했습니다!";
                 SetBtnStyle(primaryBtn, "처음부터", new Color(0.55f, 0.15f, 0.90f));
                 primaryBtn.onClick.AddListener(GoRestart);
+                AudioManager.Instance?.CrossfadeBGM("BGM_Result_AllClear", 1.2f);
+                AudioManager.Instance?.PlaySFX("SFX_Result_AllClear");
                 break;
 
             // ── 게임오버 ───────────────────────────────────────────────
             case ResultType.GameOver:
                 bgImage.color   = new Color(0.14f, 0.02f, 0.02f, 0.93f);
-                emojiText.text  = "💀";
+                emojiText.text  = "THE SPELL BREAKS";
                 mainText.text   = "GAME OVER";
                 mainText.color  = new Color(1.00f, 0.28f, 0.28f);
                 subText.text    = $"Stage {stage} · {map}에서 쓰러졌습니다";
                 SetBtnStyle(primaryBtn, "재시작", new Color(0.85f, 0.18f, 0.18f));
                 primaryBtn.onClick.AddListener(GoRestart);
+                AudioManager.Instance?.CrossfadeBGM("BGM_Result_Defeat", 1.0f);
+                AudioManager.Instance?.PlaySFX("SFX_Result_Defeat");
                 break;
         }
     }
@@ -141,7 +150,7 @@ public class ResultScreen : MonoBehaviour
     // ── 버튼 스타일 적용 ─────────────────────────────────────────────────
     private void SetBtnStyle(Button btn, string label, Color color)
     {
-        btn.GetComponent<Image>().color           = color;
+        UITheme.SetButtonAccent(btn.GetComponent<Image>(), color);
         btn.GetComponentInChildren<Text>().text   = label;
     }
 
@@ -153,19 +162,21 @@ public class ResultScreen : MonoBehaviour
         var rt  = go.AddComponent<RectTransform>();
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta        = new Vector2(235, 62);
+        rt.sizeDelta        = new Vector2(300, 74);
         go.AddComponent<Image>();
         var btn = go.AddComponent<Button>();
+        UITheme.PrepareButton(btn, UITheme.CardSoft);
 
         var lgo = new GameObject("Label");
         lgo.transform.SetParent(go.transform, false);
         var lrt = lgo.AddComponent<RectTransform>();
         lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.sizeDelta = Vector2.zero;
         var txt = lgo.AddComponent<Text>();
-        txt.fontSize  = 26;
+        txt.fontSize  = 29;
         txt.color     = Color.white;
         txt.alignment = TextAnchor.MiddleCenter;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
+        UITheme.StyleText(txt, true);
         return btn;
     }
 
@@ -181,8 +192,9 @@ public class ResultScreen : MonoBehaviour
         var txt = go.AddComponent<Text>();
         txt.text      = content;   txt.fontSize = fontSize;
         txt.color     = color;     txt.alignment = alignment;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
         txt.supportRichText = true;
+        UITheme.StyleText(txt, fontSize >= 30);
         return txt;
     }
 }

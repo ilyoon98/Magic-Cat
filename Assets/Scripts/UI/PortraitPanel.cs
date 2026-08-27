@@ -24,6 +24,7 @@ public class PortraitPanel : MonoBehaviour
     private Text[]  skillCdTxts    = new Text[2];
 
     // ── 우측 대형 초상화 ──────────────────────────────────────────────────
+    private GameObject bigPortraitFrame;
     private Image bigPortraitImage;
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
@@ -80,7 +81,7 @@ public class PortraitPanel : MonoBehaviour
         // STAGE X (왼쪽 15%)
         stageText = MakeTopText(root.transform, "Stage",
             new Vector2(0f, 0f), new Vector2(0.20f, 1f),
-            "STAGE 1", 19, new Color(0.65f, 0.82f, 1f));
+            "STAGE 1", 27, new Color(0.65f, 0.82f, 1f));
 
         // 구분선
         MakeDivider(root.transform, 0.205f);
@@ -88,7 +89,7 @@ public class PortraitPanel : MonoBehaviour
         // 캐릭터 이름 (15~35%)
         charNameText = MakeTopText(root.transform, "CharName",
             new Vector2(0.215f, 0f), new Vector2(0.44f, 1f),
-            "원소마법사", 19, Color.white);
+            "원소마법사", 27, Color.white);
 
         // 구분선
         MakeDivider(root.transform, 0.445f);
@@ -104,7 +105,7 @@ public class PortraitPanel : MonoBehaviour
         // 원소/모드 상태 (65~100%)
         statusText = MakeTopText(root.transform, "Status",
             new Vector2(0.715f, 0f), new Vector2(1.00f, 1f),
-            "🔥 불", 18, new Color(1f, 0.65f, 0.3f));
+            "🔥 불", 25, new Color(1f, 0.65f, 0.3f));
     }
 
     private void MakeDivider(Transform parent, float anchorX)
@@ -127,10 +128,10 @@ public class PortraitPanel : MonoBehaviour
         brt.anchorMin        = new Vector2(0f, 0f);
         brt.anchorMax        = new Vector2(0f, 0f);
         brt.pivot            = new Vector2(0f, 0f);
-        brt.anchoredPosition = new Vector2(10f, 10f);
-        brt.sizeDelta        = new Vector2(470f, 200f);
+        brt.anchoredPosition = new Vector2(16f, 16f);
+        brt.sizeDelta        = new Vector2(472f, 190f);
         var bg = bar.AddComponent<Image>();
-        bg.color = new Color(0.03f, 0.04f, 0.08f, 0.88f);
+        bg.color = new Color(0.025f, 0.035f, 0.065f, 0.90f);
 
         // 테두리
         var border = new GameObject("Border");
@@ -138,7 +139,7 @@ public class PortraitPanel : MonoBehaviour
         var bord = border.AddComponent<RectTransform>();
         bord.anchorMin = Vector2.zero; bord.anchorMax = Vector2.one;
         bord.offsetMin = new Vector2(1f, 1f); bord.offsetMax = new Vector2(-1f, -1f);
-        border.AddComponent<Image>().color = new Color(0.3f, 0.45f, 0.7f, 0.3f);
+        border.AddComponent<Image>().color = new Color(0.3f, 0.45f, 0.7f, 0.10f);
 
         BuildSkillIconSlot(bar.transform, 0, "Q",
             new Vector2(0f, 0f), new Vector2(0.5f, 1f));
@@ -154,34 +155,45 @@ public class PortraitPanel : MonoBehaviour
         slot.transform.SetParent(parent, false);
         var srt = slot.AddComponent<RectTransform>();
         srt.anchorMin = anchorMin; srt.anchorMax = anchorMax;
-        srt.offsetMin = Vector2.zero; srt.offsetMax = Vector2.zero;
+        srt.offsetMin = new Vector2(8f, 5f); srt.offsetMax = new Vector2(-8f, -5f);
+        slot.AddComponent<Image>().color = new Color(0.04f, 0.06f, 0.10f, 0.72f);
 
         // [Q] / [E] 키 레이블 (상단)
         var keyLbl = new GameObject($"Key{key}");
         keyLbl.transform.SetParent(slot.transform, false);
         var klrt = keyLbl.AddComponent<RectTransform>();
-        klrt.anchorMin = new Vector2(0f, 0.84f); klrt.anchorMax = new Vector2(1f, 1f);
+        klrt.anchorMin = new Vector2(0f, 0.82f); klrt.anchorMax = new Vector2(1f, 1f);
         klrt.offsetMin = klrt.offsetMax = Vector2.zero;
         var kTxt = keyLbl.AddComponent<Text>();
-        kTxt.text = $"[{key}]"; kTxt.fontSize = 32; kTxt.color = new Color(0.55f, 0.68f, 0.88f);
+        kTxt.text = $"[{key}]"; kTxt.fontSize = 29; kTxt.color = new Color(0.65f, 0.78f, 0.96f);
         kTxt.alignment = TextAnchor.MiddleCenter;
-        kTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        kTxt.font = UITheme.BodyFont;
+        UITheme.StyleText(kTxt, true);
 
         // 원형 아이콘 (중앙 ~ 살짝 위)
         var iconRoot = new GameObject($"IconRoot{idx}");
         iconRoot.transform.SetParent(slot.transform, false);
         var irrt = iconRoot.AddComponent<RectTransform>();
-        irrt.anchorMin        = new Vector2(0.5f, 0.55f);
-        irrt.anchorMax        = new Vector2(0.5f, 0.55f);
+        irrt.anchorMin        = new Vector2(0.5f, 0.56f);
+        irrt.anchorMax        = new Vector2(0.5f, 0.56f);
         irrt.pivot            = new Vector2(0.5f, 0.5f);
         irrt.anchoredPosition = Vector2.zero;
-        irrt.sizeDelta        = new Vector2(110f, 110f);
+        irrt.sizeDelta        = new Vector2(112f, 112f);
+
+        // 장식 프레임은 슬롯 전체가 아니라 아이콘에만 사용한다.
+        var iconFrame = new GameObject("IconFrame");
+        iconFrame.transform.SetParent(iconRoot.transform, false);
+        var ifrt = iconFrame.AddComponent<RectTransform>();
+        ifrt.anchorMin = Vector2.zero; ifrt.anchorMax = Vector2.one;
+        ifrt.offsetMin = ifrt.offsetMax = Vector2.zero;
+        UITheme.ApplySkillSlot(iconFrame.AddComponent<Image>());
 
         // ① 배경 원
         var bgCircle = new GameObject("BG");
         bgCircle.transform.SetParent(iconRoot.transform, false);
         var bgRt = bgCircle.AddComponent<RectTransform>();
-        bgRt.anchorMin = Vector2.zero; bgRt.anchorMax = Vector2.one; bgRt.sizeDelta = Vector2.zero;
+        bgRt.anchorMin = Vector2.zero; bgRt.anchorMax = Vector2.one;
+        bgRt.offsetMin = new Vector2(15f, 15f); bgRt.offsetMax = new Vector2(-15f, -15f);
         var bgImg = bgCircle.AddComponent<Image>();
         bgImg.sprite = circleSprite;
         bgImg.color  = new Color(0.18f, 0.20f, 0.28f);
@@ -190,7 +202,8 @@ public class PortraitPanel : MonoBehaviour
         var ringGo = new GameObject("Ring");
         ringGo.transform.SetParent(iconRoot.transform, false);
         var rrt = ringGo.AddComponent<RectTransform>();
-        rrt.anchorMin = Vector2.zero; rrt.anchorMax = Vector2.one; rrt.sizeDelta = Vector2.zero;
+        rrt.anchorMin = Vector2.zero; rrt.anchorMax = Vector2.one;
+        rrt.offsetMin = new Vector2(13f, 13f); rrt.offsetMax = new Vector2(-13f, -13f);
         var ring = ringGo.AddComponent<Image>();
         ring.sprite     = circleSprite;
         ring.color      = SkillRingColors[idx];
@@ -206,7 +219,7 @@ public class PortraitPanel : MonoBehaviour
         var crt2 = centerGo.AddComponent<RectTransform>();
         crt2.anchorMin = crt2.anchorMax = new Vector2(0.5f, 0.5f);
         crt2.pivot     = new Vector2(0.5f, 0.5f);
-        crt2.sizeDelta = new Vector2(78f, 78f);
+        crt2.sizeDelta = new Vector2(62f, 62f);
         var cImg = centerGo.AddComponent<Image>();
         cImg.sprite = circleSprite;
         cImg.color  = new Color(0.07f, 0.08f, 0.13f);
@@ -217,7 +230,7 @@ public class PortraitPanel : MonoBehaviour
         var irt = iconGo.AddComponent<RectTransform>();
         irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
         irt.pivot     = new Vector2(0.5f, 0.5f);
-        irt.sizeDelta = new Vector2(62f, 62f);
+        irt.sizeDelta = new Vector2(58f, 58f);
         var iconImg = iconGo.AddComponent<Image>();
         iconImg.preserveAspect = true;
         iconImg.color = Color.white;
@@ -227,15 +240,16 @@ public class PortraitPanel : MonoBehaviour
         var nameGo = new GameObject($"SkillName{idx}");
         nameGo.transform.SetParent(slot.transform, false);
         var nrt = nameGo.AddComponent<RectTransform>();
-        nrt.anchorMin = new Vector2(0f, 0.00f); nrt.anchorMax = new Vector2(1f, 0.28f);
+        nrt.anchorMin = new Vector2(0f, 0.00f); nrt.anchorMax = new Vector2(1f, 0.29f);
         nrt.offsetMin = nrt.offsetMax = Vector2.zero;
         var nameTxt = nameGo.AddComponent<Text>();
         nameTxt.text      = "---";
-        nameTxt.fontSize  = 30;
+        nameTxt.fontSize  = 25;
         nameTxt.color     = new Color(0.80f, 0.84f, 0.92f);
         nameTxt.alignment = TextAnchor.MiddleCenter;
-        nameTxt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        nameTxt.font      = UITheme.BodyFont;
         nameTxt.supportRichText = true;
+        UITheme.StyleText(nameTxt, true);
         skillNameTxts[idx] = nameTxt;
 
         // 쿨타임 텍스트 (스킬 이름 아래 — 슬롯 최하단 10%)
@@ -261,8 +275,8 @@ public class PortraitPanel : MonoBehaviour
         grt.anchorMin        = new Vector2(0f, 0f);
         grt.anchorMax        = new Vector2(0f, 0f);
         grt.pivot            = new Vector2(0f, 0f);
-        grt.anchoredPosition = new Vector2(10f, 375f);
-        grt.sizeDelta        = new Vector2(470f, 32f);
+        grt.anchoredPosition = new Vector2(16f, 410f);
+        grt.sizeDelta        = new Vector2(500f, 38f);
         gaugeRoot.AddComponent<Image>().color = new Color(0.05f, 0.05f, 0.10f, 0.85f);
 
         // ── 레이블: 백(왼쪽) + 강화 글로우 ─────────────────────────────────
@@ -367,10 +381,11 @@ public class PortraitPanel : MonoBehaviour
         rt.offsetMin = rt.offsetMax = Vector2.zero;
         var txt = go.AddComponent<Text>();
         txt.text      = text;
-        txt.fontSize  = 15;
+        txt.fontSize  = 22;
         txt.color     = color;
         txt.alignment = TextAnchor.MiddleCenter;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
+        UITheme.StyleText(txt);
     }
 
     /// <summary>바 끝 강화 이펙트용 반투명 Image (레이블 위에 겹쳐 표시)</summary>
@@ -391,25 +406,28 @@ public class PortraitPanel : MonoBehaviour
     private void BuildBigPortrait(Transform canvasRoot)
     {
         var frame = new GameObject("BigPortraitFrame");
+        bigPortraitFrame = frame;
         frame.transform.SetParent(canvasRoot, false);
         var frt = frame.AddComponent<RectTransform>();
         frt.anchorMin        = new Vector2(1f, 0f);
         frt.anchorMax        = new Vector2(1f, 1f);
         frt.pivot            = new Vector2(1f, 0.5f);
-        frt.anchoredPosition = new Vector2(-58f, -40f); // 좌측 50, 아래 40
-        frt.sizeDelta        = new Vector2(460f, -56f); // 상하로 56 줄임 (pivot 중앙이므로 각 28씩)
-        frame.AddComponent<Image>().color = new Color(0.04f, 0.05f, 0.08f, 0.85f);
+        frt.anchoredPosition = new Vector2(-24f, -16f);
+        frt.sizeDelta        = new Vector2(330f, -108f);
+        var frameImage = frame.AddComponent<Image>();
+        UITheme.ApplyPanel(frameImage, new Color(0.04f, 0.05f, 0.08f, 0.92f));
 
         bigPortraitImage = new GameObject("BigPortraitImage").AddComponent<Image>();
         bigPortraitImage.transform.SetParent(frame.transform, false);
         var irt = bigPortraitImage.rectTransform;
         irt.anchorMin = Vector2.zero;
         irt.anchorMax = Vector2.one;
-        irt.offsetMin = new Vector2(4f,  4f);
-        irt.offsetMax = new Vector2(-4f, -4f);
+        irt.offsetMin = new Vector2(32f, 32f);
+        irt.offsetMax = new Vector2(-32f, -32f);
         bigPortraitImage.color = Color.white;
         bigPortraitImage.preserveAspect = true;
         bigPortraitImage.gameObject.SetActive(false);
+        bigPortraitFrame.SetActive(false);
     }
 
     // ── 인게임 전용 초상화 로드 ──────────────────────────────────────────
@@ -495,18 +513,19 @@ public class PortraitPanel : MonoBehaviour
 
     private void ApplyBigPortrait(Sprite sprite)
     {
-        if (bigPortraitImage == null) return;
+        if (bigPortraitImage == null || bigPortraitFrame == null) return;
 
         // 민감 이미지 숨기기: ShowSensitiveImages가 꺼져 있으면 초상화 비표시
         bool show = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         if (!show || sprite == null)
         {
-            bigPortraitImage.gameObject.SetActive(false);
+            bigPortraitFrame.SetActive(false);
             return;
         }
 
         bigPortraitImage.sprite = sprite;
         bigPortraitImage.gameObject.SetActive(true);
+        bigPortraitFrame.SetActive(true);
     }
 
     public void SetPortraitSprite(Sprite sprite) => ApplyBigPortrait(sprite);
@@ -735,8 +754,9 @@ public class PortraitPanel : MonoBehaviour
         txt.fontSize  = fontSize;
         txt.color     = color;
         txt.alignment = TextAnchor.MiddleCenter;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
         txt.supportRichText = true;
+        UITheme.StyleText(txt);
         return txt;
     }
 

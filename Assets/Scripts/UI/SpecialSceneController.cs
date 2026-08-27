@@ -33,6 +33,20 @@ public class SpecialSceneController : MonoBehaviour
     private Image      landscapeImg;
     private RectTransform landscapeRt;
 
+    // Landscape 원화가 없을 때 사용하는 마도서 장(章) 전환 연출
+    private GameObject introFallbackRoot;
+    private CanvasGroup introFallbackGroup;
+    private Image introFallbackBackground;
+    private Image introAccentWash;
+    private Image introAccentLine;
+    private Text introChapterText;
+    private Text introStageNameText;
+    private Text introDescriptionText;
+    private Text introMarkText;
+    private RectTransform introMarkRect;
+    private RectTransform introDiamondOuter;
+    private RectTransform introDiamondInner;
+
     // 클리어 연출 오버레이
     private GameObject clearEffectRoot;
     private Text       clearEffectText;
@@ -58,10 +72,10 @@ public class SpecialSceneController : MonoBehaviour
         var brrt = btnRow.AddComponent<RectTransform>();
         brrt.anchorMin = brrt.anchorMax = new Vector2(0.5f, 0f);
         brrt.anchoredPosition = new Vector2(0, 80);
-        brrt.sizeDelta = new Vector2(640, 66);
+        brrt.sizeDelta = new Vector2(760, 78);
 
-        btn1 = MakeButton(btnRow.transform, "Btn1", new Vector2(-165, 0), new Vector2(280, 60));
-        btn2 = MakeButton(btnRow.transform, "Btn2", new Vector2( 165, 0), new Vector2(280, 60));
+        btn1 = MakeButton(btnRow.transform, "Btn1", new Vector2(-190, 0), new Vector2(340, 72));
+        btn2 = MakeButton(btnRow.transform, "Btn2", new Vector2( 190, 0), new Vector2(340, 72));
 
         sceneRoot.SetActive(false);
 
@@ -79,6 +93,8 @@ public class SpecialSceneController : MonoBehaviour
         landscapeImg = limgGo.AddComponent<Image>();
         landscapeImg.raycastTarget = false;
 
+        BuildIntroFallback(landscapeRoot.transform);
+
         landscapeRoot.SetActive(false);
 
         // ── ③ 클리어 연출 오버레이 ───────────────────────────────────────
@@ -95,11 +111,12 @@ public class SpecialSceneController : MonoBehaviour
         cetrt.anchoredPosition = Vector2.zero;
         cetrt.sizeDelta = new Vector2(900f, 160f);
         clearEffectText = ceTxtGo.AddComponent<Text>();
-        clearEffectText.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        clearEffectText.font      = UITheme.BodyFont;
         clearEffectText.fontSize  = 88;
         clearEffectText.fontStyle = FontStyle.Bold;
         clearEffectText.alignment = TextAnchor.MiddleCenter;
         clearEffectText.color     = new Color(1f, 0.92f, 0.2f);
+        UITheme.StyleText(clearEffectText, true);
         clearEffectRoot.SetActive(false);
 
         // ── ④ 페이드 오버레이 (가장 마지막 = 최상단) ───────────────────────
@@ -117,11 +134,31 @@ public class SpecialSceneController : MonoBehaviour
     // ═══════════════════════════════════════════════════════════════════════
 
     /// <param name="killerName">공격한 적 이름 (공백 제거, 예: "Slime", "BigSlime")</param>
-    public void ShowGameOver(int stage, string killerName = "") => StartCoroutine(GameOverSeq(stage, killerName));
-    public void ShowStageClear(int stage)       => StartCoroutine(StageClearSeq(stage));
-    public void ShowAllClear()                  => StartCoroutine(AllClearSeq());
+    public void ShowGameOver(int stage, string killerName = "")
+    {
+        AudioManager.Instance?.CrossfadeBGM("BGM_Result_Defeat", 1.0f);
+        AudioManager.Instance?.PlaySFX("SFX_Result_Defeat");
+        StartCoroutine(GameOverSeq(stage, killerName));
+    }
+    public void ShowStageClear(int stage)
+    {
+        AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.9f);
+        AudioManager.Instance?.PlaySFX("SFX_Result_Clear");
+        StartCoroutine(StageClearSeq(stage));
+    }
+    public void ShowAllClear()
+    {
+        AudioManager.Instance?.CrossfadeBGM("BGM_Result_AllClear", 1.2f);
+        AudioManager.Instance?.PlaySFX("SFX_Result_AllClear");
+        StartCoroutine(AllClearSeq());
+    }
     /// <summary>스테이지 선택 후 인트로 연출 (풍경 패닝 → 게임 시작)</summary>
-    public void ShowStageIntro(int stage)       => StartCoroutine(StageIntroSeq(stage));
+    public void ShowStageIntro(int stage)
+    {
+        AudioManager.Instance?.CrossfadeBGM($"BGM_Stage{stage}", 0.9f);
+        AudioManager.Instance?.PlaySFX($"SFX_StageIntro_{Mathf.Clamp(stage, 1, 3)}");
+        StartCoroutine(StageIntroSeq(stage));
+    }
 
     // ── 클리어 연출 (보스 클리어 시 보드 위에서 먼저 재생) ────────────────
     private IEnumerator PlayClearEffect(string text)
@@ -232,6 +269,7 @@ public class SpecialSceneController : MonoBehaviour
         Sprite landSp = showImg ? LoadImage("Stage", $"Landscape_{stage}") : null;
         if (landSp != null)
         {
+            introFallbackRoot.SetActive(false);
             landscapeImg.sprite = landSp;
             landscapeImg.color  = Color.white;
             float ratio = (float)landSp.texture.width / landSp.texture.height;
@@ -240,8 +278,9 @@ public class SpecialSceneController : MonoBehaviour
         else
         {
             landscapeImg.sprite = null;
-            landscapeImg.color  = new Color(0.10f, 0.15f, 0.28f);
+            landscapeImg.color  = Color.clear;
             landscapeRt.sizeDelta = new Vector2(1920f, 1080f);
+            ConfigureIntroFallback(stage, "마법진이 열리고 전장이 모습을 드러냅니다");
         }
         landscapeRt.anchoredPosition = Vector2.zero;
 
@@ -252,7 +291,7 @@ public class SpecialSceneController : MonoBehaviour
         float imageW  = landscapeRt.sizeDelta.x;
         float screenW = 1920f;
         float maxPan  = Mathf.Max(0f, imageW - screenW);
-        float duration = landSp != null ? Mathf.Clamp(maxPan / 380f, 2.5f, 5f) : 1.5f;
+        float duration = landSp != null ? Mathf.Clamp(maxPan / 380f, 2.5f, 5f) : 2.4f;
 
         float elapsed = 0f;
         while (elapsed < duration)
@@ -260,6 +299,7 @@ public class SpecialSceneController : MonoBehaviour
             elapsed += Time.deltaTime;
             float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
             landscapeRt.anchoredPosition = new Vector2(-maxPan * t, 0f);
+            AnimateIntroFallback(t);
             yield return null;
         }
 
@@ -277,6 +317,7 @@ public class SpecialSceneController : MonoBehaviour
     // ── 풍경 패닝 씬 (좌→우) ─────────────────────────────────────────────
     private IEnumerator LandscapeSeq(int stage)
     {
+        AudioManager.Instance?.PlaySFX("SFX_MapTransition");
         // 버튼 비활성화, 페이드 아웃
         btn1.interactable = false;
         btn2.interactable = false;
@@ -288,6 +329,7 @@ public class SpecialSceneController : MonoBehaviour
         Sprite landSp = showImg2 ? LoadImage("Stage", $"Landscape_{stage}") : null;
         if (landSp != null)
         {
+            introFallbackRoot.SetActive(false);
             landscapeImg.sprite = landSp;
             landscapeImg.color  = Color.white;
             // 높이를 1080에 맞추고 비율대로 너비 계산
@@ -296,9 +338,10 @@ public class SpecialSceneController : MonoBehaviour
         }
         else
         {
-            // 이미지 없으면 그라디언트 색상 배경 (시각적 폴백)
-            landscapeImg.color = new Color(0.15f, 0.22f, 0.38f);
-            landscapeRt.sizeDelta = new Vector2(3840, 1080);
+            landscapeImg.sprite = null;
+            landscapeImg.color = Color.clear;
+            landscapeRt.sizeDelta = new Vector2(1920f, 1080f);
+            ConfigureIntroFallback(stage, "다음 전장이 열립니다");
         }
         landscapeRt.anchoredPosition = Vector2.zero;
 
@@ -317,6 +360,7 @@ public class SpecialSceneController : MonoBehaviour
             elapsed += Time.deltaTime;
             float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
             landscapeRt.anchoredPosition = new Vector2(-maxPan * t, 0f);
+            AnimateIntroFallback(t);
             yield return null;
         }
 
@@ -343,11 +387,170 @@ public class SpecialSceneController : MonoBehaviour
         btn2.interactable = true;
     }
 
+    private void BuildIntroFallback(Transform parent)
+    {
+        introFallbackRoot = new GameObject("IntroFallback");
+        introFallbackRoot.transform.SetParent(parent, false);
+        var rootRt = introFallbackRoot.AddComponent<RectTransform>();
+        rootRt.anchorMin = Vector2.zero;
+        rootRt.anchorMax = Vector2.one;
+        rootRt.offsetMin = rootRt.offsetMax = Vector2.zero;
+        introFallbackBackground = introFallbackRoot.AddComponent<Image>();
+        introFallbackBackground.raycastTarget = false;
+        introFallbackGroup = introFallbackRoot.AddComponent<CanvasGroup>();
+        introFallbackGroup.interactable = false;
+        introFallbackGroup.blocksRaycasts = false;
+
+        var wash = new GameObject("AccentWash");
+        wash.transform.SetParent(introFallbackRoot.transform, false);
+        var washRt = wash.AddComponent<RectTransform>();
+        washRt.anchorMin = new Vector2(0.54f, 0f);
+        washRt.anchorMax = Vector2.one;
+        washRt.offsetMin = washRt.offsetMax = Vector2.zero;
+        introAccentWash = wash.AddComponent<Image>();
+        introAccentWash.raycastTarget = false;
+
+        var line = new GameObject("RuneLine");
+        line.transform.SetParent(introFallbackRoot.transform, false);
+        var lineRt = line.AddComponent<RectTransform>();
+        lineRt.anchorMin = lineRt.anchorMax = new Vector2(0f, 0.5f);
+        lineRt.anchoredPosition = new Vector2(138f, 0f);
+        lineRt.sizeDelta = new Vector2(4f, 560f);
+        introAccentLine = line.AddComponent<Image>();
+        introAccentLine.raycastTarget = false;
+
+        introChapterText = MakeIntroText(introFallbackRoot.transform, "Chapter",
+            new Vector2(0f, 0.5f), new Vector2(190f, 154f), new Vector2(760f, 52f),
+            "CHAPTER 01", 28, TextAnchor.MiddleLeft, true);
+        introStageNameText = MakeIntroText(introFallbackRoot.transform, "StageName",
+            new Vector2(0f, 0.5f), new Vector2(190f, 58f), new Vector2(900f, 112f),
+            "원소마법사", 72, TextAnchor.MiddleLeft, false);
+        introDescriptionText = MakeIntroText(introFallbackRoot.transform, "Description",
+            new Vector2(0f, 0.5f), new Vector2(190f, -45f), new Vector2(900f, 62f),
+            "마법진이 열리고 전장이 모습을 드러냅니다", 27, TextAnchor.MiddleLeft, false);
+
+        introDiamondOuter = MakeDiamond(introFallbackRoot.transform, "OuterSigil",
+            new Vector2(0.76f, 0.5f), 360f, 4f);
+        introDiamondInner = MakeDiamond(introFallbackRoot.transform, "InnerSigil",
+            new Vector2(0.76f, 0.5f), 244f, 3f);
+
+        introMarkText = MakeIntroText(introFallbackRoot.transform, "StageMark",
+            new Vector2(0.76f, 0.5f), Vector2.zero, new Vector2(460f, 460f),
+            "01", 190, TextAnchor.MiddleCenter, true);
+        introMarkRect = introMarkText.rectTransform;
+
+        introFallbackRoot.SetActive(false);
+    }
+
+    private void ConfigureIntroFallback(int stage, string description)
+    {
+        string[] names = { "원소마법사", "흑백마법사", "비전마법사" };
+        Color[] accents =
+        {
+            new Color(0.34f, 0.78f, 0.90f),
+            new Color(0.67f, 0.42f, 0.94f),
+            new Color(0.96f, 0.76f, 0.30f),
+        };
+
+        int index = Mathf.Clamp(stage - 1, 0, names.Length - 1);
+        Color accent = accents[index];
+        introFallbackBackground.color = Color.Lerp(UITheme.Ink, new Color(accent.r, accent.g, accent.b, 1f), 0.075f);
+        introAccentWash.color = new Color(accent.r, accent.g, accent.b, 0.075f);
+        introAccentLine.color = new Color(accent.r, accent.g, accent.b, 0.82f);
+        introChapterText.text = $"CHAPTER  0{stage}";
+        introChapterText.color = accent;
+        introStageNameText.text = names[index];
+        introStageNameText.color = UITheme.FrostText;
+        introDescriptionText.text = description;
+        introDescriptionText.color = UITheme.MutedText;
+        introMarkText.text = $"0{stage}";
+        introMarkText.color = new Color(accent.r, accent.g, accent.b, 0.22f);
+
+        SetDiamondColor(introDiamondOuter, new Color(accent.r, accent.g, accent.b, 0.58f));
+        SetDiamondColor(introDiamondInner, new Color(accent.r, accent.g, accent.b, 0.34f));
+        introDiamondOuter.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        introDiamondInner.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        introMarkRect.localScale = Vector3.one * 0.92f;
+        introFallbackGroup.alpha = 1f;
+        introFallbackRoot.SetActive(true);
+    }
+
+    private void AnimateIntroFallback(float progress)
+    {
+        if (introFallbackRoot == null || !introFallbackRoot.activeSelf) return;
+        introDiamondOuter.localRotation = Quaternion.Euler(0f, 0f, 45f + progress * 18f);
+        introDiamondInner.localRotation = Quaternion.Euler(0f, 0f, 45f - progress * 26f);
+        float pulse = 0.96f + Mathf.Sin(progress * Mathf.PI) * 0.055f;
+        introMarkRect.localScale = Vector3.one * pulse;
+        introFallbackGroup.alpha = Mathf.Clamp01(Mathf.Sin(progress * Mathf.PI) * 1.8f + 0.18f);
+    }
+
+    private Text MakeIntroText(Transform parent, string name, Vector2 anchor,
+        Vector2 position, Vector2 size, string content, int fontSize,
+        TextAnchor alignment, bool display)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var rt = go.AddComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = anchor;
+        if (alignment == TextAnchor.UpperLeft || alignment == TextAnchor.MiddleLeft ||
+            alignment == TextAnchor.LowerLeft)
+            rt.pivot = new Vector2(0f, 0.5f);
+        rt.anchoredPosition = position;
+        rt.sizeDelta = size;
+        var text = go.AddComponent<Text>();
+        text.text = content;
+        text.font = display ? UITheme.DisplayFont : UITheme.BodyFont;
+        text.fontSize = fontSize;
+        text.alignment = alignment;
+        text.color = UITheme.FrostText;
+        text.raycastTarget = false;
+        UITheme.StyleText(text, display || fontSize >= 60);
+        return text;
+    }
+
+    private RectTransform MakeDiamond(Transform parent, string name,
+        Vector2 anchor, float size, float thickness)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var rt = go.AddComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.sizeDelta = new Vector2(size, size);
+        rt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+        MakeDiamondEdge(rt, "Top", new Vector2(0.5f, 1f), new Vector2(size, thickness));
+        MakeDiamondEdge(rt, "Bottom", new Vector2(0.5f, 0f), new Vector2(size, thickness));
+        MakeDiamondEdge(rt, "Left", new Vector2(0f, 0.5f), new Vector2(thickness, size));
+        MakeDiamondEdge(rt, "Right", new Vector2(1f, 0.5f), new Vector2(thickness, size));
+        return rt;
+    }
+
+    private void MakeDiamondEdge(RectTransform parent, string name, Vector2 anchor, Vector2 size)
+    {
+        var edge = new GameObject(name);
+        edge.transform.SetParent(parent, false);
+        var rt = edge.AddComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = size;
+        var image = edge.AddComponent<Image>();
+        image.color = UITheme.RuneCyan;
+        image.raycastTarget = false;
+    }
+
+    private void SetDiamondColor(RectTransform diamond, Color color)
+    {
+        foreach (var image in diamond.GetComponentsInChildren<Image>())
+            image.color = color;
+    }
+
     private void SetBtn(Button btn, string label, Color color, UnityEngine.Events.UnityAction action)
     {
         btn.onClick.RemoveAllListeners();
-        btn.GetComponent<Image>().color = color;
+        UITheme.SetButtonAccent(btn.GetComponent<Image>(), color);
         btn.GetComponentInChildren<Text>().text = label;
+        btn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
         btn.onClick.AddListener(action);
     }
 
@@ -437,15 +640,17 @@ public class SpecialSceneController : MonoBehaviour
         rt.anchoredPosition = pos; rt.sizeDelta = size;
         go.AddComponent<Image>();
         var btn = go.AddComponent<Button>();
+        UITheme.PrepareButton(btn, UITheme.CardSoft);
 
         var lgo = new GameObject("Label");
         lgo.transform.SetParent(go.transform, false);
         var lrt = lgo.AddComponent<RectTransform>();
         lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.sizeDelta = Vector2.zero;
         var txt = lgo.AddComponent<Text>();
-        txt.fontSize  = 26; txt.color = Color.white;
+        txt.fontSize  = 30; txt.color = Color.white;
         txt.alignment = TextAnchor.MiddleCenter;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
+        UITheme.StyleText(txt, true);
         return btn;
     }
 }

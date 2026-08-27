@@ -112,6 +112,14 @@ public class BoardManager : MonoBehaviour
             tile.SetHighlight(Tile.HighlightType.None);
     }
 
+    /// <summary>현재 보드의 타일 원화를 스테이지 테마에 맞춰 교체한다.</summary>
+    public void ApplyStageVisual(int stage)
+    {
+        if (tiles == null) return;
+        foreach (var tile in tiles)
+            if (tile != null) tile.SetStageVisual(stage);
+    }
+
     // 보드 크기 변경 (스테이지별)
     public void ResizeBoard(int newWidth, int newHeight)
     {

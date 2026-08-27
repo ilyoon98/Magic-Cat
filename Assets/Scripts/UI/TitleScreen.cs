@@ -28,105 +28,111 @@ public class TitleScreen : MonoBehaviour
         rt.sizeDelta = Vector2.zero;
 
         var bg = panel.AddComponent<Image>();
-        bg.color = new Color(0.04f, 0.05f, 0.09f, 1f);
+        UITheme.ApplyScreen(bg);
+
+        // 화면의 기억점: 잉크 배경에 크게 잠긴 마도서 이니셜 한 글자
+        var backdropMark = MakeText(panel.transform, "BackdropMark",
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            new Vector2(360f, 35f), new Vector2(720f, 760f),
+            "M", 620, new Color(0.20f, 0.72f, 0.78f, 0.045f), TextAnchor.MiddleCenter);
+        backdropMark.font = UITheme.DisplayFont;
+
+        MakeText(panel.transform, "Eyebrow",
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            new Vector2(390f, 270f), new Vector2(720f, 48f),
+            "고양이 마법 전술", 27, UITheme.RuneCyan, TextAnchor.MiddleLeft);
 
         // ── 제목 텍스트 ───────────────────────────────────────────────────
-        MakeText(panel.transform, "Title",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(700f, 120f),
-            "고양이 마법사\nMagic Cats",
-            56, new Color(0.75f, 0.88f, 1f), TextAnchor.MiddleCenter);
+        var titleText = MakeText(panel.transform, "Title",
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            new Vector2(390f, 100f), new Vector2(760f, 290f),
+            "MAGIC\nCATS",
+            112, UITheme.FrostText, TextAnchor.MiddleLeft);
+        titleText.font = UITheme.DisplayFont;
 
         // ── 서브타이틀 ────────────────────────────────────────────────────
         MakeText(panel.transform, "Subtitle",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -70f), new Vector2(600f, 44f),
-            "3가지 마법으로 9개의 맵을 돌파하라",
-            22, new Color(0.6f, 0.75f, 1f, 0.85f), TextAnchor.MiddleCenter);
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            new Vector2(390f, -85f), new Vector2(730f, 70f),
+            "세 명의 마법사 · 아홉 개의 전장\n두 번의 행동으로 다음 수를 완성하세요.",
+            25, UITheme.MutedText, TextAnchor.MiddleLeft);
 
         // ── 조작 안내 ─────────────────────────────────────────────────────
         MakeText(panel.transform, "Controls",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -148f), new Vector2(640f, 76f),
-            "WASD / ↑↓←→  이동      마우스 클릭  공격\n" +
-            "Q  스킬1      E  스킬2      Space  턴 넘기기\n" +
-            "F1  치트 패널",
-            17, new Color(0.65f, 0.75f, 0.85f), TextAnchor.MiddleCenter);
+            new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(390f, 105f), new Vector2(760f, 130f),
+            "이동  WASD / 방향키     공격  마우스\n스킬  Q · E     턴 종료  Space     개발 패널  F1",
+            22, new Color(0.54f, 0.68f, 0.73f), TextAnchor.MiddleLeft);
 
         // ── 게임 시작 버튼 ────────────────────────────────────────────────
         var btnGo = new GameObject("StartButton");
         btnGo.transform.SetParent(panel.transform, false);
         var brt = btnGo.AddComponent<RectTransform>();
-        brt.anchorMin = new Vector2(0.5f, 0.5f);
-        brt.anchorMax = new Vector2(0.5f, 0.5f);
-        brt.anchoredPosition = new Vector2(0f, -218f);
-        brt.sizeDelta = new Vector2(300f, 64f);
+        brt.anchorMin = new Vector2(1f, 0.5f);
+        brt.anchorMax = new Vector2(1f, 0.5f);
+        brt.anchoredPosition = new Vector2(-360f, 145f);
+        brt.sizeDelta = new Vector2(430f, 88f);
         var btnImg = btnGo.AddComponent<Image>();
         btnImg.color = new Color(0.2f, 0.5f, 0.95f);
         var btn = btnGo.AddComponent<Button>();
+        UITheme.PrepareButton(btn, UITheme.RuneCyan);
         btn.onClick.AddListener(OnStartClicked);
         MakeText(btnGo.transform, "StartLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "게임 시작", 32, Color.white, TextAnchor.MiddleCenter);
+            "전장 선택", 34, Color.white, TextAnchor.MiddleCenter);
 
         // ── 갤러리 버튼 ───────────────────────────────────────────────────
         var galGo = new GameObject("GalleryButton");
         galGo.transform.SetParent(panel.transform, false);
         var grt = galGo.AddComponent<RectTransform>();
-        grt.anchorMin = new Vector2(0.5f, 0.5f);
-        grt.anchorMax = new Vector2(0.5f, 0.5f);
-        grt.anchoredPosition = new Vector2(0f, -296f);
-        grt.sizeDelta = new Vector2(300f, 54f);
+        grt.anchorMin = new Vector2(1f, 0.5f);
+        grt.anchorMax = new Vector2(1f, 0.5f);
+        grt.anchoredPosition = new Vector2(-360f, 42f);
+        grt.sizeDelta = new Vector2(430f, 72f);
         var galImg = galGo.AddComponent<Image>();
         galImg.color = new Color(0.45f, 0.25f, 0.65f);
         var galBtn = galGo.AddComponent<Button>();
+        UITheme.PrepareButton(galBtn, new Color(0.42f, 0.34f, 0.68f));
         galBtn.onClick.AddListener(() => { Hide(); GalleryScreen.Instance?.Show(); });
         MakeText(galGo.transform, "GalleryLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "🖼 갤러리", 26, Color.white, TextAnchor.MiddleCenter);
+            "기록 갤러리", 29, Color.white, TextAnchor.MiddleCenter);
 
         // ── 설정 버튼 ─────────────────────────────────────────────────────
         var settGo = new GameObject("SettingsButton");
         settGo.transform.SetParent(panel.transform, false);
         var srt = settGo.AddComponent<RectTransform>();
-        srt.anchorMin = new Vector2(0.5f, 0.5f);
-        srt.anchorMax = new Vector2(0.5f, 0.5f);
-        srt.anchoredPosition = new Vector2(0f, -366f);
-        srt.sizeDelta = new Vector2(300f, 54f);
+        srt.anchorMin = new Vector2(1f, 0.5f);
+        srt.anchorMax = new Vector2(1f, 0.5f);
+        srt.anchoredPosition = new Vector2(-360f, -48f);
+        srt.sizeDelta = new Vector2(430f, 72f);
         var settImg = settGo.AddComponent<Image>();
         settImg.color = new Color(0.22f, 0.35f, 0.45f);
         var settBtn = settGo.AddComponent<Button>();
+        UITheme.PrepareButton(settBtn, new Color(0.24f, 0.48f, 0.56f));
         settBtn.onClick.AddListener(() => SettingsPanel.Instance?.Show());
         MakeText(settGo.transform, "SettingsLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "⚙ 설정", 26, Color.white, TextAnchor.MiddleCenter);
+            "소리와 설정", 29, Color.white, TextAnchor.MiddleCenter);
 
         // ── 게임 종료 버튼 ────────────────────────────────────────────────
         var quitGo = new GameObject("QuitButton");
         quitGo.transform.SetParent(panel.transform, false);
         var qrt = quitGo.AddComponent<RectTransform>();
-        qrt.anchorMin = new Vector2(0.5f, 0.5f);
-        qrt.anchorMax = new Vector2(0.5f, 0.5f);
-        qrt.anchoredPosition = new Vector2(0f, -436f);
-        qrt.sizeDelta = new Vector2(300f, 54f);
+        qrt.anchorMin = new Vector2(1f, 0.5f);
+        qrt.anchorMax = new Vector2(1f, 0.5f);
+        qrt.anchoredPosition = new Vector2(-360f, -138f);
+        qrt.sizeDelta = new Vector2(430f, 72f);
         var quitImg = quitGo.AddComponent<Image>();
         quitImg.color = new Color(0.45f, 0.12f, 0.12f);
         var quitBtn = quitGo.AddComponent<Button>();
+        UITheme.PrepareButton(quitBtn, new Color(0.42f, 0.16f, 0.18f));
         quitBtn.onClick.AddListener(() => Application.Quit());
         MakeText(quitGo.transform, "QuitLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "✕ 종료", 26, Color.white, TextAnchor.MiddleCenter);
+            "게임 종료", 29, Color.white, TextAnchor.MiddleCenter);
 
-        // ── 장식 — 이모지 고양이 ──────────────────────────────────────────
-        MakeText(panel.transform, "CatLeft",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-280f, 20f), new Vector2(120f, 120f),
-            "🐱", 72, Color.white, TextAnchor.MiddleCenter);
-
-        MakeText(panel.transform, "CatRight",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(280f, 20f), new Vector2(120f, 120f),
-            "🐱", 72, Color.white, TextAnchor.MiddleCenter);
+        AudioManager.Instance?.PlayBGM("BGM_Title");
     }
 
     private void OnStartClicked()
@@ -136,7 +142,11 @@ public class TitleScreen : MonoBehaviour
     }
 
     // 외부에서 타이틀로 돌아올 때 사용
-    public void Show() => panel.SetActive(true);
+    public void Show()
+    {
+        panel.SetActive(true);
+        AudioManager.Instance?.PlayBGM("BGM_Title");
+    }
     public void Hide() => panel.SetActive(false);
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
@@ -157,8 +167,9 @@ public class TitleScreen : MonoBehaviour
         txt.fontSize  = fontSize;
         txt.color     = color;
         txt.alignment = alignment;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
         txt.supportRichText = true;
+        UITheme.StyleText(txt, fontSize >= 32);
         return txt;
     }
 }

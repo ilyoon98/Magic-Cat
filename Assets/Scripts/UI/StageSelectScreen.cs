@@ -56,27 +56,27 @@ public class StageSelectScreen : MonoBehaviour
 
         var rt = panel.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
-        panel.AddComponent<Image>().color = new Color(0.04f, 0.05f, 0.09f, 1f);
+        UITheme.ApplyScreen(panel.AddComponent<Image>());
 
         // ── 타이틀 ────────────────────────────────────────────────────────
         MakeText(panel.transform, "Title",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -88), new Vector2(700, 80),
-            "스테이지 선택", 48, new Color(0.75f, 0.88f, 1f), TextAnchor.MiddleCenter);
+            new Vector2(0, -82), new Vector2(900, 92),
+            "전장 선택", 58, UITheme.FrostText, TextAnchor.MiddleCenter);
 
         MakeText(panel.transform, "Sub",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -150), new Vector2(550, 42),
-            "플레이할 캐릭터를 선택하세요", 22, new Color(0.60f, 0.70f, 0.80f), TextAnchor.MiddleCenter);
+            new Vector2(0, -150), new Vector2(760, 48),
+            "마법사와 시작 스테이지를 선택하세요", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── 스테이지 카드 3개 ─────────────────────────────────────────────
-        float[] xPos = { -570f, 0f, 570f };
+        float[] xPos = { -535f, 0f, 535f };
         for (int i = 0; i < 3; i++)
             BuildCard(panel.transform, i + 1, xPos[i]);
 
         // ── 뒤로 버튼 ─────────────────────────────────────────────────────
         var backBtn = MakeButton(panel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 58), new Vector2(180, 50));
+            new Vector2(0.5f, 0f), new Vector2(0, 56), new Vector2(230, 62));
         SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
         backBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
 
@@ -93,8 +93,8 @@ public class StageSelectScreen : MonoBehaviour
         var crt = card.AddComponent<RectTransform>();
         crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
         crt.anchoredPosition = new Vector2(xOffset, 0f);
-        crt.sizeDelta        = new Vector2(540, 720);
-        card.AddComponent<Image>().color = new Color(0.08f, 0.10f, 0.17f, 1f);
+        crt.sizeDelta        = new Vector2(500, 700);
+        UITheme.ApplyCard(card.AddComponent<Image>());
 
         // ── 스테이지 배경 이미지 (카드 전체 영역, 잠금시 숨김) ───────────────
         var imgGo = new GameObject("StageImage");
@@ -121,48 +121,50 @@ public class StageSelectScreen : MonoBehaviour
         bar.AddComponent<Image>().color = info.color;
 
         // ── STAGE 번호 ────────────────────────────────────────────────────
-        MakeText(card.transform, "StageNum",
+        var stageLabel = MakeText(card.transform, "StageNum",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -55), new Vector2(440, 50),
-            $"STAGE {stage}", 28,
+            new Vector2(0, -52), new Vector2(420, 54),
+            $"STAGE 0{stage}", 30,
             new Color(info.color.r, info.color.g, info.color.b, 0.9f), TextAnchor.MiddleCenter);
+        stageLabel.font = UITheme.DisplayFont;
 
         // ── 캐릭터 이모지 ─────────────────────────────────────────────────
-        MakeText(card.transform, "Emoji",
+        var stageMark = MakeText(card.transform, "Emoji",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 160), new Vector2(220, 140),
-            info.emoji, 80, Color.white, TextAnchor.MiddleCenter);
+            new Vector2(0, 142), new Vector2(360, 170),
+            $"0{stage}", 108, new Color(info.color.r, info.color.g, info.color.b, 0.18f), TextAnchor.MiddleCenter);
+        stageMark.font = UITheme.DisplayFont;
 
         // ── 캐릭터 이름 ───────────────────────────────────────────────────
         MakeText(card.transform, "CharName",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 40), new Vector2(440, 54),
-            info.name, 34, Color.white, TextAnchor.MiddleCenter);
+            new Vector2(0, 42), new Vector2(420, 60),
+            info.name, 38, UITheme.FrostText, TextAnchor.MiddleCenter);
 
         // ── 스킬 설명 ─────────────────────────────────────────────────────
         MakeText(card.transform, "Skills",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, -90), new Vector2(460, 120),
-            info.skills, 22, new Color(0.68f, 0.74f, 0.82f), TextAnchor.MiddleCenter);
+            new Vector2(0, -82), new Vector2(430, 135),
+            info.skills, 25, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── HP 표시 ───────────────────────────────────────────────────────
         MakeText(card.transform, "HP",
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0, 138), new Vector2(280, 40),
-            "♥ ♥ ♥", 26, new Color(1f, 0.38f, 0.48f), TextAnchor.MiddleCenter);
+            "♥  ♥  ♥", 28, new Color(1f, 0.42f, 0.50f), TextAnchor.MiddleCenter);
 
         // ── 맵 구성 + 클리어 표시 (동적 갱신용 참조 보관) ─────────────────
         var mapsText = MakeText(card.transform, "Maps",
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0, 96), new Vector2(460, 36),
-            GetMapsLabel(stage), 21,
+            GetMapsLabel(stage), 23,
             new Color(0.50f, 0.62f, 0.72f), TextAnchor.MiddleCenter);
         mapsText.supportRichText = true;
         mapsClearTxts[stage - 1] = mapsText;
 
         // ── 시작 버튼 ─────────────────────────────────────────────────────
         var startBtn = MakeButton(card.transform, "StartBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(440, 60));
+            new Vector2(0.5f, 0f), new Vector2(0, 42), new Vector2(410, 68));
         SetBtnStyle(startBtn, $"스테이지 {stage} 시작", info.color);
         int s = stage; // closure capture
         startBtn.onClick.AddListener(() => StartFromStage(s));
@@ -181,17 +183,17 @@ public class StageSelectScreen : MonoBehaviour
         var badgeRt = badge.AddComponent<RectTransform>();
         badgeRt.anchorMin = badgeRt.anchorMax = new Vector2(0.5f, 0.5f);
         badgeRt.anchoredPosition = Vector2.zero;
-        badgeRt.sizeDelta = new Vector2(270, 140);
-        badge.AddComponent<Image>().color = new Color(0.05f, 0.05f, 0.12f, 0.95f);
+        badgeRt.sizeDelta = new Vector2(330, 170);
+        UITheme.ApplyCard(badge.AddComponent<Image>(), new Color(0.035f, 0.055f, 0.10f, 0.97f));
 
         MakeText(badge.transform, "LockText",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0, 28), new Vector2(250, 64),
-            "🔒", 48, new Color(0.85f, 0.85f, 1f), TextAnchor.MiddleCenter);
+            "LOCKED", 34, UITheme.SpellGold, TextAnchor.MiddleCenter);
         MakeText(badge.transform, "LockSub",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0, -28), new Vector2(250, 52),
-            "이전 보스 클리어 시 해금", 17,
+            "이전 스테이지의 보스를\n클리어하면 해금됩니다", 22,
             new Color(0.65f, 0.65f, 0.75f), TextAnchor.MiddleCenter);
         lockOverlays[stage - 1] = lockGo;
     }
@@ -200,6 +202,7 @@ public class StageSelectScreen : MonoBehaviour
     {
         RefreshLockState();
         panel.SetActive(true);
+        AudioManager.Instance?.PlayBGM("BGM_StageSelect");
     }
 
     public void Hide() => panel.SetActive(false);
@@ -261,7 +264,7 @@ public class StageSelectScreen : MonoBehaviour
 
     private void SetBtnStyle(Button btn, string label, Color color)
     {
-        btn.GetComponent<Image>().color         = color;
+        UITheme.SetButtonAccent(btn.GetComponent<Image>(), color);
         btn.GetComponentInChildren<Text>().text = label;
     }
 
@@ -275,15 +278,17 @@ public class StageSelectScreen : MonoBehaviour
         rt.anchoredPosition = anchoredPos; rt.sizeDelta = size;
         go.AddComponent<Image>();
         var btn = go.AddComponent<Button>();
+        UITheme.PrepareButton(btn, UITheme.CardSoft);
 
         var lgo = new GameObject("Label");
         lgo.transform.SetParent(go.transform, false);
         var lrt = lgo.AddComponent<RectTransform>();
         lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.sizeDelta = Vector2.zero;
         var txt = lgo.AddComponent<Text>();
-        txt.fontSize  = 22; txt.color = Color.white;
+        txt.fontSize  = 27; txt.color = Color.white;
         txt.alignment = TextAnchor.MiddleCenter;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
+        UITheme.StyleText(txt, true);
         return btn;
     }
 
@@ -299,8 +304,9 @@ public class StageSelectScreen : MonoBehaviour
         var txt = go.AddComponent<Text>();
         txt.text      = content;   txt.fontSize = fontSize;
         txt.color     = color;     txt.alignment = alignment;
-        txt.font      = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font      = UITheme.BodyFont;
         txt.supportRichText = true;
+        UITheme.StyleText(txt, fontSize >= 30);
         return txt;
     }
 }

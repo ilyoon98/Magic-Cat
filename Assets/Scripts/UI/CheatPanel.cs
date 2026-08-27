@@ -42,14 +42,14 @@ public class CheatPanel : MonoBehaviour
         var rt = panel.AddComponent<RectTransform>();
         rt.anchorMin = new Vector2(1f, 1f);
         rt.anchorMax = new Vector2(1f, 1f);
-        rt.anchoredPosition = new Vector2(-110f, -360f); // 메뉴 버튼 아래
-        rt.sizeDelta = new Vector2(200f, 340f);          // 버튼 6개에 맞게 확장
+        rt.anchoredPosition = new Vector2(-165f, -395f); // 메뉴 버튼 아래
+        rt.sizeDelta = new Vector2(300f, 450f);
 
-        panel.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.85f);
+        UITheme.ApplyCard(panel.AddComponent<Image>(), new Color(0.025f, 0.055f, 0.08f, 0.97f));
 
         // ── 제목 ──────────────────────────────────────────────────────────
         MakeLabel(panel.transform, "CHEAT [F1]",
-            new Vector2(0f, 0.91f), new Vector2(1f, 1f), 15);
+            new Vector2(0f, 0.91f), new Vector2(1f, 1f), 22);
 
         // ── 토글 버튼 4개 ─────────────────────────────────────────────────
         (btnInvincible, lblInvincible) = MakeToggleButton(panel.transform,
@@ -129,9 +129,9 @@ public class CheatPanel : MonoBehaviour
     private void SetButtonState(Button btn, Text lbl, string label, bool on)
     {
         if (btn == null) return;
-        btn.GetComponent<Image>().color = on
-            ? new Color(0.2f, 0.8f, 0.3f, 0.9f)
-            : new Color(0.25f, 0.25f, 0.3f, 0.9f);
+        UITheme.SetButtonAccent(btn.GetComponent<Image>(), on
+            ? new Color(0.2f, 0.8f, 0.3f, 0.95f)
+            : new Color(0.22f, 0.32f, 0.38f, 0.92f));
         if (lbl != null) lbl.text = on ? $"[ON]  {label}" : $"[OFF] {label}";
     }
 
@@ -148,7 +148,8 @@ public class CheatPanel : MonoBehaviour
         t.text = text; t.fontSize = fontSize;
         t.color = new Color(0.7f, 0.85f, 1f);
         t.alignment = TextAnchor.MiddleCenter;
-        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        t.font = UITheme.BodyFont;
+        UITheme.StyleText(t, true);
     }
 
     private (Button btn, Text lbl) MakeToggleButton(Transform parent, string label,
@@ -162,6 +163,7 @@ public class CheatPanel : MonoBehaviour
         var img = go.AddComponent<Image>();
         img.color = new Color(0.25f, 0.25f, 0.3f, 0.9f);
         var btn = go.AddComponent<Button>();
+        UITheme.PrepareButton(btn, new Color(0.22f, 0.32f, 0.38f));
         btn.onClick.AddListener(onClick);
 
         var textGo = new GameObject("Text");
@@ -170,9 +172,10 @@ public class CheatPanel : MonoBehaviour
         trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
         trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
         var txt = textGo.AddComponent<Text>();
-        txt.text = $"[OFF] {label}"; txt.fontSize = 14;
+        txt.text = $"[OFF] {label}"; txt.fontSize = 20;
         txt.color = Color.white; txt.alignment = TextAnchor.MiddleCenter;
-        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font = UITheme.BodyFont;
+        UITheme.StyleText(txt, true);
         return (btn, txt);
     }
 
@@ -188,6 +191,7 @@ public class CheatPanel : MonoBehaviour
         var img = go.AddComponent<Image>();
         img.color = color;
         var btn = go.AddComponent<Button>();
+        UITheme.PrepareButton(btn, color);
         btn.onClick.AddListener(onClick);
 
         var textGo = new GameObject("Text");
@@ -196,9 +200,10 @@ public class CheatPanel : MonoBehaviour
         trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
         trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
         var txt = textGo.AddComponent<Text>();
-        txt.text = label; txt.fontSize = 13;
+        txt.text = label; txt.fontSize = 20;
         txt.color = Color.white; txt.alignment = TextAnchor.MiddleCenter;
-        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.font = UITheme.BodyFont;
+        UITheme.StyleText(txt, true);
         return btn;
     }
 }

@@ -67,6 +67,7 @@ public abstract class PlayerUnit : Unit
         PlaceOnBoard(target);
         hasMovedThisTurn = true;
         ActionsUsed++;
+        AudioManager.Instance?.PlaySFX("SFX_Move");
         return true;
     }
 
@@ -106,8 +107,9 @@ public abstract class PlayerUnit : Unit
         // 자유 스킬(E 원소변경 등): 행동 슬롯 소모 없이 즉시 사용
         if (skill.IsFree)
         {
-            skill.Use(this, targetPos);
-            return true;
+            bool freeSuccess = skill.Use(this, targetPos);
+            if (freeSuccess) PresentSkillUse(skill, skillIndex);
+            return freeSuccess;
         }
 
         if (!CanUseSkill) return false;
@@ -116,9 +118,16 @@ public abstract class PlayerUnit : Unit
         bool success = skill.Use(this, targetPos);
         if (!success) return false;
 
+        PresentSkillUse(skill, skillIndex);
         hasUsedSkillThisTurn = true;
         ActionsUsed++;
         return true;
+    }
+
+    private void PresentSkillUse(SkillBase skill, int skillIndex)
+    {
+        GameUI.Instance?.ShowSkillCast(skill.skillName, skillIndex);
+        EffectManager.Instance?.PlaySkillCast(transform.position, skillIndex);
     }
 
     public SkillBase GetSkill(int index) => index == 1 ? skill1 : skill2;

@@ -41,6 +41,8 @@ public class EnemyManager : MonoBehaviour
     private IEnumerator CheckMapClearNextFrame()
     {
         yield return null; // 이번 프레임의 분열 스폰 등 완료 대기
+        // 마지막 적의 사망 페이드가 보인 뒤 클리어 화면으로 전환한다.
+        yield return new WaitForSeconds(0.32f);
         _mapClearCheckPending = false;
 
         if (activeEnemies.Count == 0)

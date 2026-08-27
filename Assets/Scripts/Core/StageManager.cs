@@ -35,6 +35,7 @@ public class StageManager : MonoBehaviour
     /// <param name="keepPlayerPosition">true = 플레이어 위치 유지, 적/오브젝트만 랜덤 배치</param>
     public void SpawnCurrentMap(bool keepPlayerPosition = false)
     {
+        BoardManager.Instance?.ApplyStageVisual(CurrentStage);
         FloorObjectManager.Instance?.ClearAll();
         WallManager.Instance?.ClearAll();
         EnemyManager.Instance.Reset();
@@ -107,8 +108,12 @@ public class StageManager : MonoBehaviour
         BoardBackground.Instance?.SetStage(CurrentStage);
         ProgressManager.UnlockBackground(CurrentStage);
 
-        // BGM 재생
-        AudioManager.Instance?.PlayBGM($"BGM_Stage{CurrentStage}");
+        // 맵 성격에 맞는 BGM으로 전환. 보스 맵은 같은 스테이지의 긴장도 높은 변주를 쓴다.
+        string bgmName = IsBossMap
+            ? $"BGM_Stage{CurrentStage}_Boss"
+            : $"BGM_Stage{CurrentStage}";
+        AudioManager.Instance?.CrossfadeBGM(bgmName, IsBossMap ? 1.1f : 0.7f);
+        if (IsBossMap) AudioManager.Instance?.PlaySFX("SFX_BossWarning");
 
         // UI 갱신
         var (charName, portrait, _) = StageCharacters[CurrentStage - 1];
@@ -346,10 +351,10 @@ public class StageManager : MonoBehaviour
         (2, 1) => new List<int> { 4, 4, 4 },
         (2, 2) => new List<int> { 4, 4, 4, 4 },
         (2, 3) => new List<int> { 5, 4 },             // 보스
-        // Stage 3: Slime(4) / BigSlime(5)
-        (3, 1) => new List<int> { 4, 4, 4, 4 },
-        (3, 2) => new List<int> { 4, 4, 4, 4, 4 },
-        (3, 3) => new List<int> { 5, 4, 4 },          // 보스
+        // Stage 3: ArcaneWisp(9) / RuneSentinel(10) / VoidArchon(11)
+        (3, 1) => new List<int> { 9, 9, 9, 10 },
+        (3, 2) => new List<int> { 9, 9, 9, 10, 10 },
+        (3, 3) => new List<int> { 11, 9, 9, 10, 10 }, // 공허의 대마도사 (보스)
         _      => new List<int> { 4 }
     };
 
