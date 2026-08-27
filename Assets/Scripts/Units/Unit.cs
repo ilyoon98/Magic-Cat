@@ -25,8 +25,10 @@ public abstract class Unit : MonoBehaviour
 
     public virtual void PlaceOnBoard(Vector2Int pos)
     {
+        // 최초 배치 시 GridPos는 (0,0) 기본값이므로, 내가 점유한 타일일 때만 해제한다.
+        // (무조건 해제하면 (0,0)에 있던 다른 유닛의 타일 등록이 지워져 보드가 어긋난다)
         Tile oldTile = BoardManager.Instance.GetTile(GridPos);
-        oldTile?.ClearUnit();
+        if (oldTile != null && oldTile.OccupiedUnit == this) oldTile.ClearUnit();
 
         GridPos = pos;
         Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
@@ -56,6 +58,8 @@ public abstract class Unit : MonoBehaviour
         float elapsed = 0f;
         while (elapsed < duration)
         {
+            // 이동 중 사망·파괴될 수 있다 (화상 틱, 바닥 함정 등)
+            if (this == null || !gameObject.activeInHierarchy) yield break;
             float t = Mathf.Clamp01(elapsed / duration);
             float eased = t * t * (3f - 2f * t);
             Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.075f);
@@ -221,8 +225,9 @@ public abstract class Unit : MonoBehaviour
     public virtual void Attack(Unit target)
     {
         if (target == null || !target.IsAlive) return;
-        int dist = Mathf.Abs(GridPos.x - target.GridPos.x) + Mathf.Abs(GridPos.y - target.GridPos.y);
-        if (dist > attackRange) return;
+        // 사거리 판정은 IsInAttackRange 하나로 통일 — 거리만 보던 예전 방식은
+        // 벽 너머·시야 밖 타격을 허용해 예고 표시와 어긋났다.
+        if (!IsInAttackRange(target)) return;
 
         EffectManager.Instance?.PlayAttack(target.transform.position);
         AudioManager.Instance?.PlaySFX("SFX_Attack");
@@ -274,11 +279,36 @@ public abstract class Unit : MonoBehaviour
         onComplete?.Invoke();
     }
 
+    /// <summary>
+    /// 공격 가능한 칸 목록 — 상하좌우 직선으로 attackRange칸까지.
+    /// 벽에 막히면 그 너머는 제외하고, 유닛에 막히면 그 유닛까지만 포함한다.
+    ///
+    /// 공격 판정(IsInAttackRange)과 예고 표시(EnemyUnit.RefreshWarning)가
+    /// 반드시 이 목록 하나만 보도록 해서 둘이 어긋나지 않게 한다.
+    /// </summary>
+    public List<Vector2Int> GetAttackableTiles()
+    {
+        var result = new List<Vector2Int>();
+        Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+
+        foreach (var dir in dirs)
+        {
+            for (int i = 1; i <= attackRange; i++)
+            {
+                Vector2Int pos  = GridPos + dir * i;
+                Tile       tile = BoardManager.Instance.GetTile(pos);
+                if (tile == null || tile.IsWall) break; // 보드 밖·벽 → 그 너머 불가
+
+                result.Add(pos);
+                if (tile.IsOccupied) break;            // 유닛에 막힘 → 그 너머 불가
+            }
+        }
+        return result;
+    }
+
     public bool IsInAttackRange(Unit target)
     {
-        int dist = Mathf.Abs(GridPos.x - target.GridPos.x) + Mathf.Abs(GridPos.y - target.GridPos.y);
-        if (dist > attackRange) return false;
-        // 같은 행/열이면 벽 관통 여부 확인 (땅 원소 벽 등)
-        return GridUtil.HasClearLine(GridPos, target.GridPos);
+        if (target == null) return false;
+        return GetAttackableTiles().Contains(target.GridPos);
     }
 }

@@ -4,9 +4,9 @@ using System.Collections.Generic;
 /// <summary>
 /// Q — 흑마법
 ///   흑모드 전환 + 직선 관통 데미지 (모든 적 관통)
-///   강화 (흑 게이지 100%) : 좌우 1칸 추가 관통 + 데미지 증가
-///   쿨타임: 3턴
-///   게이지 충전: 흑 +50
+///   강화 (게이지 0 = 완전 흑) : 좌우 1칸 추가 관통 + 데미지 2배
+///   쿨타임: 2턴
+///   게이지: 흑 방향 -25 (중립 50에서 2회면 강화 준비)
 /// </summary>
 public class Skill_BlackMagic : SkillBase
 {
@@ -49,12 +49,11 @@ public class Skill_BlackMagic : SkillBase
             // 일반: 직선 관통
             FirePenetratingLine(caster, dir, damage: caster.attackDamage);
             GameUI.Instance?.ShowNotify("⬛ 흑마법 — 직선 관통!", 1.0f);
-            bw.MarkSkillUsed(BlackWhitePlayerUnit.Mode.Black);
         }
 
         // 4. 게이지 충전 (강화가 아닐 때만)
         if (!empowered)
-            bw.AddGauge(BlackWhitePlayerUnit.Mode.Black, 50f);
+            bw.AddGauge(BlackWhitePlayerUnit.Mode.Black, BlackWhitePlayerUnit.GaugeStep);
 
         EffectManager.Instance?.PlayFireHit(caster.transform.position);
         return true;

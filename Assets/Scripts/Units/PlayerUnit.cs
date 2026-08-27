@@ -52,14 +52,6 @@ public abstract class PlayerUnit : Unit
     {
         if (!CanMove) return false;
 
-        // 이동봉쇄(스턴/속박) 상태 확인
-        var seh = GetComponent<StatusEffectHandler>();
-        if (seh != null && seh.IsImmobilized)
-        {
-            GameUI.Instance?.ShowNotify("이동 불가 상태!", 0.7f);
-            return false;
-        }
-
         Vector2Int target = GridPos + direction;
         Tile targetTile = BoardManager.Instance.GetTile(target);
         if (targetTile == null || targetTile.IsOccupied || targetTile.IsWall) return false;

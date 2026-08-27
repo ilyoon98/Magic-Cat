@@ -3,9 +3,9 @@ using UnityEngine;
 /// <summary>
 /// E — 백마법
 ///   백모드 전환 + 마우스 위치를 중심으로 +자 5칸에 신성 지역 생성 (거리 무관)
-///   강화 (백 게이지 100%) : +자 각 방향 2칸 확장 — 최대 9칸
-///   쿨타임: 3턴  /  PreviewType: None (마우스 위치에서 즉시 발동)
-///   게이지 충전: 백 +50
+///   강화 (게이지 100 = 완전 백) : +자 각 방향 2칸 확장 — 최대 9칸
+///   쿨타임: 2턴  /  PreviewType: Point (마우스 위치 십자 미리보기 → 클릭 확정)
+///   게이지: 백 방향 +25 (중립 50에서 2회면 강화 준비)
 ///
 /// 신성 지역(HolyGround):
 ///   플레이어가 밟으면 HP +1 회복 후 소멸
@@ -18,7 +18,6 @@ public class Skill_WhiteMagic : SkillBase
 
     private static readonly Vector2Int[] CardinalDirs =
     {
-        Vector2Int.zero,
         Vector2Int.up, Vector2Int.down,
         Vector2Int.left, Vector2Int.right,
     };
@@ -34,23 +33,18 @@ public class Skill_WhiteMagic : SkillBase
     {
         if (!(caster is BlackWhitePlayerUnit bw)) return false;
 
-        // 1. 백마법 모드 전환
-        bw.SetMode(BlackWhitePlayerUnit.Mode.White);
-
-        // 2. 강화 여부 확인
+        // 1. 강화 여부 확인
         bool empowered = bw.WhiteEmpowered;
         int  armLen    = empowered ? 2 : 1; // 일반: 1칸(총 5), 강화: 2칸(총 9)
 
-        // 3. targetPos 중심 +자 설치 (벽·범위 밖 칸은 건너뜀)
+        // 2. targetPos 중심 +자 설치 (벽·범위 밖·기존 오브젝트 칸은 건너뜀)
         int placed = 0;
 
         // 중심
         PlaceIfValid(targetPos, ref placed);
 
         // 4방향 × armLen칸
-        foreach (var dir in new[] {
-            Vector2Int.up, Vector2Int.down,
-            Vector2Int.left, Vector2Int.right })
+        foreach (var dir in CardinalDirs)
         {
             for (int step = 1; step <= armLen; step++)
                 PlaceIfValid(targetPos + dir * step, ref placed);
@@ -58,9 +52,13 @@ public class Skill_WhiteMagic : SkillBase
 
         if (placed == 0)
         {
+            // 실패 — 모드 전환·게이지·행동 소모 모두 없음
             GameUI.Instance?.ShowNotify("설치할 공간이 없습니다.", 0.8f);
             return false;
         }
+
+        // 3. 설치 성공이 확정된 뒤에 백마법 모드 전환
+        bw.SetMode(BlackWhitePlayerUnit.Mode.White);
 
         EffectManager.Instance?.PlayWoodHit(caster.transform.position);
 
@@ -72,8 +70,7 @@ public class Skill_WhiteMagic : SkillBase
         else
         {
             GameUI.Instance?.ShowNotify($"⬜ 백마법 — 신성 지역 {placed}칸!", 1.0f);
-            bw.MarkSkillUsed(BlackWhitePlayerUnit.Mode.White);
-            bw.AddGauge(BlackWhitePlayerUnit.Mode.White, 50f);
+            bw.AddGauge(BlackWhitePlayerUnit.Mode.White, BlackWhitePlayerUnit.GaugeStep);
         }
 
         return true;
@@ -88,10 +85,11 @@ public class Skill_WhiteMagic : SkillBase
         if (FloorObjectManager.Instance?.GetAt(pos) != null) return;
 
         FloorObject holy = FloorObjectManager.Instance?.Spawn(FloorObject.ObjectType.HolyGround, pos);
+        if (holy == null) return;   // 매니저 부재·스폰 실패 — 설치 수에 포함하지 않음
         placed++;
 
         // 설치 시점에 이미 적이 있으면 즉시 발동 (밟은 것과 동일)
-        if (holy != null && tile.OccupiedUnit is EnemyUnit enemy && enemy.IsAlive)
+        if (tile.OccupiedUnit is EnemyUnit enemy && enemy.IsAlive)
             holy.TryActivate(enemy);
     }
 }

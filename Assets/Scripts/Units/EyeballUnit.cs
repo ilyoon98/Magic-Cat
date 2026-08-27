@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 아이볼 (레인저) — INDEX 7
 ///
-/// 원거리 AI. attackRange = 3 (Enemy.csv 기준).
+/// 원거리 AI. attackRange는 Enemy.csv의 ATTackRange 값을 따른다 (현재 4).
 ///
 /// [AI 행동 우선순위]
 ///   1. 공격 준비 완료 → 공격 실행
@@ -11,8 +11,8 @@ using UnityEngine;
 ///   3. 플레이어가 사거리 밖 → BFS 1칸 이동
 ///
 /// 기본 EnemyUnit AI와 동일하지만,
-/// IsInAttackRange가 이미 직선 시야 체크를 포함하므로 그대로 상속.
-/// attackRange를 CSV에서 3으로 설정하면 2~3칸 커버.
+/// IsInAttackRange(→ Unit.GetAttackableTiles)가 상하좌우 직선 + 벽·유닛 차단을
+/// 모두 처리하므로 그대로 상속.
 /// </summary>
 public class EyeballUnit : EnemyUnit
 {

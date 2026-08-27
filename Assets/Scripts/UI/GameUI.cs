@@ -512,8 +512,14 @@ public class GameUI : MonoBehaviour
             : $"{label}\n○";
     }
 
-    public void ShowNotify(string msg, float duration = 1.5f)
+    /// <param name="onlyIfIdle">
+    /// true면 이미 표시 중인 알림을 덮어쓰지 않는다.
+    /// 구체적인 실패 사유("설치할 공간이 없습니다")가 일반 메시지("스킬 사용 불가")에
+    /// 같은 프레임에 지워지는 것을 막는 용도.
+    /// </param>
+    public void ShowNotify(string msg, float duration = 1.5f, bool onlyIfIdle = false)
     {
+        if (onlyIfIdle && notifyTimer > 0f) return;
         notifyText.text = msg;
         notifyTimer = duration;
         if (notifyPanel != null)

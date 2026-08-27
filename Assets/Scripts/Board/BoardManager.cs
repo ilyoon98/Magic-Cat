@@ -108,8 +108,16 @@ public class BoardManager : MonoBehaviour
     // 전체 타일 하이라이트 초기화
     public void ClearAllHighlights()
     {
+        if (tiles == null) return; // 보드 생성 전 호출 가능 (InitStage 순서)
         foreach (var tile in tiles)
+        {
+            if (tile == null) continue;
+            // 공격 예고는 하이라이트와 별개 레이어라 따로 걷어내야 한다.
+            // (EnemyManager.Reset은 적을 Destroy만 하고 ClearWarning을 거치지 않으므로,
+            //  여기서 지우지 않으면 맵을 옮겨도 빨간 타일이 남는다)
+            tile.SetDanger(false);
             tile.SetHighlight(Tile.HighlightType.None);
+        }
     }
 
     /// <summary>현재 보드의 타일 원화를 스테이지 테마에 맞춰 교체한다.</summary>
@@ -134,8 +142,15 @@ public class BoardManager : MonoBehaviour
         float boardCY   = (height - 1) * tileSize / 2f;
         float orthoSize = Mathf.Max(width, height) * tileSize / 2f + 1f;
 
+        var cam = Camera.main;
+        if (cam == null)
+        {
+            Debug.LogWarning("[BoardManager] MainCamera 태그가 붙은 카메라가 없어 화면 중앙 정렬을 건너뜁니다.");
+            return;
+        }
+
         // 보드를 화면 정중앙에 배치 (UI는 Screen Space Overlay로 독립 렌더링)
-        Camera.main.transform.position = new Vector3(boardCX, boardCY, -10f);
-        Camera.main.orthographicSize   = orthoSize;
+        cam.transform.position = new Vector3(boardCX, boardCY, -10f);
+        cam.orthographicSize   = orthoSize;
     }
 }

@@ -51,6 +51,14 @@ public class GameManager : MonoBehaviour
 
     public void ChangeState(GameState newState)
     {
+        // 이미 게임오버면 무시 — 함정 사망과 적 턴 종료 검사가 모두 OnPlayerDead를
+        // 호출해 게임오버 연출·기록이 두 번 실행되는 것을 막는다.
+        if (CurrentState == GameState.GameOver && newState == GameState.GameOver) return;
+
+        // 주의: 여기서 Paused 상태를 보호하려 들면 안 된다.
+        // GameUI.GoTitle / GoStageSelect는 메뉴(=Paused)에서 Resume 없이 곧바로
+        // ChangeState(Idle)로 빠져나간다. 그 전환을 유예하면 Paused에 갇혀
+        // 이후 StartGame의 PlayerTurn 전환까지 막히고 입력이 완전히 죽는다.
         CurrentState = newState;
         if (newState == GameState.PlayerTurn)
             turnManager.StartPlayerTurn();
@@ -58,7 +66,11 @@ public class GameManager : MonoBehaviour
             OnGameOver();
     }
 
-    public void OnPlayerDead() => ChangeState(GameState.GameOver);
+    public void OnPlayerDead()
+    {
+        if (CurrentState == GameState.GameOver) return;
+        ChangeState(GameState.GameOver);
+    }
 
     private void OnGameOver()
     {

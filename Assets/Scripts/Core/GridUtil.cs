@@ -58,6 +58,10 @@ public static class GridUtil
     /// <summary>
     /// from → to 직선(cardinal 방향) 경로에 벽 타일이 없는지 확인.
     /// 같은 행/열이 아닌 경우 항상 true 반환.
+    ///
+    /// ⚠ 시야(line of sight) 판정으로 쓰지 말 것 — 대각선 위치는 무조건 true다.
+    ///   사거리·시야 판정이 필요하면 Unit.GetAttackableTiles / IsInAttackRange를 쓸 것.
+    /// (현재 호출부 없음)
     /// </summary>
     public static bool HasClearLine(Vector2Int from, Vector2Int to)
     {

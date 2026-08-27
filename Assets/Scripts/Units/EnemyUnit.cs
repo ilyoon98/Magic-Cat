@@ -191,44 +191,20 @@ public class EnemyUnit : Unit
         ClearWarning();
         if (!willAttackNextTurn && !bossCharging) return;
 
-        if (attackType == EnemyDataTable.AttackType.Diamond)
+        // 실제 공격 판정(IsInAttackRange)과 같은 목록을 그대로 칠한다 — 예고와 판정이 어긋날 수 없다.
+        foreach (var pos in GetAttackableTiles())
         {
-            // Diamond: 맨해튼 거리 N 이내 마름모 전체 표시
-            for (int dx = -attackRange; dx <= attackRange; dx++)
-            for (int dy = -attackRange; dy <= attackRange; dy++)
-            {
-                if (Mathf.Abs(dx) + Mathf.Abs(dy) > attackRange) continue;
-                if (dx == 0 && dy == 0) continue;
-                Vector2Int pos  = GridPos + new Vector2Int(dx, dy);
-                Tile        tile = BoardManager.Instance.GetTile(pos);
-                if (tile == null || tile.IsWall) continue;
-                tile.SetHighlight(Tile.HighlightType.Danger);
-                warningTiles.Add(pos);
-            }
-        }
-        else
-        {
-            // Strike: 4방향 직선 표시 (기존 로직 유지)
-            Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
-            foreach (var dir in dirs)
-            {
-                for (int i = 1; i <= attackRange; i++)
-                {
-                    Vector2Int pos  = GridPos + dir * i;
-                    Tile        tile = BoardManager.Instance.GetTile(pos);
-                    if (tile == null || tile.IsWall) break;
-                    tile.SetHighlight(Tile.HighlightType.Danger);
-                    warningTiles.Add(pos);
-                    if (tile.IsOccupied) break;
-                }
-            }
+            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+            warningTiles.Add(pos);
         }
     }
 
     public virtual void ClearWarning()
     {
+        // SetDanger(false)는 현재 하이라이트를 유지한 채 예고만 걷어낸다.
+        // (예전처럼 SetHighlight(None)을 쓰면 이동 범위 표시까지 같이 지워졌다)
         foreach (var pos in warningTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(Tile.HighlightType.None);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         warningTiles.Clear();
     }
 

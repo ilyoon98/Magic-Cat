@@ -67,12 +67,21 @@ public class Tile : MonoBehaviour
     public HighlightType CurrentHighlight { get; private set; } = HighlightType.None;
 
     /// <summary>
-    /// 적 공격 예고 범위에 속하는지를 나타내는 논리 플래그.
-    /// SetHighlight(Danger)→true, SetHighlight(None)→false.
-    /// Attack/Skill/Move 등 미리보기로 덮어써도 값이 유지되므로,
-    /// 미리보기 해제 시 Danger 색상을 안전하게 복원할 수 있음.
+    /// 적 공격 예고 — 하이라이트 슬롯과 <b>별개로</b> 유지되는 레이어.
+    ///
+    /// 예전에는 HighlightType.Danger를 같은 슬롯에 넣었는데, 미리보기가 타일을
+    /// 한 번 덮어쓰면 "원래 Danger였다"는 정보가 사라져 해제 시 복구가 불가능했다.
+    /// (미리보기를 올렸다 치우면 위험 표시가 영구히 지워지는 버그)
+    /// 이제는 별도 플래그라 어떤 하이라이트가 지나가도 살아남는다.
     /// </summary>
-    public bool IsDangerTile { get; private set; } = false;
+    public bool IsDanger { get; private set; } = false;
+
+    /// <summary>공격 예고 설정/해제 — 현재 하이라이트는 건드리지 않고 색만 재계산한다.</summary>
+    public void SetDanger(bool danger)
+    {
+        IsDanger = danger;
+        SetHighlight(CurrentHighlight);
+    }
 
     /// <summary>벽 상태 설정 — true 시 갈색으로 변하고 이동 불가</summary>
     public void SetWall(bool wall)
@@ -83,11 +92,6 @@ public class Tile : MonoBehaviour
 
     public void SetHighlight(HighlightType type)
     {
-        // Danger 논리 플래그: Danger 설정 시 true, None 설정 시 false.
-        // 그 외 타입(Attack/Skill/Move 등 미리보기)은 플래그를 건드리지 않음.
-        if      (type == HighlightType.Danger) IsDangerTile = true;
-        else if (type == HighlightType.None)   IsDangerTile = false;
-
         CurrentHighlight = type;
         if (spriteRenderer == null) return;
 
@@ -121,25 +125,35 @@ public class Tile : MonoBehaviour
         SetHighlight(CurrentHighlight);
     }
 
-    private Color GetLegacyHighlightColor(HighlightType type) => type switch
+    private Color GetLegacyHighlightColor(HighlightType type)
     {
-        HighlightType.Move     => highlightColor,
-        HighlightType.Attack   => dangerColor,
-        HighlightType.Danger   => dangerColor,
-        HighlightType.Selected => selectedColor,
-        HighlightType.Skill    => skillColor,
-        _                      => normalColor
-    };
+        if (type == HighlightType.None && IsDanger) return dangerColor;
+        return type switch
+        {
+            HighlightType.Move     => highlightColor,
+            HighlightType.Attack   => dangerColor,
+            HighlightType.Danger   => dangerColor,
+            HighlightType.Selected => selectedColor,
+            HighlightType.Skill    => skillColor,
+            _                      => normalColor
+        };
+    }
 
-    private Color GetHighlightOverlayColor(HighlightType type) => type switch
+    private Color GetHighlightOverlayColor(HighlightType type)
     {
-        HighlightType.Move     => WithAlpha(highlightColor, 0.42f),
-        HighlightType.Attack   => WithAlpha(dangerColor, 0.52f),
-        HighlightType.Danger   => WithAlpha(dangerColor, 0.45f),
-        HighlightType.Selected => WithAlpha(selectedColor, 0.50f),
-        HighlightType.Skill    => WithAlpha(skillColor, 0.44f),
-        _                      => Color.clear
-    };
+        if (type == HighlightType.None && IsDanger)
+            return WithAlpha(dangerColor, 0.45f);
+
+        return type switch
+        {
+            HighlightType.Move     => WithAlpha(highlightColor, 0.42f),
+            HighlightType.Attack   => WithAlpha(dangerColor, 0.52f),
+            HighlightType.Danger   => WithAlpha(dangerColor, 0.45f),
+            HighlightType.Selected => WithAlpha(selectedColor, 0.50f),
+            HighlightType.Skill    => WithAlpha(skillColor, 0.44f),
+            _                      => Color.clear
+        };
+    }
 
     private static Color WithAlpha(Color color, float alpha)
     {
