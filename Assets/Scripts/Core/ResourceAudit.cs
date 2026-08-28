@@ -31,6 +31,11 @@ public static class ResourceAudit
         "SkillIcons/Stage2_Q",
         "SkillIcons/Stage2_E",
 
+        "Units/Player_Stage1",
+        "Units/Player_Stage2",
+        "UI/Generated/StageSelect_Stage1",
+        "UI/Generated/StageSelect_Stage2",
+
         "Units/Generated/Goblin_Stage1",
         "Units/Generated/Orc_Stage1",
         "Units/Generated/Centaurus_Stage1",
