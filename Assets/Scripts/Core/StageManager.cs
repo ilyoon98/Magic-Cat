@@ -248,9 +248,13 @@ public class StageManager : MonoBehaviour
     // ── 특정 스테이지부터 초기화 (StageSelect에서 호출) ──────────────────
     public void InitStage(int stage)
     {
-        CurrentStage = stage;
+        int clampedStage = Mathf.Clamp(stage, 1, StageCharacters.Length);
+        if (clampedStage != stage)
+            Debug.LogWarning($"[StageManager] 잘못된 시작 스테이지 {stage} → {clampedStage}으로 보정");
+
+        CurrentStage = clampedStage;
         CurrentMap   = 1;
-        SwitchPlayerForStage(stage);           // 항상 교체 (같은 스테이지여도 새로 생성)
+        SwitchPlayerForStage(CurrentStage);    // 항상 교체 (같은 스테이지여도 새로 생성)
         BoardManager.Instance.ClearAllHighlights();
         SpawnCurrentMap();
     }
