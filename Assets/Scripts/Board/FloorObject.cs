@@ -138,6 +138,7 @@ public class FloorObject : MonoBehaviour
     {
         if (!IsActive) return false;
         unit.TakeDamage(1);
+        EffectManager.Instance?.PlayTrap(unit.transform.position);
         if (!unit.IsAlive && unit is PlayerUnit)
         {
             GameManager.LastKillerName = "Trap";

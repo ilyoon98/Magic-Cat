@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -11,7 +12,7 @@ public class EffectManager : MonoBehaviour
     private enum FallbackFxStyle
     {
         Attack, Critical, Explosion, Heal,
-        Fire, Water, Earth, Wood, PlayerHit, Blood, SkillQ, SkillE
+        Fire, Water, Earth, Wood, PlayerHit, Blood, Trap, SkillQ, SkillE
     }
 
     public static EffectManager Instance { get; private set; }
@@ -28,11 +29,24 @@ public class EffectManager : MonoBehaviour
     public GameObject fxPlayerHit;   // HeartsPinkExplosion — 플레이어 피격
     public GameObject fxBlood;       // Blood — 적 피격
 
+    private Coroutine cameraShakeRoutine;
+    private Camera shakeCamera;
+    private Vector3 cameraRestPosition;
+
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         LoadEffects();
+    }
+
+    private void OnDisable()
+    {
+        // 씬 전환 중 흔들림 코루틴이 끊겨도 카메라가 오프셋 위치에 남지 않게 한다.
+        if (cameraShakeRoutine != null && shakeCamera != null)
+            shakeCamera.transform.position = cameraRestPosition;
+        cameraShakeRoutine = null;
+        shakeCamera = null;
     }
 
     private void LoadEffects()
@@ -73,11 +87,14 @@ public class EffectManager : MonoBehaviour
     public void PlayWoodHit(Vector3 pos)    => Spawn(fxWoodHit, pos, FallbackFxStyle.Wood);
     public void PlayPlayerHit(Vector3 pos)  => Spawn(fxPlayerHit, pos, FallbackFxStyle.PlayerHit);
     public void PlayBlood(Vector3 pos)      => Spawn(fxBlood, pos, FallbackFxStyle.Blood);
+    public void PlayTrap(Vector3 pos)       => Spawn(null, pos, FallbackFxStyle.Trap);
     public void PlaySkillCast(Vector3 pos, int skillIndex) =>
         Spawn(null, pos, skillIndex == 1 ? FallbackFxStyle.SkillQ : FallbackFxStyle.SkillE);
 
     private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
     {
+        PlayImpactFeedback(fallbackStyle);
+
         // AssetDatabase를 사용할 수 없는 플레이어 빌드에서도 피드백이 사라지지 않게 한다.
         if (prefab == null)
         {
@@ -107,6 +124,72 @@ public class EffectManager : MonoBehaviour
 
         // 안전망: 최대 지속 시간 후 강제 제거
         Destroy(go, 3f);
+    }
+
+    /// <summary>
+    /// 파티클과 별개로 화면 전체에 전달되는 타격감.
+    /// 약한 공격은 유닛 애니메이션에 맡기고, 실제 피격·폭발·회복만 짧게 강조한다.
+    /// </summary>
+    private void PlayImpactFeedback(FallbackFxStyle style)
+    {
+        switch (style)
+        {
+            case FallbackFxStyle.Critical:
+                StartCameraShake(0.13f, 0.085f);
+                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.70f, 0.16f, 0.13f), 0.24f);
+                break;
+            case FallbackFxStyle.Explosion:
+                StartCameraShake(0.16f, 0.105f);
+                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.30f, 0.08f, 0.15f), 0.27f);
+                break;
+            case FallbackFxStyle.PlayerHit:
+                StartCameraShake(0.13f, 0.070f);
+                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.16f, 0.12f, 0.14f), 0.22f);
+                break;
+            case FallbackFxStyle.Blood:
+                StartCameraShake(0.09f, 0.035f);
+                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.16f, 0.14f, 0.07f), 0.16f);
+                break;
+            case FallbackFxStyle.Trap:
+                StartCameraShake(0.16f, 0.090f);
+                GameUI.Instance?.ShowImpactFlash(new Color(0.95f, 0.10f, 0.22f, 0.17f), 0.25f);
+                break;
+            case FallbackFxStyle.Heal:
+                GameUI.Instance?.ShowImpactFlash(new Color(0.12f, 1f, 0.50f, 0.09f), 0.30f);
+                break;
+        }
+    }
+
+    private void StartCameraShake(float duration, float strength)
+    {
+        Camera cam = Camera.main;
+        if (cam == null || !isActiveAndEnabled) return;
+
+        if (cameraShakeRoutine != null)
+        {
+            StopCoroutine(cameraShakeRoutine);
+            if (shakeCamera != null) shakeCamera.transform.position = cameraRestPosition;
+        }
+
+        shakeCamera = cam;
+        cameraRestPosition = cam.transform.position;
+        cameraShakeRoutine = StartCoroutine(CameraShake(duration, strength));
+    }
+
+    private IEnumerator CameraShake(float duration, float strength)
+    {
+        float elapsed = 0f;
+        while (elapsed < duration && shakeCamera != null)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float falloff = 1f - Mathf.Clamp01(elapsed / duration);
+            Vector2 offset = Random.insideUnitCircle * strength * falloff;
+            shakeCamera.transform.position = cameraRestPosition + new Vector3(offset.x, offset.y, 0f);
+            yield return null;
+        }
+
+        if (shakeCamera != null) shakeCamera.transform.position = cameraRestPosition;
+        cameraShakeRoutine = null;
     }
 
     /// <summary>
@@ -162,6 +245,10 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.Blood:
                 colorA = new Color(1f, 0.24f, 0.22f); colorB = new Color(0.45f, 0.02f, 0.04f);
                 count = 14; minSize = 0.06f; maxSize = 0.15f; minSpeed = 0.8f; maxSpeed = 1.8f; lifetime = 0.50f;
+                break;
+            case FallbackFxStyle.Trap:
+                colorA = new Color(1f, 0.28f, 0.22f); colorB = new Color(0.48f, 0.02f, 0.10f);
+                count = 24; minSize = 0.055f; maxSize = 0.17f; minSpeed = 1.4f; maxSpeed = 2.8f; lifetime = 0.52f;
                 break;
             case FallbackFxStyle.SkillQ:
                 colorA = new Color(0.58f, 0.95f, 1f); colorB = new Color(0.12f, 0.48f, 1f);

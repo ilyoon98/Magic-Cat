@@ -277,8 +277,7 @@ public class GameUI : MonoBehaviour
             : new Color(0.72f, 0.38f, 1f, 0.18f);
         ShowNotify($"✦ [{(skillIndex == 1 ? "Q" : "E")}]  {skillName}", 0.9f);
 
-        if (screenFlashRoutine != null) StopCoroutine(screenFlashRoutine);
-        screenFlashRoutine = StartCoroutine(AnimateScreenFlash(color));
+        ShowImpactFlash(color, 0.32f);
     }
 
     private IEnumerator AnimateTurnBanner()
@@ -315,10 +314,17 @@ public class GameUI : MonoBehaviour
         turnBannerRoutine = null;
     }
 
-    private IEnumerator AnimateScreenFlash(Color color)
+    /// <summary>피격·폭발·회복에서 공용으로 사용하는 짧은 화면 색상 피드백.</summary>
+    public void ShowImpactFlash(Color color, float duration = 0.22f)
+    {
+        if (screenFlash == null) return;
+        if (screenFlashRoutine != null) StopCoroutine(screenFlashRoutine);
+        screenFlashRoutine = StartCoroutine(AnimateScreenFlash(color, Mathf.Max(0.08f, duration)));
+    }
+
+    private IEnumerator AnimateScreenFlash(Color color, float duration)
     {
         float elapsed = 0f;
-        const float duration = 0.32f;
         while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
