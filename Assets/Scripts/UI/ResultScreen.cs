@@ -140,8 +140,9 @@ public class ResultScreen : MonoBehaviour
     private void GoTitle()
     {
         Hide();
-        TurnManager.Instance?.Reset();
-        GameManager.Instance?.ChangeState(GameManager.GameState.Idle);
+        // 결과 화면도 인게임 메뉴와 같은 중앙 정리 경로를 사용한다.
+        // 남아 있는 투사체·적 턴·맵 전환 콜백이 타이틀 위에서 실행되는 일을 막는다.
+        GameManager.Instance?.ReturnToIdle();
         TitleScreen.Instance?.Show();
     }
 
