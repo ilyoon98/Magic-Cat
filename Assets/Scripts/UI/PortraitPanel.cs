@@ -120,15 +120,13 @@ public class PortraitPanel : MonoBehaviour
 
     private void BuildHpDisplay(Transform parent)
     {
-        var plate = new GameObject("HpPlate");
+        var plate = new GameObject("HpStrip");
         plate.transform.SetParent(parent, false);
         var plateRt = plate.AddComponent<RectTransform>();
         plateRt.anchorMin = new Vector2(0.455f, 0.13f);
         plateRt.anchorMax = new Vector2(0.70f, 0.87f);
         plateRt.offsetMin = new Vector2(7f, 0f);
         plateRt.offsetMax = new Vector2(-7f, 0f);
-        plate.AddComponent<Image>().color = new Color(0.035f, 0.09f, 0.105f, 0.96f);
-
         MakeTopText(plate.transform, "HpLabel",
             new Vector2(0.02f, 0f), new Vector2(0.25f, 1f),
             "HP", 18, UITheme.MutedText);

@@ -146,10 +146,10 @@ public class GameUI : MonoBehaviour
         // ━━━ 우상단: 메뉴 버튼 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var menuBtn = MakeButton(canvas.transform, "MenuBtn",
             new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-74f, -42f), new Vector2(128f, 56f),
+            new Vector2(-108f, -42f), new Vector2(196f, 72f),
             new Color(0.22f, 0.22f, 0.28f));
         menuBtn.GetComponentInChildren<Text>().text = "≡ 메뉴";
-        menuBtn.GetComponentInChildren<Text>().fontSize = 25;
+        menuBtn.GetComponentInChildren<Text>().fontSize = 28;
         menuBtn.onClick.AddListener(OpenMenu);
 
         // ━━━ 중앙: 이벤트 알림 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

@@ -29,9 +29,9 @@ public class StageSelectScreen : MonoBehaviour
 
     // 잠금 상태 갱신용 참조
     private Button[]     startBtns    = new Button[3];
+    private Button[]     cardBtns     = new Button[3];
     private GameObject[] lockOverlays = new GameObject[3]; // 잠긴 카드 어두운 오버레이
     private Image[]      stageImgs    = new Image[3];      // 스테이지 배경 이미지
-    private Text[]       mapsClearTxts = new Text[3];      // 맵별 클리어 현황 텍스트
 
     private void Awake()
     {
@@ -77,7 +77,7 @@ public class StageSelectScreen : MonoBehaviour
 
         // ── 뒤로 버튼 ─────────────────────────────────────────────────────
         var backBtn = MakeButton(panel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(230, 78));
+            new Vector2(0f, 1f), new Vector2(135f, -55f), new Vector2(230, 78));
         SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
         backBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
 
@@ -97,7 +97,23 @@ public class StageSelectScreen : MonoBehaviour
         crt.anchoredPosition = new Vector2(xOffset, -50f);
         // 125% UI 배율에서도 부제와 하단 뒤로 버튼 사이에 완전히 들어오는 높이.
         crt.sizeDelta        = new Vector2(480, 600);
-        UITheme.ApplyCard(card.AddComponent<Image>());
+        var cardImage = card.AddComponent<Image>();
+        UITheme.ApplyCard(cardImage);
+
+        // 버튼 한 줄뿐 아니라 카드 전체가 선택 영역이다.
+        int selectedStage = stage;
+        var cardButton = card.AddComponent<Button>();
+        cardButton.targetGraphic = cardImage;
+        var cardColors = cardButton.colors;
+        cardColors.normalColor = Color.white;
+        cardColors.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
+        cardColors.pressedColor = new Color(0.86f, 0.90f, 0.94f, 1f);
+        cardColors.disabledColor = new Color(0.48f, 0.48f, 0.52f, 0.72f);
+        cardButton.colors = cardColors;
+        card.AddComponent<UIButtonFeedback>();
+        cardButton.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
+        cardButton.onClick.AddListener(() => StartFromStage(selectedStage));
+        cardBtns[stage - 1] = cardButton;
 
         // ── 스테이지 배경 이미지 (카드 전체 영역, 잠금시 숨김) ───────────────
         var imgGo = new GameObject("StageImage");
@@ -185,27 +201,11 @@ public class StageSelectScreen : MonoBehaviour
             new Vector2(102f, 5f), new Vector2(242, 150),
             info.skills, 22, UITheme.MutedText, TextAnchor.MiddleCenter);
 
-        // ── HP 표시 ───────────────────────────────────────────────────────
-        MakeText(card.transform, "HP",
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0, 138), new Vector2(280, 40),
-            "♥  ♥  ♥", 28, new Color(1f, 0.42f, 0.50f), TextAnchor.MiddleCenter);
-
-        // ── 맵 구성 + 클리어 표시 (동적 갱신용 참조 보관) ─────────────────
-        var mapsText = MakeText(card.transform, "Maps",
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0, 96), new Vector2(460, 36),
-            GetMapsLabel(stage), 23,
-            new Color(0.50f, 0.62f, 0.72f), TextAnchor.MiddleCenter);
-        mapsText.supportRichText = true;
-        mapsClearTxts[stage - 1] = mapsText;
-
         // ── 시작 버튼 ─────────────────────────────────────────────────────
         var startBtn = MakeButton(card.transform, "StartBtn",
             new Vector2(0.5f, 0f), new Vector2(0, 54), new Vector2(430, 94));
         SetBtnStyle(startBtn, $"스테이지 {stage} 시작", info.color);
-        int s = stage; // closure capture
-        startBtn.onClick.AddListener(() => StartFromStage(s));
+        startBtn.onClick.AddListener(() => StartFromStage(selectedStage));
         startBtns[stage - 1] = startBtn;
 
         // ── 잠금 오버레이 (잠긴 스테이지에만 표시) ───────────────────────
@@ -256,6 +256,7 @@ public class StageSelectScreen : MonoBehaviour
             bool unlocked = ProgressManager.IsStageUnlocked(stage);
 
             if (startBtns[i]    != null) startBtns[i].interactable    = unlocked;
+            if (cardBtns[i]     != null) cardBtns[i].interactable     = unlocked;
             if (lockOverlays[i] != null) lockOverlays[i].SetActive(!unlocked);
 
             // 이미지: 해금 + ShowSensitiveImages 모두 충족해야 표시
@@ -267,19 +268,7 @@ public class StageSelectScreen : MonoBehaviour
                     stageImgs[i].color = new Color(1f, 1f, 1f, 0.28f);
             }
 
-            // 맵별 클리어 표시 갱신
-            if (mapsClearTxts[i] != null)
-                mapsClearTxts[i].text = GetMapsLabel(stage);
         }
-    }
-
-    /// <summary>맵 클리어 상태를 반영한 표시 문자열 생성</summary>
-    private static string GetMapsLabel(int stage)
-    {
-        string m1   = ProgressManager.IsMapCleared(stage, 1) ? "<color=#66ff99>MAP 1 ✓</color>" : "MAP 1";
-        string m2   = ProgressManager.IsMapCleared(stage, 2) ? "<color=#66ff99>MAP 2 ✓</color>" : "MAP 2";
-        string boss = ProgressManager.IsMapCleared(stage, 3) ? "<color=#ffdd55>BOSS ✓</color>"  : "BOSS";
-        return $"{m1}  ·  {m2}  ·  {boss}";
     }
 
     private void StartFromStage(int stage)

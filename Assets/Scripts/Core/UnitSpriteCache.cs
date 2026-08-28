@@ -154,7 +154,7 @@ public static class UnitSpriteCache
         return null;
     }
 
-    /// <summary>플레이어를 검은 외곽선이 있는 육각 초상 토큰으로 구성한다.</summary>
+    /// <summary>플레이어를 검은 외곽선과 스테이지 색 테두리가 있는 초상 토큰으로 구성한다.</summary>
     public static void ConfigurePlayerBoardVisual(GameObject playerObject, int stage, int hp)
     {
         if (playerObject == null) return;
@@ -169,10 +169,10 @@ public static class UnitSpriteCache
         renderer.sprite = hasPortrait ? portrait : PlayerTokenSprite;
         renderer.color = hasPortrait ? Color.white : accent;
         renderer.sortingOrder = 5;
-        renderer.maskInteraction = hasPortrait
-            ? SpriteMaskInteraction.VisibleInsideMask
-            : SpriteMaskInteraction.None;
-        playerObject.transform.localScale = Vector3.one * (hasPortrait ? 1.02f : 0.82f);
+        // 런타임 SpriteMask가 일부 그래픽 환경에서 초상화만 가리는 문제가 있어
+        // 초상 자체를 직접 표시하고 뒤쪽 토큰 두 겹으로 테두리를 만든다.
+        renderer.maskInteraction = SpriteMaskInteraction.None;
+        playerObject.transform.localScale = Vector3.one * (hasPortrait ? 1.06f : 0.82f);
 
         Transform outlineTransform = playerObject.transform.Find("PlayerTokenOutline");
         if (outlineTransform == null)
@@ -185,31 +185,34 @@ public static class UnitSpriteCache
 
         outlineTransform.localPosition = Vector3.zero;
         outlineTransform.localRotation = Quaternion.identity;
-        outlineTransform.localScale = Vector3.one * 1.14f;
+        outlineTransform.localScale = Vector3.one * 1.22f;
         var outlineRenderer = outlineTransform.GetComponent<SpriteRenderer>();
         outlineRenderer.sprite = PlayerTokenSprite;
         outlineRenderer.color = new Color(0.015f, 0.02f, 0.025f, 1f);
-        outlineRenderer.sortingOrder = 4;
+        outlineRenderer.sortingOrder = 3;
         outlineRenderer.maskInteraction = SpriteMaskInteraction.None;
 
-        Transform maskTransform = playerObject.transform.Find("PlayerPortraitMask");
-        if (maskTransform == null)
+        Transform accentTransform = playerObject.transform.Find("PlayerTokenAccent");
+        if (accentTransform == null)
         {
-            var maskObject = new GameObject("PlayerPortraitMask");
-            maskObject.transform.SetParent(playerObject.transform, false);
-            maskTransform = maskObject.transform;
-            maskObject.AddComponent<SpriteMask>();
+            var accentObject = new GameObject("PlayerTokenAccent");
+            accentObject.transform.SetParent(playerObject.transform, false);
+            accentTransform = accentObject.transform;
+            accentObject.AddComponent<SpriteRenderer>();
         }
 
-        maskTransform.localPosition = Vector3.zero;
-        maskTransform.localRotation = Quaternion.identity;
-        maskTransform.localScale = Vector3.one;
-        var mask = maskTransform.GetComponent<SpriteMask>();
-        mask.sprite = PlayerTokenSprite;
-        mask.isCustomRangeActive = true;
-        mask.frontSortingOrder = 5;
-        mask.backSortingOrder = 5;
-        maskTransform.gameObject.SetActive(hasPortrait);
+        accentTransform.localPosition = Vector3.zero;
+        accentTransform.localRotation = Quaternion.identity;
+        accentTransform.localScale = Vector3.one * 1.13f;
+        var accentRenderer = accentTransform.GetComponent<SpriteRenderer>();
+        accentRenderer.sprite = PlayerTokenSprite;
+        accentRenderer.color = accent;
+        accentRenderer.sortingOrder = 4;
+        accentRenderer.maskInteraction = SpriteMaskInteraction.None;
+
+        // 이전 버전에서 생성된 마스크가 남아 있어도 즉시 비활성화한다.
+        Transform oldMask = playerObject.transform.Find("PlayerPortraitMask");
+        if (oldMask != null) oldMask.gameObject.SetActive(false);
     }
 
     public static Color GetPlayerAccent(int stage) => stage switch
