@@ -76,8 +76,6 @@ public class BlackWhitePlayerUnit : PlayerUnit
 
         hasAttackedThisTurn = true;
         ActionsUsed++;
-        skill1?.ReduceCooldown(1);
-        skill2?.ReduceCooldown(1);
         GameUI.Instance?.Refresh();
         return true;
     }

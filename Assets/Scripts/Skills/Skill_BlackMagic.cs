@@ -23,14 +23,20 @@ public class Skill_BlackMagic : SkillBase
     {
         if (!(caster is BlackWhitePlayerUnit bw)) return false;
 
-        // 1. 흑마법 모드 전환
+        // 1. 방향 검증 — 실패 시 모드·게이지·쿨타임을 전혀 바꾸지 않는다.
+        Vector2Int delta = targetPos - caster.GridPos;
+        if (delta == Vector2Int.zero)
+        {
+            GameUI.Instance?.ShowNotify("흑마법을 발사할 방향을 선택하세요.", 0.8f);
+            return false;
+        }
+        Vector2Int dir = GridUtil.SnapToCardinal(delta);
+
+        // 2. 검증 완료 후 흑마법 모드 전환
         bw.SetMode(BlackWhitePlayerUnit.Mode.Black);
 
-        // 2. 강화 여부 확인
+        // 3. 강화 여부 확인
         bool empowered = bw.BlackEmpowered;
-
-        // 3. 방향 결정
-        Vector2Int dir = GridUtil.SnapToCardinal(targetPos - caster.GridPos);
 
         if (empowered)
         {
@@ -68,6 +74,9 @@ public class Skill_BlackMagic : SkillBase
                                      int damage = 1)
     {
         Vector2Int startGrid = caster.GridPos + perpOffset;
+        // 보드 가장자리에서 강화 보조선이 바깥에 생기면 투사체와 판정을 만들지 않는다.
+        if (!BoardManager.Instance.IsInBounds(startGrid)) return;
+
         Vector3    from      = BoardManager.Instance.GridToWorld(startGrid);
         Vector3    to        = BoardManager.Instance.GridToWorld(
                                    GridUtil.GetFarEdge(startGrid, dir));
