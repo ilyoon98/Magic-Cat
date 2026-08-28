@@ -44,6 +44,9 @@ public class GameManager : MonoBehaviour
     public void ReturnToIdle()
     {
         SkillProjectile.CancelAll();
+        // 이동/피격 애니메이션을 진행하던 플레이어가 메뉴 이탈 후 다시 움직여
+        // 숨겨진 보드의 함정·회복 타일을 뒤늦게 발동하지 않도록 먼저 중지한다.
+        TurnManager.Instance?.GetPlayer()?.StopAllCoroutines();
         TurnManager.Instance?.Reset();
         StageManager.Instance?.CancelPendingTransition();
         EnemyManager.Instance?.Reset();
