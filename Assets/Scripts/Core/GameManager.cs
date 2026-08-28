@@ -22,6 +22,7 @@ public class GameManager : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+        Time.timeScale = 1f;
         CurrentState = GameState.Idle; // 타이틀 화면 중 입력 차단
     }
 
@@ -40,12 +41,14 @@ public class GameManager : MonoBehaviour
         if (CurrentState == GameState.Paused || CurrentState == GameState.Idle) return;
         stateBeforePause = CurrentState;
         CurrentState = GameState.Paused;
+        Time.timeScale = 0f;
     }
 
     public void Resume()
     {
         if (CurrentState != GameState.Paused) return;
         CurrentState = stateBeforePause;
+        Time.timeScale = 1f;
         GameUI.Instance?.Refresh();
     }
 
@@ -59,6 +62,9 @@ public class GameManager : MonoBehaviour
         // GameUI.GoTitle / GoStageSelect는 메뉴(=Paused)에서 Resume 없이 곧바로
         // ChangeState(Idle)로 빠져나간다. 그 전환을 유예하면 Paused에 갇혀
         // 이후 StartGame의 PlayerTurn 전환까지 막히고 입력이 완전히 죽는다.
+        if (newState != GameState.Paused)
+            Time.timeScale = 1f;
+
         CurrentState = newState;
         if (newState == GameState.PlayerTurn)
             turnManager.StartPlayerTurn();

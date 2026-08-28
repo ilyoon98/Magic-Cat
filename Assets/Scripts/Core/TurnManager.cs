@@ -91,6 +91,7 @@ public class TurnManager : MonoBehaviour
     {
         if (isProcessing) return;
         isProcessing = true;
+        GameManager.Instance?.ChangeState(GameManager.GameState.EnemyTurn);
         player?.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
         GameUI.Instance?.Refresh();
         StartCoroutine(RunEnemyTurn());
