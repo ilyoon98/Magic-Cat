@@ -43,7 +43,23 @@ public class StageManager : MonoBehaviour
 
         var enemyTypes = EnemySpawnManager.Instance != null
             ? EnemySpawnManager.Instance.GetEnemyIndices(CurrentStage, CurrentMap)
-            : GetEnemyTypesFallback(CurrentStage, CurrentMap);
+            : null;
+
+        if (enemyTypes != null)
+        {
+            int invalidCount = enemyTypes.RemoveAll(index => !EnemyDataTable.Contains(index));
+            if (invalidCount > 0)
+                Debug.LogWarning($"[StageManager] 등록되지 않은 적 INDEX {invalidCount}개를 스폰 편성에서 제외했습니다.");
+        }
+
+        // CSV 누락·파싱 실패가 빈 목록으로 돌아오면 적이 0명인 맵이 열린다.
+        // 이 경우에는 사망 콜백이 한 번도 발생하지 않아 맵이 영원히 클리어되지 않으므로,
+        // 실행 가능한 최소 편성으로 복구한다.
+        if (enemyTypes == null || enemyTypes.Count == 0)
+        {
+            Debug.LogWarning($"[StageManager] Stage{CurrentStage} Map{CurrentMap} 스폰 데이터 없음 → 기본 편성 사용");
+            enemyTypes = GetEnemyTypesFallback(CurrentStage, CurrentMap);
+        }
         var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
 
         var player   = TurnManager.Instance.GetPlayer();
@@ -390,13 +406,13 @@ public class StageManager : MonoBehaviour
     private static List<int> GetEnemyTypesFallback(int stage, int map) => (stage, map) switch
     {
         // Stage 1: Goblin(1) / Orc(2) / Centaurus(3)
-        (1, 1) => new List<int> { 1, 1 },            // 고블린 2마리
-        (1, 2) => new List<int> { 1, 1, 2 },          // 고블린 2 + 오크 1
-        (1, 3) => new List<int> { 3 },                // 센타우루스 (보스)
-        // Stage 2: Slime(4) / BigSlime(5)
-        (2, 1) => new List<int> { 4, 4, 4 },
-        (2, 2) => new List<int> { 4, 4, 4, 4 },
-        (2, 3) => new List<int> { 5, 4 },             // 보스
+        (1, 1) => new List<int> { 1, 1, 2 },          // 고블린 2 + 오크 1
+        (1, 2) => new List<int> { 1, 1, 1, 2 },       // 고블린 3 + 오크 1
+        (1, 3) => new List<int> { 3, 2, 2 },          // 켄타우로스 1 + 오크 2
+        // Stage 2: Slime(4) / Golem(6) / Eyeball(7) / ShadowHand(8)
+        (2, 1) => new List<int> { 4, 4, 4, 8 },
+        (2, 2) => new List<int> { 4, 4, 4, 7, 7, 8 },
+        (2, 3) => new List<int> { 6, 4, 4, 4, 4, 7, 7 }, // 골렘 보스
         // Stage 3: ArcaneWisp(9) / RuneSentinel(10) / VoidArchon(11)
         (3, 1) => new List<int> { 9, 9, 9, 10 },
         (3, 2) => new List<int> { 9, 9, 9, 10, 10 },
