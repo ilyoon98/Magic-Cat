@@ -172,7 +172,7 @@ public static class UnitSpriteCache
         // 런타임 SpriteMask가 일부 그래픽 환경에서 초상화만 가리는 문제가 있어
         // 초상 자체를 직접 표시하고 뒤쪽 토큰 두 겹으로 테두리를 만든다.
         renderer.maskInteraction = SpriteMaskInteraction.None;
-        playerObject.transform.localScale = Vector3.one * (hasPortrait ? 1.06f : 0.82f);
+        playerObject.transform.localScale = Vector3.one * (hasPortrait ? 1.12f : 0.82f);
 
         Transform outlineTransform = playerObject.transform.Find("PlayerTokenOutline");
         if (outlineTransform == null)

@@ -153,8 +153,8 @@ public class StageSelectScreen : MonoBehaviour
         portraitFrame.transform.SetParent(card.transform, false);
         var portraitFrameRt = portraitFrame.AddComponent<RectTransform>();
         portraitFrameRt.anchorMin = portraitFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
-        portraitFrameRt.anchoredPosition = new Vector2(-128f, 70f);
-        portraitFrameRt.sizeDelta = new Vector2(184f, 264f);
+        portraitFrameRt.anchoredPosition = new Vector2(-105f, 45f);
+        portraitFrameRt.sizeDelta = new Vector2(250f, 350f);
         portraitFrame.AddComponent<Image>().color = new Color(info.color.r, info.color.g, info.color.b, 0.9f);
 
         var portraitPlate = new GameObject("PortraitPlate");
@@ -192,14 +192,14 @@ public class StageSelectScreen : MonoBehaviour
         // ── 캐릭터 이름 ───────────────────────────────────────────────────
         MakeText(card.transform, "CharName",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(102f, 115f), new Vector2(238, 60),
-            info.name, 34, UITheme.FrostText, TextAnchor.MiddleCenter);
+            new Vector2(128f, 112f), new Vector2(188, 64),
+            info.name, 31, UITheme.FrostText, TextAnchor.MiddleCenter);
 
         // ── 스킬 설명 ─────────────────────────────────────────────────────
         MakeText(card.transform, "Skills",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(102f, 5f), new Vector2(242, 150),
-            info.skills, 22, UITheme.MutedText, TextAnchor.MiddleCenter);
+            new Vector2(128f, -2f), new Vector2(188, 158),
+            info.skills, 20, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── 시작 버튼 ─────────────────────────────────────────────────────
         var startBtn = MakeButton(card.transform, "StartBtn",
