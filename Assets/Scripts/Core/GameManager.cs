@@ -30,6 +30,7 @@ public class GameManager : MonoBehaviour
     public void StartGame(int startingStage = 1)
     {
         LastKillerName = "";
+        SkillProjectile.CancelAll();
         TurnManager.Instance?.Reset();        // 진행 중인 턴 처리 초기화
         StageManager.Instance?.InitStage(startingStage);
         ChangeState(GameState.PlayerTurn);
@@ -41,6 +42,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void ReturnToIdle()
     {
+        SkillProjectile.CancelAll();
         TurnManager.Instance?.Reset();
         StageManager.Instance?.CancelPendingTransition();
         EnemyManager.Instance?.Reset();

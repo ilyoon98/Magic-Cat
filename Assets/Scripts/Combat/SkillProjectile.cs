@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 using System;
 
 /// <summary>
@@ -9,6 +10,17 @@ public class SkillProjectile : MonoBehaviour
 {
     private static Sprite glowSprite;
     private static Material trailMaterial;
+    private static readonly HashSet<SkillProjectile> ActiveProjectiles = new HashSet<SkillProjectile>();
+
+    private bool cancelled;
+
+    public static bool HasActiveProjectiles => ActiveProjectiles.Count > 0;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntimeState()
+    {
+        ActiveProjectiles.Clear();
+    }
 
     public static void Fire(Vector3 from, Vector3 to, Color color, float speed, Action onHit)
     {
@@ -35,8 +47,26 @@ public class SkillProjectile : MonoBehaviour
         trail.sortingOrder = 7;
 
         go.transform.position = from;
-        go.AddComponent<SkillProjectile>().StartCoroutine(
-            go.GetComponent<SkillProjectile>().Move(to, speed, onHit));
+        var projectile = go.AddComponent<SkillProjectile>();
+        ActiveProjectiles.Add(projectile);
+        projectile.StartCoroutine(projectile.Move(to, speed, onHit));
+    }
+
+    /// <summary>전투 화면 이탈 시 남은 투사체와 지연된 명중 콜백을 모두 취소한다.</summary>
+    public static void CancelAll()
+    {
+        foreach (var projectile in new List<SkillProjectile>(ActiveProjectiles))
+        {
+            if (projectile == null) continue;
+            projectile.cancelled = true;
+            Destroy(projectile.gameObject);
+        }
+        ActiveProjectiles.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        ActiveProjectiles.Remove(this);
     }
 
     private IEnumerator Move(Vector3 target, float speed, Action onHit)
@@ -62,7 +92,8 @@ public class SkillProjectile : MonoBehaviour
         }
 
         transform.position = target;
-        onHit?.Invoke();
+        if (!cancelled)
+            onHit?.Invoke();
         Destroy(gameObject);
     }
 

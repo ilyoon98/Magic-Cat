@@ -113,7 +113,24 @@ public class TurnManager : MonoBehaviour
         GameUI.Instance?.ShowTurnBanner(false, TurnCount);
         player?.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
 
-        yield return new WaitForSeconds(0.34f);
+        yield return new WaitForSeconds(0.18f);
+
+        // 두 번째 행동이 장거리 투사체라면 실제 명중 결과가 확정된 뒤 적 턴을 진행한다.
+        // 고정 지연만 두면 보드 반대편으로 발사한 공격이 적 이동보다 늦게 도착할 수 있다.
+        float projectileWait = 0f;
+        while (SkillProjectile.HasActiveProjectiles && projectileWait < 1.25f)
+        {
+            projectileWait += Time.deltaTime;
+            yield return null;
+        }
+
+        var stateAfterProjectile = GameManager.Instance?.CurrentState;
+        if (stateAfterProjectile == GameManager.GameState.MapClear ||
+            stateAfterProjectile == GameManager.GameState.GameOver ||
+            stateAfterProjectile == GameManager.GameState.Idle)
+        {
+            yield break;
+        }
 
         TickAllStatusEffects();
 
