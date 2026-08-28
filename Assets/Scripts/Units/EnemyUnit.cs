@@ -322,7 +322,10 @@ public class EnemyUnit : Unit
     // ── 공격 오버라이드 — 킬러 이름 기록 ────────────────────────────────
     public override void Attack(Unit target)
     {
-        GameManager.LastKillerName = gameObject.name.Replace(" ", "");
+        string killerKey = gameObject.name.Replace(" ", "");
+        // SmallSlime은 Slime의 분열체이고 별도 패배 원화/갤러리 슬롯이 없다.
+        // 분열체에게 쓰러져도 부모 계열 기록으로 귀속시켜 해금 키와 이미지를 맞춘다.
+        GameManager.LastKillerName = killerKey == "SmallSlime" ? "Slime" : killerKey;
         base.Attack(target);
     }
 
