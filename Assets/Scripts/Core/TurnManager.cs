@@ -116,14 +116,29 @@ public class TurnManager : MonoBehaviour
         yield return new WaitForSeconds(0.34f);
 
         TickAllStatusEffects();
+
+        // 화상 같은 턴 시작 지속 피해로 플레이어가 사망하면 적 행동을 진행하지 않는다.
+        if (player == null || !player.IsAlive)
+        {
+            if (string.IsNullOrEmpty(GameManager.LastKillerName))
+                GameManager.LastKillerName = "Burn";
+            GameManager.Instance?.OnPlayerDead();
+            yield break;
+        }
+
+        // 지속 피해로 마지막 적이 쓰러지면 EnemyManager의 짧은 사망 연출 뒤
+        // MapClearSequence가 시작된다. 그 사이 PlayerTurn으로 잠깐 복귀하지 않는다.
+        if (EnemyManager.Instance.GetActiveEnemies().Count == 0)
+            yield break;
+
         ClearAllEnemyWarnings();
 
         EnemyManager.Instance.ExecuteAllEnemyTurns(player);
         yield return new WaitForSeconds(0.25f);
 
-        if (!player.IsAlive)
+        if (player == null || !player.IsAlive)
         {
-            GameManager.Instance.OnPlayerDead();
+            GameManager.Instance?.OnPlayerDead();
             yield break;
         }
 

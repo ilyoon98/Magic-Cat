@@ -58,8 +58,14 @@ public class EnemyManager : MonoBehaviour
     public void ExecuteAllEnemyTurns(PlayerUnit player)
     {
         foreach (var enemy in new List<EnemyUnit>(activeEnemies))
+        {
+            // 앞선 적의 공격으로 플레이어가 쓰러졌다면 나머지 적은 행동하지 않는다.
+            // 계속 순회하면 실제 처치자 이후의 공격 알림과 킬러 기록이 덮어써진다.
+            if (player == null || !player.IsAlive) break;
+
             if (enemy != null && enemy.IsAlive)
                 enemy.ExecuteTurn(player);
+        }
     }
 
     public void Reset()
