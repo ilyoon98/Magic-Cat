@@ -265,10 +265,13 @@ public class SpecialSceneController : MonoBehaviour
         fadeOverlay.color = new Color(0, 0, 0, 1f);
         yield return null; // 한 프레임 대기 (렌더링 반영)
 
-        // Landscape_{stage} 이미지로 패닝 (없으면 단색 배경으로 폴백)
+        // 캐릭터 포함 Landscape를 우선 사용하고, 없으면 기존 Landscape로 폴백한다.
         // ShowSensitiveImages=false 일 때 이미지 표시 안 함
         bool showImg = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
-        Sprite landSp = showImg ? LoadImage("Stage", $"Landscape_{stage}") : null;
+        Sprite landSp = showImg
+            ? LoadImage("Stage", $"Landscape_Character_{stage}")
+              ?? LoadImage("Stage", $"Landscape_{stage}")
+            : null;
         if (landSp != null)
         {
             introFallbackRoot.SetActive(false);
@@ -328,7 +331,10 @@ public class SpecialSceneController : MonoBehaviour
 
         // 풍경 이미지 설정 (ShowSensitiveImages=false 일 때 이미지 표시 안 함)
         bool showImg2 = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
-        Sprite landSp = showImg2 ? LoadImage("Stage", $"Landscape_{stage}") : null;
+        Sprite landSp = showImg2
+            ? LoadImage("Stage", $"Landscape_Character_{stage}")
+              ?? LoadImage("Stage", $"Landscape_{stage}")
+            : null;
         if (landSp != null)
         {
             introFallbackRoot.SetActive(false);

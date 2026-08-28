@@ -167,7 +167,8 @@ public class GalleryScreen : MonoBehaviour
             var bgImg = bgGo.AddComponent<Image>();
             bgImg.preserveAspect = true;
             bgImg.color = Color.clear; // Show()의 RefreshCardBgImages()에서 결정
-            Sprite bgSp = LoadSprite($"Stage/Landscape_{stage}");
+            Sprite bgSp = LoadSprite($"Stage/Landscape_Character_{stage}")
+                       ?? LoadSprite($"Stage/Landscape_{stage}");
             if (bgSp != null) bgImg.sprite = bgSp;
             cardBgImgs[i]    = bgImg;
             cardBgSprites[i] = bgSp;
@@ -758,7 +759,10 @@ public class GalleryScreen : MonoBehaviour
             bool unlocked = ProgressManager.IsStageUnlocked(s);
             SetCellMetadata(1, 0, "스테이지 입장", "스테이지가 열리면 해금됩니다");
             SetCell(1, 0, unlocked,
-                unlocked ? LoadSprite($"Stage/Landscape_{s}") : null);
+                unlocked
+                    ? LoadSprite($"Stage/Landscape_Character_{s}")
+                      ?? LoadSprite($"Stage/Landscape_{s}")
+                    : null);
         }
         // ── Row 1 col 1: 배경 ────────────────────────────────────────────
         {

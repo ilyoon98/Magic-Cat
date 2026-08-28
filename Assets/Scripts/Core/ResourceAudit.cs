@@ -37,6 +37,8 @@ public static class ResourceAudit
         "UI/Generated/StageSelect_Stage2",
 
         "Stage/Landscape_1",
+        "Stage/Landscape_Character_1",
+        "Stage/Landscape_Character_2",
         "Stage/Background_1",
         "Stage/StageClear_1",
         "Stage/Background_2",
