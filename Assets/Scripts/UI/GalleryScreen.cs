@@ -776,7 +776,10 @@ public class GalleryScreen : MonoBehaviour
             bool unlocked = ProgressManager.IsClearUnlocked(s);
             SetCellMetadata(1, 2, "승리의 기록", "보스를 처치하면 해금됩니다");
             SetCell(1, 2, unlocked,
-                unlocked ? LoadSprite($"Stage/StageClear_{s}") : null);
+                unlocked
+                    ? LoadSprite($"Stage/StageClear_Character_{s}")
+                      ?? LoadSprite($"Stage/StageClear_{s}")
+                    : null);
         }
         // ── Row 1 col 3~7: 패배 이미지 (스테이지별 활성/비활성) ─────────
         // 위치는 BuildDetailPanel()에서 CX1[3~7]로 고정 — 여기서 재배치하지 않음

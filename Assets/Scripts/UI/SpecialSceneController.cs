@@ -226,7 +226,10 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(PlayClearEffect("STAGE  CLEAR !"));
         yield return StartCoroutine(FadeToBlack(0.55f));
 
-        SetupScene(LoadImage("Stage", $"StageClear_{stage}"), new Color(0.08f, 0.06f, 0.01f));
+        // 캐릭터 포함 클리어 이미지를 우선 사용하고, 없는 스테이지는 기존 이미지로 폴백한다.
+        Sprite clearSp = LoadImage("Stage", $"StageClear_Character_{stage}")
+                      ?? LoadImage("Stage", $"StageClear_{stage}");
+        SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f));
 
         SetBtn(btn1, "다음 맵 →", new Color(0.78f, 0.58f, 0.10f),
                () => StartCoroutine(LandscapeSeq(stage)));
