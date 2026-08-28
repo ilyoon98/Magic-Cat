@@ -34,6 +34,9 @@ public class GalleryScreen : MonoBehaviour
     // 갤러리 스테이지 선택 카드 배경 이미지 (ShowSensitiveImages 갱신용)
     private readonly Image[]  cardBgImgs    = new Image[3];
     private readonly Sprite[] cardBgSprites = new Sprite[3];
+    private readonly Text[]   cardCountTexts = new Text[3];
+    private readonly Image[]  cardProgressFills = new Image[3];
+    private readonly Text[]   cardStatusTexts = new Text[3];
 
     private Image[,]      cellImgs  = new Image[ROWS, COLS];
     private GameObject[,] lockIcons = new GameObject[ROWS, COLS];
@@ -154,6 +157,42 @@ public class GalleryScreen : MonoBehaviour
             cardBgImgs[i]    = bgImg;
             cardBgSprites[i] = bgSp;
 
+            // 선택 화면에서 만든 전용 초상화를 기록 카드의 중심 이미지로 재사용한다.
+            // 원본 Portraits는 보존하고, 전용 이미지가 없는 스테이지만 HP3 원본으로 폴백한다.
+            var portraitFrame = new GameObject("PortraitFrame");
+            portraitFrame.transform.SetParent(card.transform, false);
+            var portraitFrameRt = portraitFrame.AddComponent<RectTransform>();
+            portraitFrameRt.anchorMin = portraitFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
+            portraitFrameRt.anchoredPosition = new Vector2(0f, 66f);
+            portraitFrameRt.sizeDelta = new Vector2(392f, 330f);
+            UITheme.ApplyPanel(portraitFrame.AddComponent<Image>(),
+                new Color(0.018f, 0.032f, 0.052f, 0.96f));
+
+            Sprite portraitSprite = LoadSprite($"UI/Generated/StageSelect_Stage{stage}")
+                                 ?? LoadSprite($"Portraits/Stage{stage}_HP3");
+            if (portraitSprite != null)
+            {
+                var portraitGo = new GameObject("Portrait");
+                portraitGo.transform.SetParent(portraitFrame.transform, false);
+                var portraitRt = portraitGo.AddComponent<RectTransform>();
+                portraitRt.anchorMin = Vector2.zero;
+                portraitRt.anchorMax = Vector2.one;
+                portraitRt.offsetMin = new Vector2(8f, 8f);
+                portraitRt.offsetMax = new Vector2(-8f, -8f);
+                var portrait = portraitGo.AddComponent<Image>();
+                portrait.sprite = portraitSprite;
+                portrait.preserveAspect = true;
+                portrait.color = Color.white;
+            }
+            else
+            {
+                MakeText(portraitFrame.transform, "PortraitPlaceholder",
+                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                    $"0{stage}\n<size=22>기록 준비 중</size>", 82,
+                    new Color(colors[i].r, colors[i].g, colors[i].b, 0.32f),
+                    TextAnchor.MiddleCenter);
+            }
+
             // 상단 컬러 바
             var bar = new GameObject("Bar"); bar.transform.SetParent(card.transform, false);
             var brt = bar.AddComponent<RectTransform>();
@@ -166,20 +205,39 @@ public class GalleryScreen : MonoBehaviour
                 new Vector2(0,-52), new Vector2(440,48),
                 $"STAGE 0{stage}", 31, colors[i], TextAnchor.MiddleCenter);
 
-            MakeText(card.transform, "Emoji",
-                new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(0,130), new Vector2(340,160),
-                $"0{stage}", 104, new Color(colors[i].r, colors[i].g, colors[i].b, 0.18f), TextAnchor.MiddleCenter);
-
             MakeText(card.transform, "CharLbl",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(0,20), new Vector2(440,48),
-                StageNames[i], 38, UITheme.FrostText, TextAnchor.MiddleCenter);
+                new Vector2(0,-132), new Vector2(440,48),
+                StageNames[i], 34, UITheme.FrostText, TextAnchor.MiddleCenter);
 
-            MakeText(card.transform, "CountLbl",
+            cardCountTexts[i] = MakeText(card.transform, "CountLbl",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(0,-50), new Vector2(380,38),
-                "수집 기록  10장", 25, UITheme.MutedText, TextAnchor.MiddleCenter);
+                new Vector2(0,-180), new Vector2(380,34),
+                "수집 기록  0 / 0", 23, UITheme.MutedText, TextAnchor.MiddleCenter);
+
+            var progressTrack = new GameObject("ProgressTrack");
+            progressTrack.transform.SetParent(card.transform, false);
+            var progressTrackRt = progressTrack.AddComponent<RectTransform>();
+            progressTrackRt.anchorMin = progressTrackRt.anchorMax = new Vector2(0.5f, 0.5f);
+            progressTrackRt.anchoredPosition = new Vector2(0f, -216f);
+            progressTrackRt.sizeDelta = new Vector2(360f, 10f);
+            progressTrack.AddComponent<Image>().color = new Color(0.08f, 0.12f, 0.18f, 1f);
+
+            var progressFill = new GameObject("ProgressFill");
+            progressFill.transform.SetParent(progressTrack.transform, false);
+            var progressFillRt = progressFill.AddComponent<RectTransform>();
+            progressFillRt.anchorMin = Vector2.zero;
+            progressFillRt.anchorMax = new Vector2(0f, 1f);
+            progressFillRt.pivot = new Vector2(0f, 0.5f);
+            progressFillRt.offsetMin = Vector2.zero;
+            progressFillRt.offsetMax = Vector2.zero;
+            cardProgressFills[i] = progressFill.AddComponent<Image>();
+            cardProgressFills[i].color = colors[i];
+
+            cardStatusTexts[i] = MakeText(card.transform, "StatusLbl",
+                new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
+                new Vector2(0,-252), new Vector2(400,30),
+                "카드를 눌러 기록 열기", 20, colors[i], TextAnchor.MiddleCenter);
 
             var btn = card.AddComponent<Button>();
             card.AddComponent<UIButtonFeedback>();
@@ -453,6 +511,7 @@ public class GalleryScreen : MonoBehaviour
     public void Show()
     {
         RefreshCardBgImages();
+        RefreshStageCards();
         stageSelectPanel.SetActive(true);
         detailPanel.SetActive(false);
         fullViewPanel.SetActive(false);
@@ -493,11 +552,64 @@ public class GalleryScreen : MonoBehaviour
     public void RefreshAll()
     {
         RefreshCardBgImages();
+        RefreshStageCards();
         if (currentStage > 0 && detailPanel != null && detailPanel.activeSelf)
             RefreshDetail();
     }
 
     public void RefreshImageBlocker() => RefreshAll();
+
+    private void RefreshStageCards()
+    {
+        for (int stage = 1; stage <= 3; stage++)
+        {
+            int index = stage - 1;
+            GetCollectionProgress(stage, out int collected, out int total);
+
+            if (cardCountTexts[index] != null)
+                cardCountTexts[index].text = $"수집 기록  {collected} / {total}";
+
+            if (cardProgressFills[index] != null)
+            {
+                float ratio = total > 0 ? collected / (float)total : 0f;
+                cardProgressFills[index].rectTransform.anchorMax = new Vector2(ratio, 1f);
+            }
+
+            if (cardStatusTexts[index] != null)
+            {
+                bool complete = total > 0 && collected >= total;
+                cardStatusTexts[index].text = complete
+                    ? "모든 기억 복원 완료"
+                    : ProgressManager.IsStageUnlocked(stage)
+                        ? "카드를 눌러 기록 열기"
+                        : "아직 열리지 않은 전장";
+            }
+        }
+    }
+
+    private void GetCollectionProgress(int stage, out int collected, out int total)
+    {
+        collected = 0;
+        total = 0;
+
+        for (int hp = 3; hp >= 0; hp--)
+        {
+            total++;
+            if (ProgressManager.IsStageUnlocked(stage) && ProgressManager.IsGalleryUnlocked(stage, hp))
+                collected++;
+        }
+
+        total += 3;
+        if (ProgressManager.IsStageUnlocked(stage)) collected++;
+        if (ProgressManager.IsBackgroundUnlocked(stage)) collected++;
+        if (ProgressManager.IsClearUnlocked(stage)) collected++;
+
+        var killerKeys = GetStageKillerKeys(stage);
+        int defeatCount = Mathf.Min(killerKeys.Count, 5);
+        total += defeatCount;
+        for (int i = 0; i < defeatCount; i++)
+            if (ProgressManager.IsDefeatUnlocked(stage, killerKeys[i].key)) collected++;
+    }
 
     private void RefreshDetail()
     {
