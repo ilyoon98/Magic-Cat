@@ -38,9 +38,15 @@ public class GalleryScreen : MonoBehaviour
     private readonly Text[]   cardCountTexts = new Text[3];
     private readonly Image[]  cardProgressFills = new Image[3];
     private readonly Text[]   cardStatusTexts = new Text[3];
+    private readonly Image[]  cardPortraitImgs = new Image[3];
+    private readonly GameObject[] cardImageBlockers = new GameObject[3];
 
     private Image[,]      cellImgs  = new Image[ROWS, COLS];
     private GameObject[,] lockIcons = new GameObject[ROWS, COLS];
+    private Text[,]       cellStateTexts = new Text[ROWS, COLS];
+    private bool[,]       cellUnlocked = new bool[ROWS, COLS];
+    private string[,]     cellTitles = new string[ROWS, COLS];
+    private string[,]     cellUnlockHints = new string[ROWS, COLS];
     private Text          detailTitle;
 
     private GameObject portraitCategoryRoot;
@@ -59,6 +65,8 @@ public class GalleryScreen : MonoBehaviour
     private Image      fullViewImage;
     private Image      fullViewLockedOverlay;
     private Text       fullViewLockedText;
+    private Text       fullViewTitle;
+    private Text       fullViewHint;
     private Button     fvPrevBtn, fvNextBtn;
     private Text       fvPageText;
 
@@ -190,6 +198,21 @@ public class GalleryScreen : MonoBehaviour
                 portrait.sprite = portraitSprite;
                 portrait.preserveAspect = true;
                 portrait.color = Color.white;
+                cardPortraitImgs[i] = portrait;
+
+                var blocker = new GameObject("ImageBlocker");
+                blocker.transform.SetParent(portraitFrame.transform, false);
+                var blockerRt = blocker.AddComponent<RectTransform>();
+                blockerRt.anchorMin = Vector2.zero;
+                blockerRt.anchorMax = Vector2.one;
+                blockerRt.offsetMin = new Vector2(8f, 8f);
+                blockerRt.offsetMax = new Vector2(-8f, -8f);
+                blocker.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.065f, 0.96f);
+                MakeText(blocker.transform, "BlockerLabel",
+                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                    "◈  기록 이미지 숨김\n<size=18><color=#8294A8>F1 · 이미지 보기</color></size>",
+                    25, UITheme.MutedText, TextAnchor.MiddleCenter);
+                cardImageBlockers[i] = blocker;
             }
             else
             {
@@ -433,9 +456,10 @@ public class GalleryScreen : MonoBehaviour
         var lrt = lockGo.AddComponent<RectTransform>();
         lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.sizeDelta = Vector2.zero;
         lockGo.AddComponent<Image>().color = new Color(0.07f, 0.08f, 0.13f, 0.92f);
-        MakeText(lockGo.transform, "LockEmoji",
+        cellStateTexts[row, col] = MakeText(lockGo.transform, "StateText",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "🔒", 36, new Color(0.5f, 0.5f, 0.6f), TextAnchor.MiddleCenter);
+            "🔒\n<size=18>봉인된 기억</size>", 34,
+            new Color(0.58f, 0.62f, 0.72f), TextAnchor.MiddleCenter);
         lockIcons[row, col] = lockGo;
 
         // 클릭 버튼
@@ -456,12 +480,17 @@ public class GalleryScreen : MonoBehaviour
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
         fullViewPanel.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.96f);
 
+        fullViewTitle = MakeText(fullViewPanel.transform, "FullViewTitle",
+            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -50f), new Vector2(1100f, 58f),
+            "", 34, UITheme.FrostText, TextAnchor.MiddleCenter);
+
         // ── 메인 이미지 ───────────────────────────────────────────────────
         fullViewImage = new GameObject("FullImg").AddComponent<Image>();
         fullViewImage.transform.SetParent(fullViewPanel.transform, false);
         var irt = fullViewImage.rectTransform;
-        irt.anchorMin = new Vector2(0.08f, 0.08f);
-        irt.anchorMax = new Vector2(0.92f, 0.92f);
+        irt.anchorMin = new Vector2(0.08f, 0.13f);
+        irt.anchorMax = new Vector2(0.92f, 0.88f);
         irt.sizeDelta = Vector2.zero;
         fullViewImage.preserveAspect = true;
 
@@ -469,8 +498,8 @@ public class GalleryScreen : MonoBehaviour
         var lockOvGo = new GameObject("LockedOverlay");
         lockOvGo.transform.SetParent(fullViewPanel.transform, false);
         var lovrt = lockOvGo.AddComponent<RectTransform>();
-        lovrt.anchorMin = new Vector2(0.08f, 0.08f);
-        lovrt.anchorMax = new Vector2(0.92f, 0.92f);
+        lovrt.anchorMin = new Vector2(0.08f, 0.13f);
+        lovrt.anchorMax = new Vector2(0.92f, 0.88f);
         lovrt.sizeDelta = Vector2.zero;
         fullViewLockedOverlay = lockOvGo.AddComponent<Image>();
         fullViewLockedOverlay.color = new Color(0.04f, 0.04f, 0.08f, 1f);
@@ -490,6 +519,11 @@ public class GalleryScreen : MonoBehaviour
         // 기본 잠금 메시지 — ShowFullViewAt()에서 상황에 맞게 덮어씀
         fullViewLockedText.text =
             "🔒  봉인된 기억\n<size=22><color=#666880>아직 공개되지 않은 이야기입니다\n모험을 계속하면 열립니다</color></size>";
+
+        fullViewHint = MakeText(fullViewPanel.transform, "FullViewHint",
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 78f), new Vector2(1100f, 42f),
+            "", 21, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── 이전 버튼 ◀ ──────────────────────────────────────────────────
         fvPrevBtn = MakeButton(fullViewPanel.transform, "FVPrev",
@@ -547,24 +581,29 @@ public class GalleryScreen : MonoBehaviour
         fullViewIndex = ((index % fullViewOrder.Count) + fullViewOrder.Count) % fullViewOrder.Count;
 
         var (row, col) = fullViewOrder[fullViewIndex];
-        bool locked     = lockIcons[row, col] != null && lockIcons[row, col].activeSelf;
+        bool unlocked   = cellUnlocked[row, col];
         bool showImages = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         var  img        = cellImgs[row, col];
 
-        if (locked)
+        if (fullViewTitle != null)
+            fullViewTitle.text = cellTitles[row, col] ?? "기록 이미지";
+        if (fullViewHint != null)
+            fullViewHint.text = $"{cellUnlockHints[row, col]}   ·   ← → 다른 기록   ·   Esc 닫기";
+
+        if (!unlocked)
         {
             fullViewImage.gameObject.SetActive(false);
             fullViewLockedOverlay.gameObject.SetActive(true);
             fullViewLockedText.text =
-                "🔒  봉인된 기억\n<size=22><color=#666880>아직 공개되지 않은 이야기입니다\n모험을 계속하면 열립니다</color></size>";
+                $"🔒  봉인된 기억\n<size=22><color=#7C8396>{cellUnlockHints[row, col]}</color></size>";
         }
         else if (!showImages || img == null || img.sprite == null)
         {
             fullViewImage.gameObject.SetActive(false);
             fullViewLockedOverlay.gameObject.SetActive(true);
-            fullViewLockedText.text = locked
-                ? "🔒  봉인된 기억\n<size=22><color=#666880>아직 공개되지 않은 이야기입니다\n모험을 계속하면 열립니다</color></size>"
-                : "<size=26><color=#888899>이미지 파일이 없습니다</color></size>";
+            fullViewLockedText.text = !showImages
+                ? "◈  기록 이미지 숨김\n<size=22><color=#7C8396>F1 개발 패널에서 이미지 보기를 켜세요</color></size>"
+                : "◇  기록 원본이 연결되지 않았습니다\n<size=22><color=#7C8396>이미지를 다시 프로젝트에 넣으면 자동으로 표시됩니다</color></size>";
         }
         else
         {
@@ -596,14 +635,17 @@ public class GalleryScreen : MonoBehaviour
     /// <summary>갤러리 스테이지 선택 카드의 Landscape 배경을 ShowSensitiveImages 상태에 맞게 갱신</summary>
     private void RefreshCardBgImages()
     {
-        bool showImages = CheatManager.Instance != null && CheatManager.Instance.ShowSensitiveImages;
+        bool showImages = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         for (int i = 0; i < 3; i++)
         {
-            if (cardBgImgs[i] == null) continue;
-            if (showImages && cardBgSprites[i] != null)
-                cardBgImgs[i].color = new Color(1f, 1f, 1f, 0.22f);
-            else
-                cardBgImgs[i].color = Color.clear;
+            if (cardBgImgs[i] != null)
+                cardBgImgs[i].color = showImages && cardBgSprites[i] != null
+                    ? new Color(1f, 1f, 1f, 0.22f)
+                    : Color.clear;
+            if (cardPortraitImgs[i] != null)
+                cardPortraitImgs[i].color = showImages ? Color.white : Color.clear;
+            if (cardImageBlockers[i] != null)
+                cardImageBlockers[i].SetActive(!showImages);
         }
     }
 
@@ -693,10 +735,20 @@ public class GalleryScreen : MonoBehaviour
 
         // ── Row 0: 초상화 HP3·2·1·0 ──────────────────────────────────────
         int[] hpOrder = { 3, 2, 1, 0 };
+        string[] hpTitles = { "온전한 초상", "상처 입은 초상 · HP 2", "위태로운 초상 · HP 1", "패배의 초상 · HP 0" };
+        string[] hpHints =
+        {
+            "해당 스테이지가 열리면 복원됩니다",
+            "전투 중 체력 2에 도달하면 해금됩니다",
+            "전투 중 체력 1에 도달하면 해금됩니다",
+            "전투 중 체력 0에 도달하면 해금됩니다",
+        };
         for (int c = 0; c < 4; c++)
         {
             int hp        = hpOrder[c];
-            bool unlocked = ProgressManager.IsGalleryUnlocked(s, hp);
+            bool unlocked = ProgressManager.IsStageUnlocked(s)
+                         && ProgressManager.IsGalleryUnlocked(s, hp);
+            SetCellMetadata(0, c, hpTitles[c], hpHints[c]);
             SetCell(0, c, unlocked,
                 unlocked ? LoadSprite($"Portraits/Stage{s}_HP{hp}") : null);
         }
@@ -704,18 +756,21 @@ public class GalleryScreen : MonoBehaviour
         // ── Row 1 col 0: 스테이지 입장 (Landscape) ───────────────────────
         {
             bool unlocked = ProgressManager.IsStageUnlocked(s);
+            SetCellMetadata(1, 0, "스테이지 입장", "스테이지가 열리면 해금됩니다");
             SetCell(1, 0, unlocked,
                 unlocked ? LoadSprite($"Stage/Landscape_{s}") : null);
         }
         // ── Row 1 col 1: 배경 ────────────────────────────────────────────
         {
             bool unlocked = ProgressManager.IsBackgroundUnlocked(s);
+            SetCellMetadata(1, 1, "전장의 풍경", "해당 스테이지에 처음 진입하면 해금됩니다");
             SetCell(1, 1, unlocked,
                 unlocked ? LoadSprite($"Stage/Background_{s}") : null);
         }
         // ── Row 1 col 2: 클리어 ──────────────────────────────────────────
         {
             bool unlocked = ProgressManager.IsClearUnlocked(s);
+            SetCellMetadata(1, 2, "승리의 기록", "보스를 처치하면 해금됩니다");
             SetCell(1, 2, unlocked,
                 unlocked ? LoadSprite($"Stage/StageClear_{s}") : null);
         }
@@ -736,6 +791,10 @@ public class GalleryScreen : MonoBehaviour
             defeatHdrTexts[k].text = killerKeys[k].displayLabel;
 
             bool unlocked = ProgressManager.IsDefeatUnlocked(s, killerKeys[k].key);
+            string defeatHint = killerKeys[k].key == "Trap"
+                ? "함정을 밟아 패배하면 해금됩니다"
+                : $"{KoreanLabel(killerKeys[k].key)}에게 패배하면 해금됩니다";
+            SetCellMetadata(1, 3 + k, killerKeys[k].displayLabel, defeatHint);
             SetCell(1, 3 + k, unlocked,
                 unlocked ? LoadSprite($"Defeat/GameOver_Stage{s}_{killerKeys[k].key}") : null);
         }
@@ -827,34 +886,63 @@ public class GalleryScreen : MonoBehaviour
         _            => key   // 미등록 키는 영문 그대로
     };
 
+    private void SetCellMetadata(int row, int col, string title, string unlockHint)
+    {
+        cellTitles[row, col] = title;
+        cellUnlockHints[row, col] = unlockHint;
+    }
+
     private void SetCell(int row, int col, bool unlocked, Sprite sprite)
     {
         if (cellImgs[row, col] == null) return; // 미사용 슬롯 방어
 
-        lockIcons[row, col].SetActive(!unlocked);
+        cellUnlocked[row, col] = unlocked;
 
-        bool showImages = CheatManager.Instance != null && CheatManager.Instance.ShowSensitiveImages;
+        bool showImages = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
 
-        if (!unlocked || !showImages)
+        if (!unlocked)
         {
+            lockIcons[row, col].SetActive(true);
+            if (cellStateTexts[row, col] != null)
+                cellStateTexts[row, col].text =
+                    $"🔒\n<size=18>{cellUnlockHints[row, col]}</size>";
             cellImgs[row, col].sprite = null;
             cellImgs[row, col].color  = Color.clear;
         }
+        else if (!showImages)
+        {
+            lockIcons[row, col].SetActive(true);
+            if (cellStateTexts[row, col] != null)
+                cellStateTexts[row, col].text =
+                    "◈\n<size=18>이미지 숨김 · F1에서 보기</size>";
+            cellImgs[row, col].sprite = null;
+            cellImgs[row, col].color = Color.clear;
+        }
         else if (sprite != null)
         {
+            lockIcons[row, col].SetActive(false);
             cellImgs[row, col].sprite = sprite;
             cellImgs[row, col].color  = Color.white;
         }
         else
         {
-            // 해금됐지만 파일 없음 → 어두운 채움
+            lockIcons[row, col].SetActive(true);
+            if (cellStateTexts[row, col] != null)
+                cellStateTexts[row, col].text =
+                    "◇\n<size=18>기록 원본이 연결되지 않았습니다</size>";
             cellImgs[row, col].sprite = null;
-            cellImgs[row, col].color  = new Color(0.2f, 0.25f, 0.4f);
+            cellImgs[row, col].color = Color.clear;
         }
     }
 
     private void OnCellClick(int row, int col)
     {
+        if (!cellUnlocked[row, col])
+        {
+            ShowToast(cellUnlockHints[row, col] ?? "아직 봉인된 기록입니다.");
+            return;
+        }
+
         // 풀뷰 순서에서 해당 셀 인덱스 찾기
         int idx = fullViewOrder.IndexOf((row, col));
         if (idx < 0) return;
