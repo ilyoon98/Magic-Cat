@@ -13,6 +13,11 @@ public class SkillProjectile : MonoBehaviour
     private static readonly HashSet<SkillProjectile> ActiveProjectiles = new HashSet<SkillProjectile>();
 
     private bool cancelled;
+    private Color projectileColor;
+    private SpriteRenderer coreRenderer;
+    private SpriteRenderer centerRenderer;
+    private SpriteRenderer haloRenderer;
+    private TrailRenderer projectileTrail;
 
     public static bool HasActiveProjectiles => ActiveProjectiles.Count > 0;
 
@@ -33,6 +38,23 @@ public class SkillProjectile : MonoBehaviour
         sr.sortingOrder = 8;
         go.transform.localScale = Vector3.one * 0.35f;
 
+        // 같은 색의 넓은 외곽광과 흰 코어를 겹쳐 작은 화면에서도 탄체가 읽히게 한다.
+        var haloGo = new GameObject("Halo");
+        haloGo.transform.SetParent(go.transform, false);
+        haloGo.transform.localScale = Vector3.one * 2.15f;
+        var halo = haloGo.AddComponent<SpriteRenderer>();
+        halo.sprite = GetGlowSprite();
+        halo.color = new Color(color.r, color.g, color.b, 0.28f);
+        halo.sortingOrder = 7;
+
+        var coreGo = new GameObject("Core");
+        coreGo.transform.SetParent(go.transform, false);
+        coreGo.transform.localScale = Vector3.one * 0.38f;
+        var core = coreGo.AddComponent<SpriteRenderer>();
+        core.sprite = GetGlowSprite();
+        core.color = new Color(1f, 1f, 1f, 0.94f);
+        core.sortingOrder = 9;
+
         // 이동 경로를 읽기 쉽게 짧은 꼬리광을 남긴다.
         var trail = go.AddComponent<TrailRenderer>();
         trail.time = 0.16f;
@@ -48,6 +70,11 @@ public class SkillProjectile : MonoBehaviour
 
         go.transform.position = from;
         var projectile = go.AddComponent<SkillProjectile>();
+        projectile.projectileColor = color;
+        projectile.coreRenderer = sr;
+        projectile.centerRenderer = core;
+        projectile.haloRenderer = halo;
+        projectile.projectileTrail = trail;
         ActiveProjectiles.Add(projectile);
         projectile.StartCoroutine(projectile.Move(to, speed, onHit));
     }
@@ -87,6 +114,11 @@ public class SkillProjectile : MonoBehaviour
             transform.rotation = Quaternion.Euler(0, 0, angle);
             float pulse = 0.34f + Mathf.Sin(elapsed * 30f) * 0.035f;
             transform.localScale = Vector3.one * pulse;
+            if (haloRenderer != null)
+            {
+                float haloPulse = 2.10f + Mathf.Sin(elapsed * 22f + 0.8f) * 0.20f;
+                haloRenderer.transform.localScale = Vector3.one * haloPulse;
+            }
             elapsed += Time.deltaTime;
             yield return null;
         }
@@ -94,7 +126,37 @@ public class SkillProjectile : MonoBehaviour
         transform.position = target;
         if (!cancelled)
             onHit?.Invoke();
+
+        // 판정은 착탄 즉시 끝내되 광원은 짧게 퍼졌다 사라져 명중 위치를 또렷하게 남긴다.
+        ActiveProjectiles.Remove(this);
+        if (!cancelled)
+            yield return StartCoroutine(ImpactPulse());
         Destroy(gameObject);
+    }
+
+    private IEnumerator ImpactPulse()
+    {
+        if (projectileTrail != null) projectileTrail.emitting = false;
+
+        const float duration = 0.14f;
+        float elapsed = 0f;
+        Vector3 startScale = transform.localScale;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float eased = 1f - Mathf.Pow(1f - t, 2f);
+            transform.localScale = Vector3.Lerp(startScale, Vector3.one * 0.78f, eased);
+
+            float alpha = 1f - t;
+            if (coreRenderer != null)
+                coreRenderer.color = new Color(projectileColor.r, projectileColor.g, projectileColor.b, alpha);
+            if (centerRenderer != null)
+                centerRenderer.color = new Color(1f, 1f, 1f, alpha * 0.94f);
+            if (haloRenderer != null)
+                haloRenderer.color = new Color(projectileColor.r, projectileColor.g, projectileColor.b, alpha * 0.30f);
+            yield return null;
+        }
     }
 
     private static Sprite GetGlowSprite()
