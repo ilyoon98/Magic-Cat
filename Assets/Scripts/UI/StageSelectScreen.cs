@@ -166,7 +166,10 @@ public class StageSelectScreen : MonoBehaviour
         portraitPlateRt.offsetMax = new Vector2(-4f, -4f);
         portraitPlate.AddComponent<Image>().color = new Color(0.018f, 0.035f, 0.055f, 1f);
 
-        Sprite portraitSprite = Resources.Load<Sprite>($"Portraits/Stage{stage}_HP3");
+        // 선택 화면 전용 파생 초상화를 우선 사용한다. 원본 Portraits는 전투/기록용으로
+        // 그대로 보존하며, 파생 이미지가 없는 스테이지는 기존 원본으로 안전하게 폴백한다.
+        Sprite portraitSprite = Resources.Load<Sprite>($"UI/Generated/StageSelect_Stage{stage}")
+                             ?? Resources.Load<Sprite>($"Portraits/Stage{stage}_HP3");
         if (portraitSprite != null)
         {
             var portraitGo = new GameObject("Portrait");
