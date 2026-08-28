@@ -866,7 +866,7 @@ public class GalleryScreen : MonoBehaviour
         {
             1 => new[] { "Orc", "Goblin", "Centaur" },
             2 => new[] { "Slime", "Eyeball", "ShadowHand", "Golem" },
-            3 => new[] { "ArcaneWisp", "RuneSentinel", "VoidArchon" },
+            3 => new[] { "StarMoth", "Doppelganger", "Archmage" },
             _ => new string[0]
         };
 
@@ -887,9 +887,9 @@ public class GalleryScreen : MonoBehaviour
         "Eyeball"    => "아이볼",
         "ShadowHand" => "그림자 손",
         "Golem"      => "골렘",
-        "ArcaneWisp" => "비전 위습",
-        "RuneSentinel" => "룬 수호자",
-        "VoidArchon" => "공허의 대마도사",
+        "StarMoth"     => "별나방",
+        "Doppelganger" => "도플갱어",
+        "Archmage"     => "대마법사",
         _            => key   // 미등록 키는 영문 그대로
     };
 

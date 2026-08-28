@@ -2,14 +2,16 @@ using UnityEngine;
 
 /// <summary>
 /// 순간이동 — 최대 3칸 내 빈 칸으로 순간이동
-/// 충전 기반: 최대 3회, 턴 시작마다 1회 자동 충전
+/// 충전 기반: 최대 2회, 플레이어 턴 2회마다 1회 자동 충전
 /// </summary>
 public class Skill_Teleport : SkillBase
 {
-    public int maxCharges    = 3;
+    public int maxCharges    = 2;
     public int teleportRange = 3;
+    public int rechargeEveryNTurns = 2;
 
     private int charges;
+    private int turnsSinceLastRecharge;
 
     public int Charges => charges;
 
@@ -19,7 +21,7 @@ public class Skill_Teleport : SkillBase
     private void Awake()
     {
         skillName   = "순간이동";
-        description = $"최대 {teleportRange}칸 내 빈 칸으로 순간이동 (최대 {maxCharges}회, 매 턴 자동 충전)";
+        description = $"최대 {teleportRange}칸 내 빈 칸으로 순간이동 (최대 {maxCharges}회, 턴 {rechargeEveryNTurns}회마다 자동 충전)";
         maxCooldown = 0; // 충전 방식 — cooldown 미사용
         charges     = maxCharges;
     }
@@ -63,15 +65,19 @@ public class Skill_Teleport : SkillBase
     }
 
     /// <summary>
-    /// 턴 시작 시 ArcanePlayerUnit.StartTurn()에서 호출
+    /// 턴 시작 시 ArcanePlayerUnit.StartTurn()에서 호출.
+    /// 플레이어 턴 rechargeEveryNTurns회마다 충전 1회를 회복한다.
     /// </summary>
-    public void RechargeOne()
+    public void OnPlayerTurnStart()
     {
-        if (charges < maxCharges)
-        {
-            charges++;
-            Debug.Log($"[순간이동] 충전 {charges}/{maxCharges}");
-        }
+        if (charges >= maxCharges) return;
+
+        turnsSinceLastRecharge++;
+        if (turnsSinceLastRecharge < rechargeEveryNTurns) return;
+
+        turnsSinceLastRecharge = 0;
+        charges++;
+        Debug.Log($"[순간이동] 충전 {charges}/{maxCharges}");
     }
 
     // currentCooldown은 항상 0으로 유지 (PortraitPanel 쿨타임 표시 우회)

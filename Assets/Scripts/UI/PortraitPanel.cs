@@ -584,7 +584,7 @@ public class PortraitPanel : MonoBehaviour
                 statusText.gameObject.SetActive(true);
                 var tp = player.GetSkill(1) as Skill_Teleport;
                 int charges = tp != null ? tp.Charges    : 0;
-                int maxCh   = tp != null ? tp.maxCharges : 3;
+                int maxCh   = tp != null ? tp.maxCharges : 2;
                 statusText.text  = arcane.HasSpatialEcho
                     ? $"⚡×{charges}/{maxCh} · 잔상"
                     : $"⚡×{charges}/{maxCh}";

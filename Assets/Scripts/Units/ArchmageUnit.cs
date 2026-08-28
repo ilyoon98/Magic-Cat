@@ -1,0 +1,212 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+/// <summary>
+/// 대마법사(Archmage) — INDEX 11 (스테이지 3 보스)
+///
+/// 전장 전체를 대상으로 하는 "인형화 파동"을 충전한다. 보스는 이동하지 않고
+/// 제자리에서 캐스팅에 전념한다(고정형 캐스터).
+///
+/// [충전 사이클]
+///   · 새 사이클 시작 시 별나방을 소환하고 위험 지역(파동 도달 범위)을 계산해 표시한다.
+///   · 매 플레이어 턴마다 충전이 1씩 줄어든다. 기본 충전 시간은 3턴.
+///   · 충전 중 누적 피해가 staggerThreshold(기본 3) 이상이면 주문이 취소되고
+///     1턴 동안 무력화된다. TakeDamage 오버라이드로 보스 체력 차감과 동시에 집계한다.
+///   · 충전이 0에 도달하면 파동을 발동한다 — 위험 지역에 있는 플레이어는
+///     체력과 무관하게 즉시 "인형화" 패배 처리된다(FloorObject 함정 사망과 동일한
+///     GameManager.OnPlayerDead 즉시 패배 경로 재사용).
+///
+/// [위험 지역 계산]
+///   기둥(IsWall 타일)에 가로막혀 보스와 시야가 닿지 않는 칸은 안전 지역으로 제외한다.
+///   기둥 배치는 StageManager.GetWallPositions((3,3))에서 관리한다.
+/// </summary>
+public class ArchmageUnit : EnemyUnit
+{
+    [Header("인형화 파동")]
+    public int chargeTurnsMax   = 3;
+    public int staggerThreshold = 3;
+
+    [Header("별나방 소환")]
+    public int mothSpawnPerCycle = 2;
+    public int maxMothsOnField   = 3;
+    private const int MothIndex  = 9;
+
+    private int  chargeTurnsLeft;
+    private int  staggerDamageAccum;
+    private bool isCharging;
+    private bool isStaggered;
+
+    private readonly List<Vector2Int> waveDangerTiles = new List<Vector2Int>();
+
+    protected override void Awake() { base.Awake(); }
+
+    public override void ExecuteTurn(PlayerUnit player)
+    {
+        if (!IsAlive || player == null) return;
+
+        // 무력화 턴 — 아무 행동도 하지 않고 소모
+        if (isStaggered)
+        {
+            isStaggered = false;
+            GameUI.Instance?.ShowNotify($"💫 {name} 무력화 상태!", 1.2f);
+            return;
+        }
+
+        if (!isCharging) StartChargeCycle();
+
+        chargeTurnsLeft--;
+        if (chargeTurnsLeft > 0)
+        {
+            GameUI.Instance?.ShowNotify($"🌙 인형화 파동 충전 중... ({chargeTurnsLeft}턴 후 발동)", 1.2f);
+            return;
+        }
+
+        UnleashWave(player);
+    }
+
+    // ── 충전 사이클 시작 ─────────────────────────────────────────────────
+    private void StartChargeCycle()
+    {
+        isCharging         = true;
+        chargeTurnsLeft    = chargeTurnsMax;
+        staggerDamageAccum = 0;
+
+        SpawnMoths();
+        ComputeAndShowDangerZone();
+
+        GameUI.Instance?.ShowNotify(
+            $"🌙 {name} 인형화 파동 충전 시작! ({chargeTurnsMax}턴 후 발동)", 1.5f);
+    }
+
+    // ── 파동 발동 ────────────────────────────────────────────────────────
+    private void UnleashWave(PlayerUnit player)
+    {
+        isCharging = false;
+        bool playerExposed = waveDangerTiles.Contains(player.GridPos);
+        ClearDangerZone();
+
+        GameUI.Instance?.ShowNotify($"💥 {name} 인형화 파동 발동!", 1.5f);
+        EffectManager.Instance?.PlayExplosion(transform.position);
+
+        if (playerExposed && player.IsAlive)
+        {
+            // 파동 인형화는 체력과 무관한 즉시 패배 — FloorObject 함정 사망과 동일한 경로.
+            GameManager.LastKillerName = gameObject.name.Replace(" ", "");
+            GameManager.Instance?.OnPlayerDead();
+        }
+    }
+
+    // ── 피해 처리 — 보스 체력과 무력화 수치에 동시 반영 ───────────────────
+    public override void TakeDamage(int amount, bool isCritical = false)
+    {
+        base.TakeDamage(amount, isCritical);
+        if (!IsAlive) return;
+        if (!isCharging || isStaggered) return;
+
+        staggerDamageAccum += amount;
+        if (staggerDamageAccum < staggerThreshold) return;
+
+        isCharging         = false;
+        isStaggered        = true;
+        staggerDamageAccum = 0;
+        ClearDangerZone();
+        GameUI.Instance?.ShowNotify($"⚡ {name} 주문 취소! 무력화!", 1.5f);
+    }
+
+    // ── 별나방 소환 ──────────────────────────────────────────────────────
+    private void SpawnMoths()
+    {
+        if (EnemyManager.Instance == null || EnemySpawnManager.Instance == null) return;
+
+        int currentMoths = 0;
+        foreach (var e in EnemyManager.Instance.GetActiveEnemies())
+            if (e is StarMothUnit && e.IsAlive) currentMoths++;
+
+        int toSpawn = Mathf.Min(mothSpawnPerCycle, Mathf.Max(0, maxMothsOnField - currentMoths));
+        for (int i = 0; i < toSpawn; i++)
+        {
+            Vector2Int? pos = FindEmptySpawnTile();
+            if (pos != null) EnemySpawnManager.Instance.SpawnEnemy(MothIndex, pos.Value);
+        }
+    }
+
+    private Vector2Int? FindEmptySpawnTile()
+    {
+        int w = BoardManager.Instance.Width;
+        int h = BoardManager.Instance.Height;
+
+        for (int attempt = 0; attempt < 24; attempt++)
+        {
+            var pos = new Vector2Int(Random.Range(0, w), Random.Range(0, h));
+            if (pos == GridPos) continue;
+            Tile tile = BoardManager.Instance.GetTile(pos);
+            if (tile != null && !tile.IsWall && !tile.IsOccupied) return pos;
+        }
+        return null;
+    }
+
+    // ── 위험 지역(파동 도달 범위) 계산 — 기둥에 가로막힌 칸은 제외 ─────────
+    private void ComputeAndShowDangerZone()
+    {
+        ClearDangerZone();
+
+        int w = BoardManager.Instance.Width;
+        int h = BoardManager.Instance.Height;
+
+        for (int x = 0; x < w; x++)
+        {
+            for (int y = 0; y < h; y++)
+            {
+                var pos = new Vector2Int(x, y);
+                if (pos == GridPos) continue;
+
+                Tile tile = BoardManager.Instance.GetTile(pos);
+                if (tile == null || tile.IsWall) continue; // 기둥 자체는 위험 지역 아님
+                if (!HasLineOfSight(GridPos, pos)) continue; // 기둥 뒤 — 안전 지역
+
+                tile.SetDanger(true);
+                waveDangerTiles.Add(pos);
+            }
+        }
+    }
+
+    private void ClearDangerZone()
+    {
+        foreach (var pos in waveDangerTiles)
+            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
+        waveDangerTiles.Clear();
+    }
+
+    /// <summary>격자 위 직선 근사 시야 판정 — 중간 지점에 벽(기둥)이 있으면 시야 차단.</summary>
+    private static bool HasLineOfSight(Vector2Int from, Vector2Int to)
+    {
+        int dx = to.x - from.x;
+        int dy = to.y - from.y;
+        int steps = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
+        if (steps == 0) return true;
+
+        for (int i = 1; i < steps; i++)
+        {
+            float t  = (float)i / steps;
+            int   cx = Mathf.RoundToInt(from.x + dx * t);
+            int   cy = Mathf.RoundToInt(from.y + dy * t);
+            Tile  tile = BoardManager.Instance.GetTile(new Vector2Int(cx, cy));
+            if (tile != null && tile.IsWall) return false;
+        }
+        return true;
+    }
+
+    // 위험 지역은 base.RefreshWarning()의 warningTiles와 별개 목록이므로 재적용해준다.
+    public override void RefreshWarning()
+    {
+        base.RefreshWarning();
+        foreach (var pos in waveDangerTiles)
+            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+    }
+
+    protected override void OnDeath()
+    {
+        ClearDangerZone();
+        base.OnDeath();
+    }
+}

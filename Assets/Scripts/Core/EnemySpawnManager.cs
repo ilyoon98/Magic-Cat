@@ -182,9 +182,12 @@ public class EnemySpawnManager : MonoBehaviour
             4 => go.GetComponent<SlimeUnit>()      ?? go.AddComponent<SlimeUnit>(),      // 분열 슬라임
             5 => go.GetComponent<SmallSlimeUnit>() ?? go.AddComponent<SmallSlimeUnit>(), // 소형 슬라임
             6 => go.GetComponent<GolemUnit>()      ?? go.AddComponent<GolemUnit>(),      // 광역 보스
-            7 => go.GetComponent<EyeballUnit>()    ?? go.AddComponent<EyeballUnit>(),    // 레인저
-            8 => go.GetComponent<ShadowHandUnit>() ?? go.AddComponent<ShadowHandUnit>(), // 스피더
-            _ => go.GetComponent<EnemyUnit>()      ?? go.AddComponent<EnemyUnit>()       // 기본 AI
+            7  => go.GetComponent<EyeballUnit>()      ?? go.AddComponent<EyeballUnit>(),      // 레인저
+            8  => go.GetComponent<ShadowHandUnit>()   ?? go.AddComponent<ShadowHandUnit>(),   // 스피더
+            9  => go.GetComponent<StarMothUnit>()     ?? go.AddComponent<StarMothUnit>(),     // 별나방 — 빠른 근접
+            10 => go.GetComponent<DoppelgangerUnit>() ?? go.AddComponent<DoppelgangerUnit>(), // 도플갱어 — 장거리+순간이동
+            11 => go.GetComponent<ArchmageUnit>()     ?? go.AddComponent<ArchmageUnit>(),     // 대마법사 — 인형화 파동 보스
+            _  => go.GetComponent<EnemyUnit>()        ?? go.AddComponent<EnemyUnit>()         // 기본 AI
         };
 
         // ── 스탯 적용 ─────────────────────────────────────────────────────
@@ -295,9 +298,9 @@ public class EnemySpawnManager : MonoBehaviour
         6 => new Color(0.10f, 0.05f, 0.20f),  // 암흑거인    — 진보라 (보스)
         7 => new Color(0.95f, 0.60f, 0.10f),  // 아이볼      — 주황
         8 => new Color(0.20f, 0.20f, 0.30f),  // 그림자손    — 짙은 회청
-        9 => new Color(0.20f, 0.85f, 1.00f),  // 비전 위습   — 청록
-        10 => new Color(0.42f, 0.24f, 0.72f), // 룬 수호자   — 보라
-        11 => new Color(0.12f, 0.04f, 0.25f), // 공허 대마도사 — 심연 보라 (보스)
+        9 => new Color(0.20f, 0.85f, 1.00f),  // 별나방      — 청록
+        10 => new Color(0.42f, 0.24f, 0.72f), // 도플갱어    — 보라
+        11 => new Color(0.12f, 0.04f, 0.25f), // 대마법사    — 심연 보라 (보스)
         _ => new Color(1.00f, 0.45f, 0.45f),  // 기타        — 분홍
     };
 
@@ -306,6 +309,11 @@ public class EnemySpawnManager : MonoBehaviour
     /// CSV EnemyName이 한글이어서 영어 파일명과 불일치할 때,
     /// enemyIndex를 키로 영어 파일명을 반환한다.
     /// Resources/Units/에 영어 파일명 PNG(Goblin.png 등)가 있으면 정상 로드.
+    ///
+    /// INDEX 9~11은 기획상 이름이 별나방/도플갱어/대마법사로 바뀌었지만,
+    /// 실제 원화 파일명은 초기 제작 당시 이름(ArcaneWisp 등) 그대로다.
+    /// GetGeneratedSpritePath가 우선 적용되므로 이 폴백은 거의 쓰이지 않지만,
+    /// 파일을 재명명하기 전까지는 값을 바꾸지 않는다.
     /// </summary>
     public static string GetEnglishSpriteName(int enemyIndex) => enemyIndex switch
     {

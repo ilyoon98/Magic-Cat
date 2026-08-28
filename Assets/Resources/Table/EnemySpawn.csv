@@ -13,10 +13,8 @@
 2,3,6,1,DarkGiant 1마리
 2,3,4,4,Slime 4마리
 2,3,7,2,Eyeball 2마리
-3,1,9,3,ArcaneWisp 3마리
-3,1,10,1,RuneSentinel 1마리
-3,2,9,3,ArcaneWisp 3마리
-3,2,10,2,RuneSentinel 2마리
-3,3,11,1,VoidArchon 1마리
-3,3,9,2,ArcaneWisp 2마리
-3,3,10,2,RuneSentinel 2마리
+3,1,9,3,StarMoth 3마리
+3,1,10,1,Doppelganger 1마리
+3,2,9,3,StarMoth 3마리
+3,2,10,2,Doppelganger 2마리
+3,3,11,1,Archmage 1마리 (별나방은 충전 사이클마다 보스가 소환, 도플갱어는 보스전 제외)

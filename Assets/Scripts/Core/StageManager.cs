@@ -413,20 +413,23 @@ public class StageManager : MonoBehaviour
         (2, 1) => new List<int> { 4, 4, 4, 8 },
         (2, 2) => new List<int> { 4, 4, 4, 7, 7, 8 },
         (2, 3) => new List<int> { 6, 4, 4, 4, 4, 7, 7 }, // 골렘 보스
-        // Stage 3: ArcaneWisp(9) / RuneSentinel(10) / VoidArchon(11)
+        // Stage 3: StarMoth(9) / Doppelganger(10) / Archmage(11)
+        // 보스 맵(3,3)은 도플갱어를 제외한다 — 보스전 정보량 과다 방지(기획 문서 4절)
         (3, 1) => new List<int> { 9, 9, 9, 10 },
         (3, 2) => new List<int> { 9, 9, 9, 10, 10 },
-        (3, 3) => new List<int> { 11, 9, 9, 10, 10 }, // 공허의 대마도사 (보스)
+        (3, 3) => new List<int> { 11 }, // 대마법사 (보스) — 별나방은 충전 사이클마다 동적 소환
         _      => new List<int> { 4 }
     };
 
     // ── 스테이지/맵별 벽 위치 정의 ──────────────────────────────────────────
-    /// <summary>Stage 2 맵에 고정 배치되는 벽 타일 좌표 목록</summary>
+    /// <summary>Stage 2 맵의 밀 수 있는 벽, Stage 3 보스 맵의 고정 기둥 좌표 목록</summary>
     private static List<Vector2Int> GetWallPositions(int stage, int map) => (stage, map) switch
     {
         (2, 1) => new List<Vector2Int> { new Vector2Int(2, 3), new Vector2Int(5, 4) },
         (2, 2) => new List<Vector2Int> { new Vector2Int(2, 2), new Vector2Int(5, 5), new Vector2Int(3, 5) },
         (2, 3) => new List<Vector2Int> { new Vector2Int(2, 2), new Vector2Int(2, 5), new Vector2Int(5, 2), new Vector2Int(5, 5) },
+        // Stage 3 보스 맵 — 대마법사 인형화 파동을 피해 숨을 수 있는 기둥 4개
+        (3, 3) => new List<Vector2Int> { new Vector2Int(1, 1), new Vector2Int(1, 6), new Vector2Int(6, 1), new Vector2Int(6, 6) },
         _      => new List<Vector2Int>()
     };
 
@@ -444,9 +447,10 @@ public class StageManager : MonoBehaviour
             (2, 1) => new List<FloorObject.ObjectType> { T, T, H },
             (2, 2) => new List<FloorObject.ObjectType> { T, T, T, H },
             (2, 3) => new List<FloorObject.ObjectType> { T, T, T, T, H },
-            (3, 1) => new List<FloorObject.ObjectType> { T, T, T, H },
-            (3, 2) => new List<FloorObject.ObjectType> { T, T, T, T, H, H },
-            (3, 3) => new List<FloorObject.ObjectType> { T, T, T, T, T, T, H, H },
+            // Stage 3 — 기획 문서 5절: "표본 포획진"은 맵마다 1~2개만 배치
+            (3, 1) => new List<FloorObject.ObjectType> { T, T, H },
+            (3, 2) => new List<FloorObject.ObjectType> { T, T, H },
+            (3, 3) => new List<FloorObject.ObjectType> { T, T, H },
             _      => new List<FloorObject.ObjectType>()
         };
     }
