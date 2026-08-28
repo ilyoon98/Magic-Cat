@@ -78,7 +78,7 @@ public class WallManager : MonoBehaviour
     /// · 몬스터를 만나면 피해 없이 해당 유닛 앞 타일에서 정지
     /// · 다른 벽이나 보드 끝에 닿으면 그 직전 타일에서 정지
     /// </summary>
-    public void LaunchWall(Vector2Int wallPos, Vector2Int dir, int damage, PlayerUnit player)
+    public void LaunchWall(Vector2Int wallPos, Vector2Int dir, int damage, string killerKey)
     {
         if (!walls.ContainsKey(wallPos)) return;
 
@@ -99,7 +99,9 @@ public class WallManager : MonoBehaviour
                 // 플레이어면 데미지
                 if (tile.OccupiedUnit is PlayerUnit hitPlayer && hitPlayer.IsAlive)
                 {
-                    GameManager.LastKillerName = "WallLaunch";
+                    GameManager.LastKillerName = string.IsNullOrEmpty(killerKey)
+                        ? "WallLaunch"
+                        : killerKey;
                     hitPlayer.TakeDamage(damage);
                 }
                 // 몬스터/기타는 데미지 없음

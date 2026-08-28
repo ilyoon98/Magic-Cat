@@ -91,7 +91,8 @@ public class GolemUnit : EnemyUnit
                 EffectManager.Instance?.PlayExplosion(
                     BoardManager.Instance.GridToWorld(wp));
 
-                WallManager.Instance.LaunchWall(wp, dir, attackDamage, player);
+                WallManager.Instance.LaunchWall(
+                    wp, dir, attackDamage, gameObject.name.Replace(" ", ""));
             }
         }
     }
