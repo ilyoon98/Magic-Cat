@@ -510,9 +510,12 @@ public class PlayerInputController : MonoBehaviour
         var skill = player.GetSkill(skillIndex);
         if (skill == null) return;
 
-        if (!skill.IsFree && !player.CanUseSkill)
+        if (!player.CanUseActionForSkill(skill))
         {
-            GameUI.Instance?.ShowNotify("이번 턴 스킬 행동을 이미 사용했습니다", 0.8f);
+            string message = skill.UsesMoveAction
+                ? "이번 턴 이동 행동을 이미 사용했습니다"
+                : "이번 턴 스킬 행동을 이미 사용했습니다";
+            GameUI.Instance?.ShowNotify(message, 0.8f);
             return;
         }
 
@@ -594,8 +597,15 @@ public class PlayerInputController : MonoBehaviour
 
         ClearSkillPreview();
 
+        // 비전 마나탄: 본체와 공간 잔상 양쪽의 관통 경로 미리보기
+        if (player is ArcanePlayerUnit arcane && pendingSkillIndex == 2)
+        {
+            ShowPiercingSkillLine(player.GridPos, dir);
+            if (arcane.HasSpatialEcho)
+                ShowPiercingSkillLine(arcane.SpatialEchoPos, dir);
+        }
         // 흑마법 강화 모드: 3줄 평행 미리보기
-        if (player is BlackWhitePlayerUnit bwUnit && bwUnit.BlackEmpowered
+        else if (player is BlackWhitePlayerUnit bwUnit && bwUnit.BlackEmpowered
             && pendingSkillIndex == 1) // Q = 흑마법
         {
             Vector2Int perpA = new Vector2Int(-dir.y,  dir.x);
@@ -607,6 +617,23 @@ public class PlayerInputController : MonoBehaviour
         else
         {
             ShowSkillLine(player.GridPos, dir);
+        }
+    }
+
+    /// <summary>벽 전까지 모든 적을 관통하는 스킬 경로를 표시한다.</summary>
+    private void ShowPiercingSkillLine(Vector2Int start, Vector2Int dir)
+    {
+        Vector2Int pos = start + dir;
+        while (BoardManager.Instance.IsInBounds(pos))
+        {
+            var tile = BoardManager.Instance.GetTile(pos);
+            if (tile == null || tile.IsWall) break;
+
+            tile.SetHighlight(tile.OccupiedUnit is EnemyUnit
+                ? Tile.HighlightType.Attack
+                : Tile.HighlightType.Skill);
+            previewTiles.Add(pos);
+            pos += dir;
         }
     }
 

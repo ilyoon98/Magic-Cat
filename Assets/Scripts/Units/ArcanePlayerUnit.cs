@@ -4,10 +4,18 @@ using UnityEngine;
 /// 3스테이지 — 비전마법사
 /// 평타: 직선 방향 금빛 투사체 (TryAttackToward가 처리)
 /// 스킬1 [Q]: 순간이동 — 최대 3칸, 충전 최대 3회 (매 턴 자동 충전)
-/// 스킬2 [E]: 마력공격 — 직선 방향, 2배 데미지
+/// 스킬2 [E]: 마나탄 — 직선 관통 2데미지
+/// 연계: 순간이동 출발 지점에 공간 잔상을 남기고, 같은 턴 마나탄 사용 시
+///       잔상에서도 직선 관통 1데미지 마나탄을 추가 발사
 /// </summary>
 public class ArcanePlayerUnit : PlayerUnit
 {
+    private bool spatialEchoActive;
+    private Vector2Int spatialEchoPos;
+
+    public bool HasSpatialEcho => spatialEchoActive;
+    public Vector2Int SpatialEchoPos => spatialEchoPos;
+
     protected override Color AttackColor  => new Color(0.9f, 0.85f, 0.3f); // 금색
     protected override float AttackSpeed  => 14f;
 
@@ -23,8 +31,20 @@ public class ArcanePlayerUnit : PlayerUnit
     public override void StartTurn()
     {
         base.StartTurn();
+        spatialEchoActive = false;
         if (skill1 is Skill_Teleport teleport)
             teleport.RechargeOne();
+    }
+
+    public void CreateSpatialEcho(Vector2Int origin)
+    {
+        spatialEchoPos = origin;
+        spatialEchoActive = true;
+    }
+
+    public void ConsumeSpatialEcho()
+    {
+        spatialEchoActive = false;
     }
 
     /// <summary>비전 평타 — 투사체는 TryAttackToward가 발사, 여기선 데미지만 처리</summary>

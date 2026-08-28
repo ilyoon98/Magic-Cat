@@ -14,6 +14,12 @@ public abstract class SkillBase : MonoBehaviour
     public virtual bool IsFree => false;
 
     /// <summary>
+    /// true이면 공용 스킬 행동 대신 이동 행동을 소모한다.
+    /// 순간이동처럼 이동 자체를 대체하는 스킬에서 사용한다.
+    /// </summary>
+    public virtual bool UsesMoveAction => false;
+
+    /// <summary>
     /// true  : 스킬 미리보기 중 같은 키 재입력 시 확정 (기본값)
     /// false : 같은 키 재입력 시 취소 — Q 원소포설처럼 토글 방식인 경우
     /// </summary>

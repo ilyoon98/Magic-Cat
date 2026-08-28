@@ -14,6 +14,7 @@ public class Skill_Teleport : SkillBase
     public int Charges => charges;
 
     public override SkillPreviewType PreviewType => SkillPreviewType.Teleport;
+    public override bool UsesMoveAction => true;
 
     private void Awake()
     {
@@ -48,8 +49,12 @@ public class Skill_Teleport : SkillBase
             return false;
         }
 
+        Vector2Int origin = caster.GridPos;
         charges--;
         caster.PlaceOnBoard(targetPos);
+
+        if (caster is ArcanePlayerUnit arcane)
+            arcane.CreateSpatialEcho(origin);
 
         Vector3 worldPos = BoardManager.Instance.GridToWorld(targetPos);
         EffectManager.Instance?.PlayExplosion(worldPos);

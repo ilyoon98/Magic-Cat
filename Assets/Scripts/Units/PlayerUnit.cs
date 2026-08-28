@@ -28,6 +28,14 @@ public abstract class PlayerUnit : Unit
     public bool CanAttack   => !hasAttackedThisTurn  && ActionsUsed < 2;
     public bool CanUseSkill => !hasUsedSkillThisTurn && ActionsUsed < 2;
 
+    /// <summary>스킬이 요구하는 행동 슬롯이 이번 턴에 남아 있는지 확인.</summary>
+    public bool CanUseActionForSkill(SkillBase skill)
+    {
+        if (skill == null) return false;
+        if (skill.IsFree) return true;
+        return skill.UsesMoveAction ? CanMove : CanUseSkill;
+    }
+
     /// <summary>투사체 색상 — 캐릭터별 오버라이드</summary>
     protected virtual Color AttackColor => Color.white;
     protected virtual float AttackSpeed => 12f;
@@ -105,14 +113,17 @@ public abstract class PlayerUnit : Unit
             return freeSuccess;
         }
 
-        if (!CanUseSkill) return false;
+        if (!CanUseActionForSkill(skill)) return false;
 
         // OnUse가 false 반환(타겟 무효 등)이면 행동 소모 없이 실패
         bool success = skill.Use(this, targetPos);
         if (!success) return false;
 
         PresentSkillUse(skill, skillIndex);
-        hasUsedSkillThisTurn = true;
+        if (skill.UsesMoveAction)
+            hasMovedThisTurn = true;
+        else
+            hasUsedSkillThisTurn = true;
         ActionsUsed++;
         return true;
     }

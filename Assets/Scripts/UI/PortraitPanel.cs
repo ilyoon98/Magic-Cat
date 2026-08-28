@@ -579,13 +579,15 @@ public class PortraitPanel : MonoBehaviour
                 else
                 { statusText.text = "⬜ 백"; statusText.color = new Color(0.9f, 0.9f, 1f); }
             }
-            else if (player is ArcanePlayerUnit)
+            else if (player is ArcanePlayerUnit arcane)
             {
                 statusText.gameObject.SetActive(true);
                 var tp = player.GetSkill(1) as Skill_Teleport;
                 int charges = tp != null ? tp.Charges    : 0;
                 int maxCh   = tp != null ? tp.maxCharges : 3;
-                statusText.text  = $"⚡×{charges}/{maxCh}";
+                statusText.text  = arcane.HasSpatialEcho
+                    ? $"⚡×{charges}/{maxCh} · 잔상"
+                    : $"⚡×{charges}/{maxCh}";
                 statusText.color = new Color(0.9f, 0.85f, 0.3f);
             }
             else
@@ -595,8 +597,8 @@ public class PortraitPanel : MonoBehaviour
         }
 
         // 스킬 아이콘
-        RefreshSkillIcon(0, player.GetSkill(1), "Q");
-        RefreshSkillIcon(1, player.GetSkill(2), "E");
+        RefreshSkillIcon(0, player.GetSkill(1), "Q", player);
+        RefreshSkillIcon(1, player.GetSkill(2), "E", player);
 
         // 흑/백 슬라이더 게이지 + 강화 이펙트 (2스테이지 전용)
         if (player is BlackWhitePlayerUnit bwGauge)
@@ -673,7 +675,7 @@ public class PortraitPanel : MonoBehaviour
         }
     }
 
-    private void RefreshSkillIcon(int idx, SkillBase skill, string key)
+    private void RefreshSkillIcon(int idx, SkillBase skill, string key, PlayerUnit player)
     {
         if (skill == null)
         {
@@ -697,7 +699,8 @@ public class PortraitPanel : MonoBehaviour
                 skillNameTxts[idx].text = tp.Charges > 0
                     ? $"{skill.skillName}\n⚡×{tp.Charges}"
                     : $"{skill.skillName}\n충전중";
-            SetSkillAvailabilityVisual(idx, tp.Charges > 0);
+            SetSkillAvailabilityVisual(idx,
+                tp.Charges > 0 && player.CanUseActionForSkill(tp));
             return;
         }
 
@@ -719,7 +722,8 @@ public class PortraitPanel : MonoBehaviour
                 ? $"{skill.skillName}\n<color=#88EE88>준비됨</color>"
                 : $"{skill.skillName}\n<color=#CC8866>⏳{cd}턴</color>";
         }
-        SetSkillAvailabilityVisual(idx, cd <= 0);
+        SetSkillAvailabilityVisual(idx,
+            cd <= 0 && player.CanUseActionForSkill(skill));
     }
 
     private void SetSkillAvailabilityVisual(int idx, bool usable)

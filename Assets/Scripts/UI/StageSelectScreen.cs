@@ -21,7 +21,7 @@ public class StageSelectScreen : MonoBehaviour
          new Color(0.70f, 0.35f, 1.00f)),
 
         ("비전마법사",  "✨",
-         "Q: 순간이동 (충전×3)\nE: 마력공격 (2배 데미지)",
+         "Q: 순간이동 (이동 행동·공간 잔상)\nE: 마나탄 (직선 관통·잔상 연계)",
          new Color(0.95f, 0.85f, 0.30f)),
     };
 
