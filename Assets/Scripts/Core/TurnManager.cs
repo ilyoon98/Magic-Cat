@@ -155,7 +155,19 @@ public class TurnManager : MonoBehaviour
         ClearAllEnemyWarnings();
 
         EnemyManager.Instance.ExecuteAllEnemyTurns(player);
-        yield return new WaitForSeconds(0.25f);
+
+        // 고정 지연으로는 장거리 돌진·다중 이동·물 원소 연쇄 넉백이 끝나기 전에
+        // 플레이어 턴이 열릴 수 있다. 실제 월드 위치가 논리 그리드에 도착할 때까지 기다린다.
+        float enemyMotionWait = 0f;
+        yield return null; // 이번 프레임에 시작된 이동 코루틴이 첫 좌표를 선점하도록 보장
+        while (EnemyManager.Instance != null
+               && EnemyManager.Instance.HasMovingEnemies()
+               && enemyMotionWait < 1.5f)
+        {
+            enemyMotionWait += Time.deltaTime;
+            yield return null;
+        }
+        yield return new WaitForSeconds(0.08f);
 
         if (player == null || !player.IsAlive)
         {

@@ -97,10 +97,10 @@ public class WallManager : MonoBehaviour
             if (tile.IsOccupied)
             {
                 // 플레이어면 데미지
-                if (tile.OccupiedUnit is PlayerUnit)
+                if (tile.OccupiedUnit is PlayerUnit hitPlayer && hitPlayer.IsAlive)
                 {
                     GameManager.LastKillerName = "WallLaunch";
-                    player.TakeDamage(damage);
+                    hitPlayer.TakeDamage(damage);
                 }
                 // 몬스터/기타는 데미지 없음
                 break; // 유닛 앞(stopPos)에서 정지

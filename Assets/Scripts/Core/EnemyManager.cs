@@ -72,6 +72,24 @@ public class EnemyManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 논리 그리드 좌표는 선점됐지만 화면상의 적이 아직 해당 칸에 도착하지 않은 상태인지 확인한다.
+    /// 센타우루스 돌진·고블린 다중 이동·물 원소 넉백을 하나의 기준으로 기다릴 수 있다.
+    /// </summary>
+    public bool HasMovingEnemies()
+    {
+        if (BoardManager.Instance == null) return false;
+
+        foreach (var enemy in activeEnemies)
+        {
+            if (enemy == null || !enemy.IsAlive || !enemy.gameObject.activeInHierarchy) continue;
+            Vector3 expected = BoardManager.Instance.GridToWorld(enemy.GridPos);
+            if ((enemy.transform.position - expected).sqrMagnitude > 0.0004f)
+                return true;
+        }
+        return false;
+    }
+
     public void Reset()
     {
         // 마지막 적 사망 뒤 대기 중인 맵 클리어 판정이 새 게임/타이틀에서
