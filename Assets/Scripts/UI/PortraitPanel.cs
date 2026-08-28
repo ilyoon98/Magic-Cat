@@ -443,7 +443,8 @@ public class PortraitPanel : MonoBehaviour
     }
 
     // ── 인게임 전용 초상화 로드 ──────────────────────────────────────────
-    // 우선순위: Characters/Stage{N}_HP{H} → 없으면 Portraits/Stage{N}_HP{H} 폴백
+    // 우선순위: HP별 인게임 이미지 → HP별 원본 → HP3 인게임/원본 폴백.
+    // 작업 중 HP0~2 파일을 잠시 빼 두어도 피격 순간 초상화가 사라지지 않게 한다.
     // (갤러리는 Portraits/ 를 독립적으로 로드)
     private void LoadPortraitsForStage(int stage)
     {
@@ -453,6 +454,8 @@ public class PortraitPanel : MonoBehaviour
             {
                 $"Characters/Stage{stage}_HP{i}",   // 인게임 전용 경로 우선
                 $"Portraits/Stage{stage}_HP{i}",    // 갤러리 경로 폴백
+                $"Characters/Stage{stage}_HP3",     // HP별 파일이 없을 때 풀피 이미지 유지
+                $"Portraits/Stage{stage}_HP3",
             };
             Sprite sp = null;
             foreach (var path in paths)
