@@ -17,6 +17,16 @@ public static class UnitSpriteCache
     private static Sprite _playerTokenSprite;
     private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
 
+    // Enter Play Mode Options에서 Domain Reload를 꺼 둔 경우에도 이전 플레이 세션의
+    // 초상화 fallback이 남지 않도록 매 플레이 시작 전에 런타임 캐시를 비운다.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntimeCache()
+    {
+        _circleSprite = null;
+        _playerTokenSprite = null;
+        SpriteCache.Clear();
+    }
+
     public static Sprite CircleSprite
     {
         get
