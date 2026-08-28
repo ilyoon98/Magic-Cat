@@ -73,8 +73,17 @@ public static class ProgressManager
             for (int m = 1; m <= 3; m++) UnlockMapClear(s, m);
             UnlockClear(s);
             UnlockBackground(s);
-            UnlockDefeat(s, "Slime");
-            UnlockDefeat(s, "BigSlime");
+
+            var enemyIndices = EnemySpawnManager.Instance?.GetUniqueEnemyIndices(s);
+            if (enemyIndices != null)
+            {
+                foreach (int index in enemyIndices)
+                {
+                    if (!EnemyDataTable.Contains(index)) continue;
+                    UnlockDefeat(s, EnemyDataTable.Get(index).Name.Replace(" ", ""));
+                }
+            }
+
             UnlockDefeat(s, "Trap");
         }
         Debug.Log("[Progress] 전체 해금 완료");
@@ -125,7 +134,27 @@ public static class ProgressManager
 
     public static void ResetAll()
     {
-        PlayerPrefs.DeleteAll();
+        // 진행 초기화가 오디오·화면 모드·UI 배율 설정까지 지우지 않도록
+        // ProgressManager가 소유한 키만 명시적으로 제거한다.
+        for (int stage = 1; stage <= 3; stage++)
+        {
+            PlayerPrefs.DeleteKey($"Stage{stage}Unlocked");
+            PlayerPrefs.DeleteKey($"Clear_S{stage}");
+            PlayerPrefs.DeleteKey($"BG_S{stage}");
+
+            for (int hp = 0; hp <= 2; hp++)
+                PlayerPrefs.DeleteKey($"Gallery_S{stage}_HP{hp}");
+
+            for (int map = 1; map <= 2; map++)
+                PlayerPrefs.DeleteKey($"MapClear_S{stage}_M{map}");
+
+            foreach (var enemy in EnemyDataTable.All)
+                PlayerPrefs.DeleteKey($"Defeat_S{stage}_{enemy.Name.Replace(" ", "")}");
+
+            PlayerPrefs.DeleteKey($"Defeat_S{stage}_Trap");
+            PlayerPrefs.DeleteKey($"Defeat_S{stage}_WallLaunch");
+        }
+
         PlayerPrefs.Save();
         Debug.Log("[Progress] 진행 데이터 초기화");
     }
