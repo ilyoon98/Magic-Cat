@@ -20,12 +20,13 @@ public class GalleryScreen : MonoBehaviour
 
     // Row 0: 세로 초상화 (4칸)
     // 125% UI 배율에서도 제목과 두 번째 행 사이에 들어오는 3:4 초상화 셀.
-    private const float CW0 = 315f, CH0 = 420f, CY0 = 40f;
+    private const float CW0 = 315f, CH0 = 420f, CY0 = -25f;
     private static readonly float[] CX0 = { -560f, -187f, 187f, 560f };
 
-    // Row 1: 가로 스테이지/패배 이미지 (3 고정 + 5 패배, 총 8칸)
-    private const float CW1 = 160f, CH1 = 130f, CY1 = -280f;
-    private static readonly float[] CX1 = { -672f, -480f, -288f, -96f, 96f, 288f, 480f, 672f };
+    // 전장 기록 3칸과 패배 기록 최대 5칸은 탭을 분리해 더 큰 비율로 보여준다.
+    private const float CWB = 400f, CHB = 270f, CYB = -25f;
+    private static readonly float[] CXB = { -450f, 0f, 450f };
+    private const float CWD = 270f, CHD = 190f, CYD = -25f, DEFEAT_GAP = 28f;
 
     // ── UI 참조 ───────────────────────────────────────────────────────────
     private GameObject stageSelectPanel;
@@ -41,6 +42,12 @@ public class GalleryScreen : MonoBehaviour
     private Image[,]      cellImgs  = new Image[ROWS, COLS];
     private GameObject[,] lockIcons = new GameObject[ROWS, COLS];
     private Text          detailTitle;
+
+    private GameObject portraitCategoryRoot;
+    private GameObject battlefieldCategoryRoot;
+    private GameObject defeatCategoryRoot;
+    private readonly Button[] categoryButtons = new Button[3];
+    private int currentCategory;
 
     // 패배 이미지 슬롯 (최대 5개, 스테이지별 활성/비활성)
     private readonly GameObject[] defeatCellGOs  = new GameObject[5];
@@ -269,72 +276,136 @@ public class GalleryScreen : MonoBehaviour
             new Vector2(0, -65), new Vector2(800, 64),
             "", 46, UITheme.FrostText, TextAnchor.MiddleCenter);
 
-        // ── Row 0: 세로 초상화 이미지 ─────────────────────────────────────
-        MakeText(detailPanel.transform, "Row0Label",
+        // 상세 화면 탐색은 하단의 작은 뒤로 버튼 대신 좌측 상단에 고정한다.
+        var backBtn = MakeButton(detailPanel.transform, "BackBtn",
+            new Vector2(0f, 1f), new Vector2(128f, -62f), new Vector2(210f, 68f));
+        SetBtnStyle(backBtn, "← 갤러리", new Color(0.20f, 0.27f, 0.36f));
+        backBtn.onClick.AddListener(() =>
+        {
+            detailPanel.SetActive(false);
+            stageSelectPanel.SetActive(true);
+            RefreshStageCards();
+        });
+
+        string[] tabLabels = { "초상화", "전장 기록", "패배 기록" };
+        Color[] tabColors =
+        {
+            new Color(0.36f, 0.66f, 1f),
+            new Color(0.38f, 0.78f, 0.62f),
+            new Color(0.96f, 0.55f, 0.34f),
+        };
+        float[] tabX = { -340f, 0f, 340f };
+        for (int i = 0; i < categoryButtons.Length; i++)
+        {
+            int category = i;
+            categoryButtons[i] = MakeButton(detailPanel.transform, $"CategoryTab{i}",
+                new Vector2(0.5f, 1f), new Vector2(tabX[i], -142f), new Vector2(300f, 62f));
+            SetBtnStyle(categoryButtons[i], tabLabels[i], tabColors[i]);
+            categoryButtons[i].onClick.AddListener(() => SetDetailCategory(category));
+        }
+
+        portraitCategoryRoot = MakeCategoryRoot(detailPanel.transform, "PortraitCategory");
+        battlefieldCategoryRoot = MakeCategoryRoot(detailPanel.transform, "BattlefieldCategory");
+        defeatCategoryRoot = MakeCategoryRoot(detailPanel.transform, "DefeatCategory");
+
+        // ── 초상화 탭 ─────────────────────────────────────────────────────
+        MakeText(portraitCategoryRoot.transform, "Row0Label",
             new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-            new Vector2(0f, CY0 + CH0 * 0.5f + 55f), new Vector2(500f, 30f),
-            "캐릭터 초상화", 22,
+            new Vector2(0f, CY0 + CH0 * 0.5f + 70f), new Vector2(720f, 36f),
+            "체력 변화에 따라 복원되는 마법사의 기록", 24,
             new Color(0.65f, 0.78f, 0.95f), TextAnchor.MiddleCenter);
 
         string[] hpLabels = { "HP 3 (풀피)", "HP 2", "HP 1", "HP 0" };
         for (int c = 0; c < 4; c++)
         {
-            MakeText(detailPanel.transform, $"HpHdr{c}",
+            MakeText(portraitCategoryRoot.transform, $"HpHdr{c}",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(CX0[c], CY0 + CH0 * 0.5f + 26f), new Vector2(360f, 26f),
                 hpLabels[c], 20, new Color(1f, 0.5f, 0.55f), TextAnchor.MiddleCenter);
 
-            BuildCell(detailPanel.transform, 0, c, CX0[c], CY0, CW0, CH0);
+            BuildCell(portraitCategoryRoot.transform, 0, c, CX0[c], CY0, CW0, CH0);
         }
 
-        // ── Row 1: 가로 스테이지/패배 이미지 ─────────────────────────────
-        MakeText(detailPanel.transform, "Row1Label",
+        // ── 전장 기록 탭 ─────────────────────────────────────────────────
+        MakeText(battlefieldCategoryRoot.transform, "BattlefieldLabel",
             new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-            new Vector2(0f, CY1 + CH1 * 0.5f + 60f), new Vector2(700f, 30f),
-            "스테이지 이미지 · 패배 기록", 22,
+            new Vector2(0f, CYB + CHB * 0.5f + 78f), new Vector2(760f, 36f),
+            "진입부터 승리까지 이어지는 전장의 기억", 24,
             new Color(0.65f, 0.88f, 0.65f), TextAnchor.MiddleCenter);
 
-        // 고정 3칸: 스테이지 입장, 배경, 클리어
         string[] row1FixedLabels = { "스테이지 입장", "배경", "클리어" };
         for (int c = 0; c < 3; c++)
         {
-            MakeText(detailPanel.transform, $"Row1Hdr{c}",
+            MakeText(battlefieldCategoryRoot.transform, $"Row1Hdr{c}",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(CX1[c], CY1 + CH1 * 0.5f + 26f), new Vector2(220f, 26f),
-                row1FixedLabels[c], 20, new Color(0.7f, 0.85f, 0.7f), TextAnchor.MiddleCenter);
-            BuildCell(detailPanel.transform, 1, c, CX1[c], CY1, CW1, CH1);
+                new Vector2(CXB[c], CYB + CHB * 0.5f + 28f), new Vector2(360f, 30f),
+                row1FixedLabels[c], 22, new Color(0.7f, 0.85f, 0.7f), TextAnchor.MiddleCenter);
+            BuildCell(battlefieldCategoryRoot.transform, 1, c, CXB[c], CYB, CWB, CHB);
         }
 
-        // 패배 5칸 (스테이지별 동적): 초기 위치는 임시, RefreshDetail()에서 재조정
+        // ── 패배 기록 탭 ─────────────────────────────────────────────────
+        MakeText(defeatCategoryRoot.transform, "DefeatLabel",
+            new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
+            new Vector2(0f, CYD + CHD * 0.5f + 88f), new Vector2(760f, 36f),
+            "패배한 순간도 다음 전투를 위한 기록이 됩니다", 24,
+            new Color(1f, 0.72f, 0.55f), TextAnchor.MiddleCenter);
+
         for (int k = 0; k < 5; k++)
         {
-            var hdr = MakeText(detailPanel.transform, $"Row1DefeatHdr{k}",
+            float x = (k - 2) * (CWD + DEFEAT_GAP);
+            var hdr = MakeText(defeatCategoryRoot.transform, $"Row1DefeatHdr{k}",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(CX1[3 + k], CY1 + CH1 * 0.5f + 26f), new Vector2(220f, 26f),
+                new Vector2(x, CYD + CHD * 0.5f + 28f), new Vector2(CWD, 30f),
                 "", 20, new Color(1f, 0.75f, 0.55f), TextAnchor.MiddleCenter);
             defeatHdrTexts[k] = hdr;
 
-            var cellGO = BuildCell(detailPanel.transform, 1, 3 + k, CX1[3 + k], CY1, CW1, CH1);
+            var cellGO = BuildCell(defeatCategoryRoot.transform, 1, 3 + k, x, CYD, CWD, CHD);
             defeatCellGOs[k] = cellGO;
-            cellGO.SetActive(false);       // RefreshDetail()에서 활성화
+            cellGO.SetActive(false);
             hdr.gameObject.SetActive(false);
         }
-
-        // 뒤로 버튼
-        var backBtn = MakeButton(detailPanel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(230, 78));
-        SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
-        backBtn.onClick.AddListener(() =>
-        {
-            detailPanel.SetActive(false);
-            stageSelectPanel.SetActive(true);
-        });
 
         // 잠금 클릭 토스트
         toastText = MakeText(detailPanel.transform, "ToastText",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -130), new Vector2(600, 44),
+            new Vector2(0, -198), new Vector2(720, 44),
             "", 22, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleCenter);
+
+        SetDetailCategory(0);
+    }
+
+    private static GameObject MakeCategoryRoot(Transform parent, string name)
+    {
+        var root = new GameObject(name);
+        root.transform.SetParent(parent, false);
+        var rt = root.AddComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.sizeDelta = Vector2.zero;
+        return root;
+    }
+
+    private void SetDetailCategory(int category)
+    {
+        currentCategory = Mathf.Clamp(category, 0, 2);
+        if (portraitCategoryRoot != null) portraitCategoryRoot.SetActive(currentCategory == 0);
+        if (battlefieldCategoryRoot != null) battlefieldCategoryRoot.SetActive(currentCategory == 1);
+        if (defeatCategoryRoot != null) defeatCategoryRoot.SetActive(currentCategory == 2);
+
+        Color[] activeColors =
+        {
+            new Color(0.28f, 0.58f, 0.95f),
+            new Color(0.24f, 0.66f, 0.50f),
+            new Color(0.86f, 0.42f, 0.25f),
+        };
+        for (int i = 0; i < categoryButtons.Length; i++)
+        {
+            if (categoryButtons[i] == null) continue;
+            UITheme.SetButtonAccent(categoryButtons[i].GetComponent<Image>(),
+                i == currentCategory ? activeColors[i] : new Color(0.12f, 0.17f, 0.24f));
+        }
+
+        BuildFullViewOrder();
     }
 
     private GameObject BuildCell(Transform parent, int row, int col,
@@ -453,16 +524,20 @@ public class GalleryScreen : MonoBehaviour
     private void BuildFullViewOrder()
     {
         fullViewOrder.Clear();
-        // Row 0: 초상화 HP3·2·1·0 (4개)
-        for (int c = 0; c < 4; c++)
-            fullViewOrder.Add((0, c));
-        // Row 1 고정 3칸: 스테이지 입장·배경·클리어
-        for (int c = 0; c < 3; c++)
-            fullViewOrder.Add((1, c));
-        // Row 1 패배 칸: 활성화된 것만 포함
-        for (int k = 0; k < 5; k++)
-            if (defeatCellGOs[k] != null && defeatCellGOs[k].activeSelf)
-                fullViewOrder.Add((1, 3 + k));
+        switch (currentCategory)
+        {
+            case 0:
+                for (int c = 0; c < 4; c++) fullViewOrder.Add((0, c));
+                break;
+            case 1:
+                for (int c = 0; c < 3; c++) fullViewOrder.Add((1, c));
+                break;
+            case 2:
+                for (int k = 0; k < 5; k++)
+                    if (defeatCellGOs[k] != null && defeatCellGOs[k].activeSelf)
+                        fullViewOrder.Add((1, 3 + k));
+                break;
+        }
     }
 
     // ── 인덱스 지정 풀뷰 표시 ────────────────────────────────────────────
@@ -545,7 +620,8 @@ public class GalleryScreen : MonoBehaviour
         detailTitle.text = $"STAGE {stage}  ·  {StageNames[stage - 1]}";
         stageSelectPanel.SetActive(false);
         detailPanel.SetActive(true);
-        RefreshDetail(); // BuildFullViewOrder()는 RefreshDetail() 마지막에 호출됨
+        SetDetailCategory(0);
+        RefreshDetail();
     }
 
     /// <summary>외부 (CheatPanel 등)에서 호출 — 이미지 표시 상태 즉시 갱신</summary>
@@ -664,8 +740,24 @@ public class GalleryScreen : MonoBehaviour
                 unlocked ? LoadSprite($"Defeat/GameOver_Stage{s}_{killerKeys[k].key}") : null);
         }
 
-        // 패배 슬롯 활성 여부가 결정된 뒤 풀뷰 순서 재구성
+        LayoutDefeatCells(activeCount);
         BuildFullViewOrder();
+    }
+
+    private void LayoutDefeatCells(int activeCount)
+    {
+        if (activeCount <= 0) return;
+
+        float spacing = CWD + DEFEAT_GAP;
+        float startX = -((activeCount - 1) * spacing) * 0.5f;
+        for (int k = 0; k < activeCount; k++)
+        {
+            float x = startX + k * spacing;
+            if (defeatCellGOs[k] != null)
+                defeatCellGOs[k].GetComponent<RectTransform>().anchoredPosition = new Vector2(x, CYD);
+            if (defeatHdrTexts[k] != null)
+                defeatHdrTexts[k].rectTransform.anchoredPosition = new Vector2(x, CYD + CHD * 0.5f + 28f);
+        }
     }
 
     // ── 스테이지별 패배 이미지 키 목록 ───────────────────────────────────────
