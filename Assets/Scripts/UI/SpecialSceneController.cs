@@ -562,8 +562,7 @@ public class SpecialSceneController : MonoBehaviour
         {
             sceneRoot.SetActive(false);
             landscapeRoot.SetActive(false);
-            TurnManager.Instance?.Reset();
-            GameManager.Instance?.ChangeState(GameManager.GameState.Idle);
+            GameManager.Instance?.ReturnToIdle();
             TitleScreen.Instance?.Show();
         }));
     }

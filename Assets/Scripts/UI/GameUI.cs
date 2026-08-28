@@ -431,16 +431,14 @@ public class GameUI : MonoBehaviour
         inGameMenuPanel.SetActive(false);
         // Resume() 대신 Idle로 전환 — PlayerTurn 상태로 복귀하면
         // 타이틀 화면에서도 PlayerInputController가 입력을 처리하는 버그 발생
-        TurnManager.Instance?.Reset();
-        GameManager.Instance?.ChangeState(GameManager.GameState.Idle);
+        GameManager.Instance?.ReturnToIdle();
         TitleScreen.Instance?.Show();
     }
 
     private void GoStageSelect()
     {
         inGameMenuPanel.SetActive(false);
-        TurnManager.Instance?.Reset();
-        GameManager.Instance?.ChangeState(GameManager.GameState.Idle);
+        GameManager.Instance?.ReturnToIdle();
         StageSelectScreen.Instance?.Show();
     }
 

@@ -267,6 +267,16 @@ public class StageManager : MonoBehaviour
 
     private bool mapClearing = false;
 
+    /// <summary>
+    /// 타이틀/스테이지 선택으로 이탈할 때 진행 중인 클리어 연출을 취소한다.
+    /// 그렇지 않으면 대기 중이던 결과 화면이 Idle 상태 위에 뒤늦게 나타날 수 있다.
+    /// </summary>
+    public void CancelPendingTransition()
+    {
+        StopAllCoroutines();
+        mapClearing = false;
+    }
+
     private IEnumerator MapClearSequence()
     {
         // 즉시 입력 차단 (클리어 후 플레이어가 계속 행동하는 버그 방지)

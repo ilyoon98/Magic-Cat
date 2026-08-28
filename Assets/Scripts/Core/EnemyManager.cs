@@ -64,6 +64,11 @@ public class EnemyManager : MonoBehaviour
 
     public void Reset()
     {
+        // 마지막 적 사망 뒤 대기 중인 맵 클리어 판정이 새 게임/타이틀에서
+        // 뒤늦게 실행되지 않도록 보류 중인 코루틴까지 함께 정리한다.
+        StopAllCoroutines();
+        _mapClearCheckPending = false;
+
         foreach (var e in activeEnemies)
             if (e != null) Destroy(e.gameObject);
         activeEnemies.Clear();

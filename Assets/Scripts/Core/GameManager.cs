@@ -35,6 +35,18 @@ public class GameManager : MonoBehaviour
         ChangeState(GameState.PlayerTurn);
     }
 
+    /// <summary>
+    /// 진행 중인 턴·적 전멸 판정·맵 전환을 모두 중단하고 비전투 화면으로 돌아간다.
+    /// 각 UI가 일부 매니저만 초기화해 이전 전투의 지연 콜백이 남는 일을 막는다.
+    /// </summary>
+    public void ReturnToIdle()
+    {
+        TurnManager.Instance?.Reset();
+        StageManager.Instance?.CancelPendingTransition();
+        EnemyManager.Instance?.Reset();
+        ChangeState(GameState.Idle);
+    }
+
     // ── 일시정지 / 재개 ───────────────────────────────────────────────────
     public void Pause()
     {
