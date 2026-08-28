@@ -208,8 +208,10 @@ public class SpecialSceneController : MonoBehaviour
 
         SetupScene(sp, new Color(0.12f, 0.02f, 0.02f));
 
-        SetBtn(btn1, "메뉴로 돌아가기", new Color(0.75f, 0.18f, 0.18f), GoTitle);
-        btn2.gameObject.SetActive(false);
+        SetBtn(btn1, "같은 스테이지 재도전", new Color(0.75f, 0.18f, 0.18f),
+               () => StartCoroutine(RetryStageSeq(stage)));
+        SetBtn(btn2, "타이틀로", new Color(0.28f, 0.28f, 0.33f), GoTitle);
+        btn2.gameObject.SetActive(true);
 
         sceneRoot.SetActive(true);
         yield return StartCoroutine(FadeIn(0.5f));
@@ -560,8 +562,21 @@ public class SpecialSceneController : MonoBehaviour
         {
             sceneRoot.SetActive(false);
             landscapeRoot.SetActive(false);
+            TurnManager.Instance?.Reset();
+            GameManager.Instance?.ChangeState(GameManager.GameState.Idle);
             TitleScreen.Instance?.Show();
         }));
+    }
+
+    private IEnumerator RetryStageSeq(int stage)
+    {
+        IsTransitioning = true;
+        btn1.interactable = false;
+        btn2.interactable = false;
+        yield return StartCoroutine(FadeToBlack(0.35f));
+        sceneRoot.SetActive(false);
+        landscapeRoot.SetActive(false);
+        yield return StartCoroutine(StageIntroSeq(stage));
     }
 
     private void GoRestart() =>
@@ -571,12 +586,7 @@ public class SpecialSceneController : MonoBehaviour
     /// <param name="folder">예: "Defeat", "Stage", "Scenes"</param>
     private Sprite LoadImage(string folder, string name)
     {
-        string path = $"{folder}/{name}";
-        Sprite sp = Resources.Load<Sprite>(path);
-        if (sp != null) return sp;
-        Texture2D tex = Resources.Load<Texture2D>(path);
-        if (tex == null) return null;
-        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+        return UnitSpriteCache.LoadSprite($"{folder}/{name}");
     }
 
     // ── 페이드 코루틴 ─────────────────────────────────────────────────────
@@ -651,6 +661,7 @@ public class SpecialSceneController : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.font      = UITheme.BodyFont;
         UITheme.StyleText(txt, true);
+        UITheme.FitButtonLabel(txt, 17, 30, 28f, 10f);
         return btn;
     }
 }

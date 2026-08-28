@@ -23,6 +23,8 @@ public class WallManager : MonoBehaviour
     private readonly Dictionary<GameObject, Coroutine> slideRoutines =
         new Dictionary<GameObject, Coroutine>();
 
+    private static Sprite squareSprite;
+
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -188,11 +190,14 @@ public class WallManager : MonoBehaviour
 
     private static Sprite CreateSquareSprite()
     {
+        if (squareSprite != null) return squareSprite;
+
         var tex    = new Texture2D(4, 4) { filterMode = FilterMode.Point };
         var pixels = new Color[16];
         for (int i = 0; i < 16; i++) pixels[i] = Color.white;
         tex.SetPixels(pixels);
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        squareSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        return squareSprite;
     }
 }

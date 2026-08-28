@@ -1,0 +1,60 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 스테이지 1/2의 핵심 시각 리소스가 빌드에 포함됐는지 시작 시 한 번만 확인한다.
+/// 사용자가 작업 중 별도로 보관하는 Portraits/Defeat/Stage 원화는 검사 대상에서 제외한다.
+/// </summary>
+public static class ResourceAudit
+{
+    private static bool hasRun;
+
+    private static readonly string[] CriticalPaths =
+    {
+        "Tiles/Stage1/Floor_QuietForest",
+        "Tiles/Stage1/Floor_EnchantedForest",
+        "Tiles/Stage2/Floor_QuietMoonstone",
+        "Tiles/Stage2/Floor_MoonlitTemple",
+
+        "FloorObjects/Generated/HeartPickup",
+        "FloorObjects/Generated/Trap_Stage1",
+        "FloorObjects/Generated/Trap_Stage2",
+
+        "SkillIcons/Stage1_Q",
+        "SkillIcons/Stage1_E",
+        "SkillIcons/Stage2_Q",
+        "SkillIcons/Stage2_E",
+
+        "Units/Generated/Goblin_Stage1",
+        "Units/Generated/Orc_Stage1",
+        "Units/Generated/Centaurus_Stage1",
+        "Units/Generated/Slime_Stage2",
+        "Units/Generated/SmallSlime_Stage2",
+        "Units/Generated/Golem_Stage2",
+        "Units/Generated/Eyeball_Stage2",
+        "Units/Generated/ShadowHand_Stage2",
+    };
+
+    public static void RunOnce()
+    {
+        if (hasRun) return;
+        hasRun = true;
+
+        var missing = new List<string>();
+        foreach (string path in CriticalPaths)
+        {
+            if (Resources.Load<Object>(path) == null)
+                missing.Add(path);
+        }
+
+        if (missing.Count == 0)
+        {
+            Debug.Log($"[ResourceAudit] 스테이지 1/2 핵심 리소스 {CriticalPaths.Length}개 확인 완료");
+            return;
+        }
+
+        Debug.LogWarning(
+            $"[ResourceAudit] 스테이지 1/2 핵심 리소스 {missing.Count}개가 없습니다:\n - " +
+            string.Join("\n - ", missing));
+    }
+}

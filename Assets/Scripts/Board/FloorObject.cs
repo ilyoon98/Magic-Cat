@@ -34,6 +34,14 @@ public class FloorObject : MonoBehaviour
     private Vector3 visualBaseScale = Vector3.one;
     private float visualPhase;
 
+    // 절차적 폴백 스프라이트는 모든 바닥 오브젝트가 공유한다.
+    // UpdateVisual 호출마다 Texture2D/Sprite를 다시 만들면 장기 플레이에서
+    // 네이티브 메모리와 GC 부담이 불필요하게 늘어난다.
+    private static Sprite diamondSprite;
+    private static Sprite squareSprite;
+    private static Sprite heartSprite;
+    private static Sprite trapSprite;
+
     private void Awake()
     {
         sr = gameObject.AddComponent<SpriteRenderer>();
@@ -334,7 +342,7 @@ public class FloorObject : MonoBehaviour
                 sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HeartPickup")
                     ?? MakeHeartSprite();
                 sr.color  = Color.white;
-                SetVisualScale(0.78f);
+                SetVisualScale(0.92f);
                 break;
 
             case ObjectType.Trap:
@@ -346,7 +354,7 @@ public class FloorObject : MonoBehaviour
                 if (trapSp != null)
                 {
                     sr.sprite = trapSp;
-                    SetVisualScale(0.82f);
+                    SetVisualScale(0.94f);
                     sr.color  = IsActive
                         ? Color.white
                         : new Color(1f, 1f, 1f, 0.35f); // 쿨다운 중: 반투명
@@ -407,6 +415,8 @@ public class FloorObject : MonoBehaviour
     // ── 스프라이트 생성 ───────────────────────────────────────────────────
     private static Sprite MakeDiamondSprite()
     {
+        if (diamondSprite != null) return diamondSprite;
+
         int size = 32;
         var tex    = new Texture2D(size, size) { filterMode = FilterMode.Point };
         var pixels = new Color[size * size];
@@ -420,11 +430,14 @@ public class FloorObject : MonoBehaviour
 
         tex.SetPixels(pixels);
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        diamondSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return diamondSprite;
     }
 
     private static Sprite MakeSquareSprite()
     {
+        if (squareSprite != null) return squareSprite;
+
         int size = 32;
         var tex    = new Texture2D(size, size) { filterMode = FilterMode.Point };
         var pixels = new Color[size * size];
@@ -436,11 +449,14 @@ public class FloorObject : MonoBehaviour
                 ? Color.white : Color.clear;
         tex.SetPixels(pixels);
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        squareSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return squareSprite;
     }
 
     private static Sprite MakeHeartSprite()
     {
+        if (heartSprite != null) return heartSprite;
+
         int size = 32;
         var tex    = new Texture2D(size, size) { filterMode = FilterMode.Point };
         var pixels = new Color[size * size];
@@ -457,7 +473,8 @@ public class FloorObject : MonoBehaviour
         }
 
         tex.SetPixels(pixels); tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        heartSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return heartSprite;
     }
 
     private static void DrawCircle(Color[] p, int ts, int cx, int cy, int r, Color c)
@@ -472,6 +489,8 @@ public class FloorObject : MonoBehaviour
 
     private static Sprite MakeTrapSprite()
     {
+        if (trapSprite != null) return trapSprite;
+
         int size = 32;
         var tex    = new Texture2D(size, size) { filterMode = FilterMode.Point };
         var pixels = new Color[size * size];
@@ -488,6 +507,7 @@ public class FloorObject : MonoBehaviour
         }
 
         tex.SetPixels(pixels); tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        trapSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return trapSprite;
     }
 }

@@ -310,13 +310,13 @@ public class StageManager : MonoBehaviour
         var go = new GameObject("Player");
         var sr = go.AddComponent<SpriteRenderer>();
 
-        // Resources/Units/Player_Stage{N} 이미지 우선 사용, 없으면 원형 폴백
-        Sprite playerSp = UnitSpriteCache.LoadSprite($"Units/Player_Stage{stage}");
+        // 전용 유닛 이미지 우선, 없으면 사용자가 보관한 Portraits HP3 이미지 사용
+        Sprite playerSp = UnitSpriteCache.LoadPlayerSprite(stage, 3);
         if (playerSp != null)
         {
             sr.sprite = playerSp;
             sr.color  = Color.white;
-            go.transform.localScale = Vector3.one;
+            go.transform.localScale = Vector3.one * 1.08f;
         }
         else
         {
@@ -332,6 +332,7 @@ public class StageManager : MonoBehaviour
             3 => go.AddComponent<ArcanePlayerUnit>(),
             _ => go.AddComponent<ElementalPlayerUnit>()
         };
+        newPlayer.SetVisualStage(stage);
 
         newPlayer.maxHp        = 3;
         newPlayer.currentHp    = 3;   // Awake 타이밍 문제 보정

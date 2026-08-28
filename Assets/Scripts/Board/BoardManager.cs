@@ -140,7 +140,8 @@ public class BoardManager : MonoBehaviour
     {
         float boardCX   = (width  - 1) * tileSize / 2f;
         float boardCY   = (height - 1) * tileSize / 2f;
-        float orthoSize = Mathf.Max(width, height) * tileSize / 2f + 1f;
+        // 최대 UI 크기(125%)에서도 상단 HUD와 하단 행동 패널 사이에 보드 전체가 들어오게 한다.
+        float orthoSize = Mathf.Max(width, height) * tileSize / 2f + 1.35f;
 
         var cam = Camera.main;
         if (cam == null)
@@ -149,8 +150,8 @@ public class BoardManager : MonoBehaviour
             return;
         }
 
-        // 보드를 화면 정중앙에 배치 (UI는 Screen Space Overlay로 독립 렌더링)
-        cam.transform.position = new Vector3(boardCX, boardCY, -10f);
+        // 보드를 살짝 위로 올려 하단 조작 안내가 마지막 줄을 가리지 않게 한다.
+        cam.transform.position = new Vector3(boardCX, boardCY - 0.18f, -10f);
         cam.orthographicSize   = orthoSize;
     }
 }

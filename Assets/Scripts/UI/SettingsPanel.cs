@@ -160,6 +160,11 @@ public class SettingsPanel : MonoBehaviour
             new Vector2(22f, -166f), new Vector2(600f, 34f),
             "작은 글씨가 불편하면 UI 크기를 한 단계 올려보세요", 21, UITheme.MutedText);
 
+        MakeLabel(card.transform, "ScreenshotHint",
+            new Vector2(22f, -207f), new Vector2(600f, 34f),
+            "F12 스크린샷  ·  프로젝트 > Screenshots", 20,
+            new Color(0.48f, 0.72f, 0.78f));
+
         // ── 닫기 버튼 ─────────────────────────────────────────────────────
         var closeGo = new GameObject("CloseBtn");
         closeGo.transform.SetParent(card.transform, false);
@@ -330,6 +335,8 @@ public class SettingsPanel : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.font      = UITheme.BodyFont;
         UITheme.StyleText(txt, fontSize >= 28);
+        if (stretch)
+            UITheme.FitButtonLabel(txt, 17, fontSize, 32f, 10f);
         return txt;
     }
 }

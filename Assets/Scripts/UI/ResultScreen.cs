@@ -48,12 +48,14 @@ public class ResultScreen : MonoBehaviour
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0, 72), new Vector2(1100, 130),
             "", 76, Color.white, TextAnchor.MiddleCenter);
+        FitResultText(mainText, 42, 76);
 
         // ── 서브 텍스트 ───────────────────────────────────────────────────
         subText = MakeText(panel.transform, "SubText",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0, -42), new Vector2(900, 66),
             "", 30, UITheme.MutedText, TextAnchor.MiddleCenter);
+        FitResultText(subText, 20, 30);
 
         // ── 버튼 2개 ─────────────────────────────────────────────────────
         primaryBtn   = MakeButton(panel.transform, "PrimaryBtn",   new Vector2(-165, -174));
@@ -138,6 +140,8 @@ public class ResultScreen : MonoBehaviour
     private void GoTitle()
     {
         Hide();
+        TurnManager.Instance?.Reset();
+        GameManager.Instance?.ChangeState(GameManager.GameState.Idle);
         TitleScreen.Instance?.Show();
     }
 
@@ -177,6 +181,7 @@ public class ResultScreen : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.font      = UITheme.BodyFont;
         UITheme.StyleText(txt, true);
+        UITheme.FitButtonLabel(txt, 17, 29, 28f, 10f);
         return btn;
     }
 
@@ -196,5 +201,15 @@ public class ResultScreen : MonoBehaviour
         txt.supportRichText = true;
         UITheme.StyleText(txt, fontSize >= 30);
         return txt;
+    }
+
+    /// <summary>맵 이름이나 번역 문자열이 길어져도 결과 카드 밖으로 넘치지 않게 한다.</summary>
+    private static void FitResultText(Text text, int minSize, int maxSize)
+    {
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = minSize;
+        text.resizeTextMaxSize = maxSize;
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
     }
 }

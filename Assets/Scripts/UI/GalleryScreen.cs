@@ -19,11 +19,12 @@ public class GalleryScreen : MonoBehaviour
     private const int ROWS = 2;
 
     // Row 0: 세로 초상화 (4칸)
-    private const float CW0 = 387f, CH0 = 516f, CY0 = 75f;
-    private static readonly float[] CX0 = { -605f, -202f, 202f, 605f };
+    // 125% UI 배율에서도 제목과 두 번째 행 사이에 들어오는 3:4 초상화 셀.
+    private const float CW0 = 315f, CH0 = 420f, CY0 = 40f;
+    private static readonly float[] CX0 = { -560f, -187f, 187f, 560f };
 
     // Row 1: 가로 스테이지/패배 이미지 (3 고정 + 5 패배, 총 8칸)
-    private const float CW1 = 180f, CH1 = 160f, CY1 = -345f;
+    private const float CW1 = 160f, CH1 = 130f, CY1 = -280f;
     private static readonly float[] CX1 = { -672f, -480f, -288f, -96f, 96f, 288f, 480f, 672f };
 
     // ── UI 참조 ───────────────────────────────────────────────────────────
@@ -122,7 +123,7 @@ public class GalleryScreen : MonoBehaviour
             new Vector2(0, -142), new Vector2(780, 46),
             "해금한 초상화와 전장의 기억을 확인하세요", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
 
-        float[] xPos = { -535f, 0f, 535f };
+        float[] xPos = { -510f, 0f, 510f };
         Color[] colors = {
             new Color(0.35f, 0.65f, 1.00f),
             new Color(0.70f, 0.35f, 1.00f),
@@ -136,8 +137,9 @@ public class GalleryScreen : MonoBehaviour
             card.transform.SetParent(stageSelectPanel.transform, false);
             var crt = card.AddComponent<RectTransform>();
             crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
-            crt.anchoredPosition = new Vector2(xPos[i], 0f);
-            crt.sizeDelta = new Vector2(500f, 700f);
+            // 스테이지 선택 화면과 같은 세로 리듬을 사용해 부제와 카드가 겹치지 않게 한다.
+            crt.anchoredPosition = new Vector2(xPos[i], -50f);
+            crt.sizeDelta = new Vector2(480f, 600f);
             UITheme.ApplyCard(card.AddComponent<Image>());
 
             // 배경 랜드스케이프 이미지 (ShowSensitiveImages 상태에 따라 Show()에서 갱신)
@@ -190,7 +192,7 @@ public class GalleryScreen : MonoBehaviour
         }
 
         var closeBtn = MakeButton(stageSelectPanel.transform, "CloseBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 56), new Vector2(230, 62));
+            new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(230, 62));
         SetBtnStyle(closeBtn, "닫기", new Color(0.28f, 0.28f, 0.33f));
         closeBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
     }
@@ -230,7 +232,7 @@ public class GalleryScreen : MonoBehaviour
         // ── Row 1: 가로 스테이지/패배 이미지 ─────────────────────────────
         MakeText(detailPanel.transform, "Row1Label",
             new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-            new Vector2(0f, CY1 + CH1 * 0.5f + 52f), new Vector2(700f, 30f),
+            new Vector2(0f, CY1 + CH1 * 0.5f + 60f), new Vector2(700f, 30f),
             "스테이지 이미지 · 패배 기록", 22,
             new Color(0.65f, 0.88f, 0.65f), TextAnchor.MiddleCenter);
 
@@ -262,7 +264,7 @@ public class GalleryScreen : MonoBehaviour
 
         // 뒤로 버튼
         var backBtn = MakeButton(detailPanel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 58), new Vector2(230, 62));
+            new Vector2(0.5f, 0f), new Vector2(0, 28), new Vector2(230, 62));
         SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
         backBtn.onClick.AddListener(() =>
         {
@@ -667,11 +669,7 @@ public class GalleryScreen : MonoBehaviour
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
     private static Sprite LoadSprite(string path)
     {
-        Sprite sp = Resources.Load<Sprite>(path);
-        if (sp != null) return sp;
-        Texture2D tex = Resources.Load<Texture2D>(path);
-        if (tex == null) return null;
-        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+        return UnitSpriteCache.LoadSprite(path);
     }
 
     private void SetBtnStyle(Button btn, string label, Color color)
@@ -697,6 +695,7 @@ public class GalleryScreen : MonoBehaviour
         txt.fontSize = 27; txt.color = Color.white; txt.alignment = TextAnchor.MiddleCenter;
         txt.font = UITheme.BodyFont;
         UITheme.StyleText(txt, true);
+        UITheme.FitButtonLabel(txt, 15, 27, 22f, 8f);
         return btn;
     }
 

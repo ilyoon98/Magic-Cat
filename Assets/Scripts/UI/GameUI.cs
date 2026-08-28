@@ -119,7 +119,7 @@ public class GameUI : MonoBehaviour
         // ━━━ 좌측 하단: 턴 종료 버튼 (SkillBar 위) ━━━━━━━━━━━━━━━━━━━━━━━━━
         endTurnButton = MakeButton(canvas.transform, "EndTurnBtn",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(140f, 306f), new Vector2(252f, 112f),
+            new Vector2(150f, 314f), new Vector2(276f, 128f),
             new Color(0.2f, 0.5f, 0.95f));
         endTurnButton.GetComponentInChildren<Text>().text = "턴 종료\n[Space]";
         endTurnButton.GetComponentInChildren<Text>().fontSize = 34;
@@ -590,13 +590,17 @@ public class GameUI : MonoBehaviour
         var trt = textGo.AddComponent<RectTransform>();
         trt.anchorMin = Vector2.zero;
         trt.anchorMax = Vector2.one;
-        trt.sizeDelta = Vector2.zero;
+        trt.offsetMin = new Vector2(34f, 16f);
+        trt.offsetMax = new Vector2(-34f, -16f);
         var text = textGo.AddComponent<Text>();
         text.fontSize = 26;
         text.color = Color.white;
         text.alignment = TextAnchor.MiddleCenter;
         text.font = UITheme.BodyFont;
         text.supportRichText = true;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = 16;
+        text.resizeTextMaxSize = 34;
         UITheme.StyleText(text, true);
         return btn;
     }
@@ -738,7 +742,7 @@ public static class UITheme
     {
         if (uiScaleLoaded) return;
         uiScaleLoaded = true;
-        uiScaleStep = Mathf.Clamp(PlayerPrefs.GetInt(UI_SCALE_KEY, 0), 0, UIScales.Length - 1);
+        uiScaleStep = Mathf.Clamp(PlayerPrefs.GetInt(UI_SCALE_KEY, 1), 0, UIScales.Length - 1);
     }
 
     private static void ApplyUIScale()
@@ -871,5 +875,24 @@ public static class UITheme
         shadow.effectColor = new Color(0f, 0f, 0f, strong ? 0.88f : 0.68f);
         shadow.effectDistance = strong ? new Vector2(2f, -2f) : new Vector2(1f, -1f);
         shadow.useGraphicAlpha = true;
+    }
+
+    /// <summary>버튼 글자가 프레임 장식과 겹치거나 바깥으로 밀려나지 않게 안전 영역과 자동 축소를 적용한다.</summary>
+    public static void FitButtonLabel(Text text, int minSize = 16, int maxSize = 0,
+                                      float horizontalPadding = 28f, float verticalPadding = 10f)
+    {
+        if (text == null) return;
+
+        var rt = text.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(horizontalPadding, verticalPadding);
+        rt.offsetMax = new Vector2(-horizontalPadding, -verticalPadding);
+
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = Mathf.Max(10, minSize);
+        text.resizeTextMaxSize = Mathf.Max(text.resizeTextMinSize, maxSize > 0 ? maxSize : text.fontSize);
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
     }
 }

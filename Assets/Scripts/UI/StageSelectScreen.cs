@@ -13,7 +13,7 @@ public class StageSelectScreen : MonoBehaviour
     private static readonly (string name, string emoji, string skills, Color color)[] StageInfo =
     {
         ("원소마법사",  "🐱",
-         "Q: 원소변경\nE: 원소집중 (3배 데미지, 쿨4)",
+         "Q: 원소포설 (빈 칸에 현재 원소 설치)\nE: 원소변경 (행동 소모 없음)",
          new Color(0.35f, 0.65f, 1.00f)),
 
         ("흑백마법사",  "🌓",
@@ -70,13 +70,14 @@ public class StageSelectScreen : MonoBehaviour
             "마법사와 시작 스테이지를 선택하세요", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── 스테이지 카드 3개 ─────────────────────────────────────────────
-        float[] xPos = { -535f, 0f, 535f };
+        // 125% UI 배율에서도 양쪽 카드가 잘리지 않도록 좌우 여백을 확보한다.
+        float[] xPos = { -510f, 0f, 510f };
         for (int i = 0; i < 3; i++)
             BuildCard(panel.transform, i + 1, xPos[i]);
 
         // ── 뒤로 버튼 ─────────────────────────────────────────────────────
         var backBtn = MakeButton(panel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 56), new Vector2(230, 62));
+            new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(230, 62));
         SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
         backBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
 
@@ -92,8 +93,10 @@ public class StageSelectScreen : MonoBehaviour
         card.transform.SetParent(parent, false);
         var crt = card.AddComponent<RectTransform>();
         crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
-        crt.anchoredPosition = new Vector2(xOffset, 0f);
-        crt.sizeDelta        = new Vector2(500, 700);
+        // 상단 제목/설명과 카드가 겹치지 않도록 카드 묶음에 호흡을 준다.
+        crt.anchoredPosition = new Vector2(xOffset, -50f);
+        // 125% UI 배율에서도 부제와 하단 뒤로 버튼 사이에 완전히 들어오는 높이.
+        crt.sizeDelta        = new Vector2(480, 600);
         UITheme.ApplyCard(card.AddComponent<Image>());
 
         // ── 스테이지 배경 이미지 (카드 전체 영역, 잠금시 숨김) ───────────────
@@ -164,7 +167,7 @@ public class StageSelectScreen : MonoBehaviour
 
         // ── 시작 버튼 ─────────────────────────────────────────────────────
         var startBtn = MakeButton(card.transform, "StartBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 42), new Vector2(410, 68));
+            new Vector2(0.5f, 0f), new Vector2(0, 50), new Vector2(430, 84));
         SetBtnStyle(startBtn, $"스테이지 {stage} 시작", info.color);
         int s = stage; // closure capture
         startBtn.onClick.AddListener(() => StartFromStage(s));
@@ -254,12 +257,7 @@ public class StageSelectScreen : MonoBehaviour
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
     private Sprite LoadStageImage(int stage)
     {
-        string path = $"Stage/Landscape_{stage}";
-        Sprite sp = Resources.Load<Sprite>(path);
-        if (sp != null) return sp;
-        Texture2D tex = Resources.Load<Texture2D>(path);
-        if (tex == null) return null;
-        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+        return UnitSpriteCache.LoadSprite($"Stage/Landscape_{stage}");
     }
 
     private void SetBtnStyle(Button btn, string label, Color color)
@@ -283,11 +281,15 @@ public class StageSelectScreen : MonoBehaviour
         var lgo = new GameObject("Label");
         lgo.transform.SetParent(go.transform, false);
         var lrt = lgo.AddComponent<RectTransform>();
-        lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.sizeDelta = Vector2.zero;
+        lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = new Vector2(34f, 12f); lrt.offsetMax = new Vector2(-34f, -12f);
         var txt = lgo.AddComponent<Text>();
         txt.fontSize  = 27; txt.color = Color.white;
         txt.alignment = TextAnchor.MiddleCenter;
         txt.font      = UITheme.BodyFont;
+        txt.resizeTextForBestFit = true;
+        txt.resizeTextMinSize = 17;
+        txt.resizeTextMaxSize = 27;
         UITheme.StyleText(txt, true);
         return btn;
     }

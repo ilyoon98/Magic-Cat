@@ -11,6 +11,7 @@ public abstract class PlayerUnit : Unit
 {
     protected SkillBase skill1;
     protected SkillBase skill2;
+    private int visualStage = 1;
 
     // ── 턴 행동 추적 ─────────────────────────────────────────────────────
     protected bool hasMovedThisTurn     = false;
@@ -124,5 +125,28 @@ public abstract class PlayerUnit : Unit
 
     public SkillBase GetSkill(int index) => index == 1 ? skill1 : skill2;
 
-    protected override void OnHpChanged() => GameUI.Instance?.Refresh();
+    public void SetVisualStage(int stage)
+    {
+        visualStage = Mathf.Max(1, stage);
+        RefreshBoardSprite();
+    }
+
+    private void RefreshBoardSprite()
+    {
+        var sr = GetComponent<SpriteRenderer>();
+        if (sr == null) return;
+
+        Sprite sprite = UnitSpriteCache.LoadPlayerSprite(visualStage, currentHp);
+        if (sprite == null) return;
+
+        sr.sprite = sprite;
+        sr.color = Color.white;
+        transform.localScale = Vector3.one * 1.08f;
+    }
+
+    protected override void OnHpChanged()
+    {
+        RefreshBoardSprite();
+        GameUI.Instance?.Refresh();
+    }
 }

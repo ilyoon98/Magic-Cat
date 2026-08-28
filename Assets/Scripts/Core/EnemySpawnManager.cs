@@ -369,9 +369,9 @@ public class EnemySpawnManager : MonoBehaviour
         {
             return enemyIndex switch
             {
-                1 => 0.95f,
-                2 => 1.08f,
-                3 => 1.35f,
+                1 => 1.18f,
+                2 => 1.28f,
+                3 => 1.48f,
                 _ => 0f,
             };
         }
@@ -380,11 +380,11 @@ public class EnemySpawnManager : MonoBehaviour
         {
             return enemyIndex switch
             {
-                4 => 0.85f,
-                5 => 0.78f,
-                6 => 1.30f,
-                7 => 0.90f,
-                8 => 0.92f,
+                4 => 1.08f,
+                5 => 0.98f,
+                6 => 1.42f,
+                7 => 1.08f,
+                8 => 1.10f,
                 _ => 0f,
             };
         }

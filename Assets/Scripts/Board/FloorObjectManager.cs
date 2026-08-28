@@ -53,7 +53,8 @@ public class FloorObjectManager : MonoBehaviour
         Vector3 worldPos = BoardManager.Instance.GridToWorld(pos);
         worldPos.z = -0.5f; // 타일(z=0)보다 살짝 앞
         go.transform.position = worldPos;
-        go.transform.localScale = Vector3.one * 0.55f; // 타일 안에 들어오게 크기 조절
+        // 실제 크기는 FloorObject가 타입별로 관리한다. 여기서 다시 줄이지 않는다.
+        go.transform.localScale = Vector3.one;
 
         objects[pos] = obj;
         return obj;

@@ -20,6 +20,7 @@ public class PortraitPanel : MonoBehaviour
     // ── 스킬 아이콘 시스템 ────────────────────────────────────────────────
     private Image[] skillFillRings = new Image[2];
     private Image[] skillIconImgs  = new Image[2];
+    private Text[]  skillKeyTxts   = new Text[2];
     private Text[]  skillNameTxts  = new Text[2];
     private Text[]  skillCdTxts    = new Text[2];
 
@@ -44,8 +45,8 @@ public class PortraitPanel : MonoBehaviour
 
     private static readonly Color[] SkillRingColors =
     {
-        new Color(0.95f, 0.85f, 0.25f), // Q — 노란색
-        new Color(0.30f, 0.80f, 1.00f), // E — 하늘색
+        new Color(0.95f, 0.85f, 0.25f, 0.34f), // Q — 노란색
+        new Color(0.30f, 0.80f, 1.00f, 0.34f), // E — 하늘색
     };
 
     private Sprite circleSprite;
@@ -54,7 +55,7 @@ public class PortraitPanel : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        circleSprite = MakeCircleSprite(64);
+        circleSprite = UnitSpriteCache.CircleSprite;
     }
 
     // topBar = GameUI가 미리 생성해서 넘겨주는 TopPanel의 Transform
@@ -129,9 +130,10 @@ public class PortraitPanel : MonoBehaviour
         brt.anchorMax        = new Vector2(0f, 0f);
         brt.pivot            = new Vector2(0f, 0f);
         brt.anchoredPosition = new Vector2(16f, 16f);
-        brt.sizeDelta        = new Vector2(472f, 190f);
+        // 큰 아이콘 크기는 유지하되 보드의 좌하단 타일을 침범하지 않는 폭으로 제한한다.
+        brt.sizeDelta        = new Vector2(388f, 220f);
         var bg = bar.AddComponent<Image>();
-        bg.color = new Color(0.025f, 0.035f, 0.065f, 0.90f);
+        bg.color = new Color(0.025f, 0.035f, 0.065f, 0.82f);
 
         // 테두리
         var border = new GameObject("Border");
@@ -139,7 +141,15 @@ public class PortraitPanel : MonoBehaviour
         var bord = border.AddComponent<RectTransform>();
         bord.anchorMin = Vector2.zero; bord.anchorMax = Vector2.one;
         bord.offsetMin = new Vector2(1f, 1f); bord.offsetMax = new Vector2(-1f, -1f);
-        border.AddComponent<Image>().color = new Color(0.3f, 0.45f, 0.7f, 0.10f);
+        border.AddComponent<Image>().color = new Color(0.3f, 0.45f, 0.7f, 0.14f);
+
+        // 두 스킬을 카드 두 장으로 나누지 않고, 하나의 바 안에서 가느다란 선으로만 구분한다.
+        var divider = new GameObject("SkillDivider");
+        divider.transform.SetParent(bar.transform, false);
+        var drt = divider.AddComponent<RectTransform>();
+        drt.anchorMin = new Vector2(0.5f, 0f); drt.anchorMax = new Vector2(0.5f, 1f);
+        drt.offsetMin = new Vector2(-1f, 14f); drt.offsetMax = new Vector2(1f, -14f);
+        divider.AddComponent<Image>().color = new Color(0.34f, 0.53f, 0.76f, 0.28f);
 
         BuildSkillIconSlot(bar.transform, 0, "Q",
             new Vector2(0f, 0f), new Vector2(0.5f, 1f));
@@ -155,55 +165,37 @@ public class PortraitPanel : MonoBehaviour
         slot.transform.SetParent(parent, false);
         var srt = slot.AddComponent<RectTransform>();
         srt.anchorMin = anchorMin; srt.anchorMax = anchorMax;
-        srt.offsetMin = new Vector2(8f, 5f); srt.offsetMax = new Vector2(-8f, -5f);
-        slot.AddComponent<Image>().color = new Color(0.04f, 0.06f, 0.10f, 0.72f);
+        srt.offsetMin = new Vector2(5f, 0f); srt.offsetMax = new Vector2(-5f, 0f);
 
         // [Q] / [E] 키 레이블 (상단)
         var keyLbl = new GameObject($"Key{key}");
         keyLbl.transform.SetParent(slot.transform, false);
         var klrt = keyLbl.AddComponent<RectTransform>();
-        klrt.anchorMin = new Vector2(0f, 0.82f); klrt.anchorMax = new Vector2(1f, 1f);
+        klrt.anchorMin = new Vector2(0f, 0.84f); klrt.anchorMax = new Vector2(1f, 1f);
         klrt.offsetMin = klrt.offsetMax = Vector2.zero;
         var kTxt = keyLbl.AddComponent<Text>();
         kTxt.text = $"[{key}]"; kTxt.fontSize = 29; kTxt.color = new Color(0.65f, 0.78f, 0.96f);
         kTxt.alignment = TextAnchor.MiddleCenter;
         kTxt.font = UITheme.BodyFont;
         UITheme.StyleText(kTxt, true);
+        skillKeyTxts[idx] = kTxt;
 
-        // 원형 아이콘 (중앙 ~ 살짝 위)
+        // 큰 스킬 문양. 중복 카드/금색 프레임 없이 아이콘 자체를 주인공으로 둔다.
         var iconRoot = new GameObject($"IconRoot{idx}");
         iconRoot.transform.SetParent(slot.transform, false);
         var irrt = iconRoot.AddComponent<RectTransform>();
-        irrt.anchorMin        = new Vector2(0.5f, 0.56f);
-        irrt.anchorMax        = new Vector2(0.5f, 0.56f);
+        irrt.anchorMin        = new Vector2(0.5f, 0.59f);
+        irrt.anchorMax        = new Vector2(0.5f, 0.59f);
         irrt.pivot            = new Vector2(0.5f, 0.5f);
         irrt.anchoredPosition = Vector2.zero;
-        irrt.sizeDelta        = new Vector2(112f, 112f);
+        irrt.sizeDelta        = new Vector2(148f, 148f);
 
-        // 장식 프레임은 슬롯 전체가 아니라 아이콘에만 사용한다.
-        var iconFrame = new GameObject("IconFrame");
-        iconFrame.transform.SetParent(iconRoot.transform, false);
-        var ifrt = iconFrame.AddComponent<RectTransform>();
-        ifrt.anchorMin = Vector2.zero; ifrt.anchorMax = Vector2.one;
-        ifrt.offsetMin = ifrt.offsetMax = Vector2.zero;
-        UITheme.ApplySkillSlot(iconFrame.AddComponent<Image>());
-
-        // ① 배경 원
-        var bgCircle = new GameObject("BG");
-        bgCircle.transform.SetParent(iconRoot.transform, false);
-        var bgRt = bgCircle.AddComponent<RectTransform>();
-        bgRt.anchorMin = Vector2.zero; bgRt.anchorMax = Vector2.one;
-        bgRt.offsetMin = new Vector2(15f, 15f); bgRt.offsetMax = new Vector2(-15f, -15f);
-        var bgImg = bgCircle.AddComponent<Image>();
-        bgImg.sprite = circleSprite;
-        bgImg.color  = new Color(0.18f, 0.20f, 0.28f);
-
-        // ② 쿨타운 링 (Radial360)
+        // 쿨타임 상태 원만 낮은 명도로 남긴다.
         var ringGo = new GameObject("Ring");
         ringGo.transform.SetParent(iconRoot.transform, false);
         var rrt = ringGo.AddComponent<RectTransform>();
         rrt.anchorMin = Vector2.zero; rrt.anchorMax = Vector2.one;
-        rrt.offsetMin = new Vector2(13f, 13f); rrt.offsetMax = new Vector2(-13f, -13f);
+        rrt.offsetMin = new Vector2(9f, 9f); rrt.offsetMax = new Vector2(-9f, -9f);
         var ring = ringGo.AddComponent<Image>();
         ring.sprite     = circleSprite;
         ring.color      = SkillRingColors[idx];
@@ -213,38 +205,27 @@ public class PortraitPanel : MonoBehaviour
         ring.fillAmount = 1f;
         skillFillRings[idx] = ring;
 
-        // ③ 중심 어두운 원
-        var centerGo = new GameObject("Center");
-        centerGo.transform.SetParent(iconRoot.transform, false);
-        var crt2 = centerGo.AddComponent<RectTransform>();
-        crt2.anchorMin = crt2.anchorMax = new Vector2(0.5f, 0.5f);
-        crt2.pivot     = new Vector2(0.5f, 0.5f);
-        crt2.sizeDelta = new Vector2(62f, 62f);
-        var cImg = centerGo.AddComponent<Image>();
-        cImg.sprite = circleSprite;
-        cImg.color  = new Color(0.07f, 0.08f, 0.13f);
-
-        // ④ 스킬 아이콘 이미지 (강화시 스프라이트 교체로 표현)
+        // 스킬 아이콘 이미지 (강화시 스프라이트 교체로 표현)
         var iconGo = new GameObject("Icon");
         iconGo.transform.SetParent(iconRoot.transform, false);
         var irt = iconGo.AddComponent<RectTransform>();
         irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
         irt.pivot     = new Vector2(0.5f, 0.5f);
-        irt.sizeDelta = new Vector2(58f, 58f);
+        irt.sizeDelta = new Vector2(122f, 122f);
         var iconImg = iconGo.AddComponent<Image>();
         iconImg.preserveAspect = true;
         iconImg.color = Color.white;
         skillIconImgs[idx] = iconImg;
 
-        // 스킬 이름 (하단 18%)
+        // 스킬 이름과 준비 상태
         var nameGo = new GameObject($"SkillName{idx}");
         nameGo.transform.SetParent(slot.transform, false);
         var nrt = nameGo.AddComponent<RectTransform>();
-        nrt.anchorMin = new Vector2(0f, 0.00f); nrt.anchorMax = new Vector2(1f, 0.29f);
-        nrt.offsetMin = nrt.offsetMax = Vector2.zero;
+        nrt.anchorMin = new Vector2(0f, 0.00f); nrt.anchorMax = new Vector2(1f, 0.27f);
+        nrt.offsetMin = new Vector2(8f, 0f); nrt.offsetMax = new Vector2(-8f, 0f);
         var nameTxt = nameGo.AddComponent<Text>();
         nameTxt.text      = "---";
-        nameTxt.fontSize  = 25;
+        nameTxt.fontSize  = 27;
         nameTxt.color     = new Color(0.80f, 0.84f, 0.92f);
         nameTxt.alignment = TextAnchor.MiddleCenter;
         nameTxt.font      = UITheme.BodyFont;
@@ -275,8 +256,9 @@ public class PortraitPanel : MonoBehaviour
         grt.anchorMin        = new Vector2(0f, 0f);
         grt.anchorMax        = new Vector2(0f, 0f);
         grt.pivot            = new Vector2(0f, 0f);
-        grt.anchoredPosition = new Vector2(16f, 410f);
-        grt.sizeDelta        = new Vector2(500f, 38f);
+        // 행동 횟수 텍스트 위쪽에 두고, 최대 UI 배율에서도 보드 왼쪽 경계를 넘지 않는다.
+        grt.anchoredPosition = new Vector2(16f, 475f);
+        grt.sizeDelta        = new Vector2(388f, 38f);
         gaugeRoot.AddComponent<Image>().color = new Color(0.05f, 0.05f, 0.10f, 0.85f);
 
         // ── 레이블: 백(왼쪽) + 강화 글로우 ─────────────────────────────────
@@ -445,14 +427,7 @@ public class PortraitPanel : MonoBehaviour
             Sprite sp = null;
             foreach (var path in paths)
             {
-                sp = Resources.Load<Sprite>(path);
-                if (sp == null)
-                {
-                    Texture2D tex = Resources.Load<Texture2D>(path);
-                    if (tex != null)
-                        sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
-                            new Vector2(0.5f, 0.5f), 100f);
-                }
+                sp = UnitSpriteCache.LoadSprite(path);
                 if (sp != null) break;
             }
             currentHpSprites[i] = sp;
@@ -483,15 +458,7 @@ public class PortraitPanel : MonoBehaviour
 
     private static Sprite LoadSprite(string path)
     {
-        Sprite sp = Resources.Load<Sprite>(path);
-        if (sp == null)
-        {
-            Texture2D tex = Resources.Load<Texture2D>(path);
-            if (tex != null)
-                sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
-                    new Vector2(0.5f, 0.5f));
-        }
-        return sp;
+        return UnitSpriteCache.LoadSprite(path);
     }
 
     private void ApplyHpPortrait(int hp)
@@ -652,8 +619,12 @@ public class PortraitPanel : MonoBehaviour
                 skillFillRings[idx].color = empoweredRingColor;
 
             // 아이콘: 강화 스프라이트가 있으면 교체
-            if (skillIconImgs[idx] != null && skillIconEmpoweredSprites[idx] != null)
-                skillIconImgs[idx].sprite = skillIconEmpoweredSprites[idx];
+            if (skillIconImgs[idx] != null)
+            {
+                if (skillIconEmpoweredSprites[idx] != null)
+                    skillIconImgs[idx].sprite = skillIconEmpoweredSprites[idx];
+                if (cd <= 0) skillIconImgs[idx].color = Color.white;
+            }
 
             // 이름 텍스트: 쿨타임 없을 때만 강화 레이블 표시
             if (skillNameTxts[idx] != null && cd <= 0)
@@ -673,6 +644,7 @@ public class PortraitPanel : MonoBehaviour
         {
             if (skillNameTxts[idx] != null) skillNameTxts[idx].text = "---";
             if (skillFillRings[idx] != null) skillFillRings[idx].fillAmount = 0f;
+            SetSkillAvailabilityVisual(idx, false);
             return;
         }
 
@@ -684,12 +656,13 @@ public class PortraitPanel : MonoBehaviour
             {
                 skillFillRings[idx].fillAmount = fill;
                 skillFillRings[idx].color = tp.Charges > 0
-                    ? SkillRingColors[idx] : new Color(0.35f, 0.35f, 0.4f);
+                    ? SkillRingColors[idx] : new Color(0.35f, 0.35f, 0.4f, 0.28f);
             }
             if (skillNameTxts[idx] != null)
                 skillNameTxts[idx].text = tp.Charges > 0
                     ? $"{skill.skillName}\n⚡×{tp.Charges}"
                     : $"{skill.skillName}\n충전중";
+            SetSkillAvailabilityVisual(idx, tp.Charges > 0);
             return;
         }
 
@@ -702,7 +675,7 @@ public class PortraitPanel : MonoBehaviour
         {
             skillFillRings[idx].fillAmount = fillAmt;
             skillFillRings[idx].color = cd <= 0
-                ? SkillRingColors[idx] : new Color(0.35f, 0.35f, 0.4f);
+                ? SkillRingColors[idx] : new Color(0.35f, 0.35f, 0.4f, 0.28f);
         }
 
         if (skillNameTxts[idx] != null)
@@ -711,6 +684,22 @@ public class PortraitPanel : MonoBehaviour
                 ? $"{skill.skillName}\n<color=#88EE88>준비됨</color>"
                 : $"{skill.skillName}\n<color=#CC8866>⏳{cd}턴</color>";
         }
+        SetSkillAvailabilityVisual(idx, cd <= 0);
+    }
+
+    private void SetSkillAvailabilityVisual(int idx, bool usable)
+    {
+        if (idx < 0 || idx >= skillIconImgs.Length) return;
+
+        if (skillIconImgs[idx] != null)
+            skillIconImgs[idx].color = usable
+                ? Color.white
+                : new Color(0.48f, 0.52f, 0.58f, 0.46f);
+
+        if (skillKeyTxts[idx] != null)
+            skillKeyTxts[idx].color = usable
+                ? new Color(0.72f, 0.88f, 1f, 1f)
+                : new Color(0.42f, 0.48f, 0.58f, 0.72f);
     }
 
     public void SetStage(int stage)
@@ -760,20 +749,4 @@ public class PortraitPanel : MonoBehaviour
         return txt;
     }
 
-    private static Sprite MakeCircleSprite(int size)
-    {
-        var tex    = new Texture2D(size, size);
-        var pixels = new Color[size * size];
-        float c = size / 2f, r = c - 1f;
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float dx = x - c, dy = y - c;
-                pixels[y * size + x] = dx * dx + dy * dy <= r * r
-                    ? Color.white : Color.clear;
-            }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
-    }
 }

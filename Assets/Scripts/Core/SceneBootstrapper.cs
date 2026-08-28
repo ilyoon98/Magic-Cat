@@ -15,6 +15,7 @@ public class SceneBootstrapper : MonoBehaviour
     {
         SetupCamera();
         SetupManagers();
+        ResourceAudit.RunOnce();
         SetupBoard();
         SetupUI();
         SetupTestEntities();
@@ -57,6 +58,7 @@ public class SceneBootstrapper : MonoBehaviour
         new GameObject("StageManager").AddComponent<StageManager>();
         new GameObject("CheatManager").AddComponent<CheatManager>();
         new GameObject("AudioManager").AddComponent<AudioManager>();
+        new GameObject("ScreenshotManager").AddComponent<ScreenshotManager>();
         new GameObject("BoardBackground").AddComponent<BoardBackground>();
         new GameObject("FloorObjectManager").AddComponent<FloorObjectManager>();
         new GameObject("WallManager").AddComponent<WallManager>();
@@ -73,9 +75,10 @@ public class SceneBootstrapper : MonoBehaviour
     private GameObject CreateTilePrefab()
     {
         var go = new GameObject("TilePrefab");
+        Sprite squareSprite = CreateSquareSprite();
 
         var bgSr = go.AddComponent<SpriteRenderer>();
-        bgSr.sprite     = CreateSquareSprite();
+        bgSr.sprite     = squareSprite;
         bgSr.color      = new Color(0.08f, 0.09f, 0.14f); // 격자선
         bgSr.sortingOrder = 0;
 
@@ -85,7 +88,7 @@ public class SceneBootstrapper : MonoBehaviour
         inner.transform.localScale    = Vector3.one * 0.86f;
 
         var innerSr = inner.AddComponent<SpriteRenderer>();
-        innerSr.sprite     = CreateSquareSprite();
+        innerSr.sprite     = squareSprite;
         innerSr.color      = new Color(0.30f, 0.38f, 0.55f); // 타일 본체
         innerSr.sortingOrder = 1;
 
@@ -96,7 +99,7 @@ public class SceneBootstrapper : MonoBehaviour
         highlight.transform.localScale    = Vector3.one * 0.82f;
 
         var highlightSr = highlight.AddComponent<SpriteRenderer>();
-        highlightSr.sprite       = CreateSquareSprite();
+        highlightSr.sprite       = squareSprite;
         highlightSr.color        = Color.clear;
         highlightSr.sortingOrder = 2;
 
@@ -156,16 +159,16 @@ public class SceneBootstrapper : MonoBehaviour
     // ── 4. 유닛 배치 ──────────────────────────────────────────────────────
     private void SetupTestEntities()
     {
-        // 플레이어 (Stage 1 이미지 우선, 없으면 원형 폴백)
+        // 플레이어 (전용 유닛 이미지 → Portraits HP 이미지 순, 없으면 원형 폴백)
         var playerGo = new GameObject("Player");
         var sr = playerGo.AddComponent<SpriteRenderer>();
-        Sprite initSp = UnitSpriteCache.LoadSprite("Units/Player_Stage1");
+        Sprite initSp = UnitSpriteCache.LoadPlayerSprite(1, 3);
         if (initSp != null)
         {
             sr.sprite = initSp;
             sr.color  = Color.white;
             // ppu = 이미지 높이로 자동 계산되므로 별도 scale 불필요
-            playerGo.transform.localScale = Vector3.one;
+            playerGo.transform.localScale = Vector3.one * 1.08f;
         }
         else
         {
@@ -175,6 +178,7 @@ public class SceneBootstrapper : MonoBehaviour
         }
         sr.sortingOrder = 5;
         var player = playerGo.AddComponent<ElementalPlayerUnit>();
+        player.SetVisualStage(1);
         player.maxHp        = 3;
         player.currentHp    = 3;   // Awake 타이밍 문제 보정
         player.attackDamage = 1;
@@ -188,16 +192,6 @@ public class SceneBootstrapper : MonoBehaviour
     }
 
     // ── 유틸 ──────────────────────────────────────────────────────────────
-    private GameObject CreateCircleObject(string unitName, Color color)
-    {
-        var go = new GameObject(unitName);
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite       = CreateCircleSprite();
-        sr.color        = color;
-        sr.sortingOrder = 5;
-        return go;
-    }
-
     private Sprite CreateSquareSprite()
     {
         var tex = new Texture2D(4, 4) { filterMode = FilterMode.Point };
@@ -208,21 +202,4 @@ public class SceneBootstrapper : MonoBehaviour
         return Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
     }
 
-    private Sprite CreateCircleSprite()
-    {
-        int size = 64;
-        var tex    = new Texture2D(size, size);
-        var pixels = new Color[size * size];
-        float c = size / 2f, r = c - 1f;
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float dx = x - c, dy = y - c;
-                pixels[y * size + x] = dx * dx + dy * dy <= r * r
-                    ? Color.white : Color.clear;
-            }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
-    }
 }

@@ -176,6 +176,7 @@ public class CheatPanel : MonoBehaviour
         txt.color = Color.white; txt.alignment = TextAnchor.MiddleCenter;
         txt.font = UITheme.BodyFont;
         UITheme.StyleText(txt, true);
+        UITheme.FitButtonLabel(txt, 14, 20, 12f, 5f);
         return (btn, txt);
     }
 
@@ -204,6 +205,7 @@ public class CheatPanel : MonoBehaviour
         txt.color = Color.white; txt.alignment = TextAnchor.MiddleCenter;
         txt.font = UITheme.BodyFont;
         UITheme.StyleText(txt, true);
+        UITheme.FitButtonLabel(txt, 14, 20, 12f, 5f);
         return btn;
     }
 }

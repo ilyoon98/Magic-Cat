@@ -61,7 +61,7 @@ public class TitleScreen : MonoBehaviour
         MakeText(panel.transform, "Controls",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
             new Vector2(390f, 105f), new Vector2(760f, 130f),
-            "이동  WASD / 방향키     공격  마우스\n스킬  Q · E     턴 종료  Space     개발 패널  F1",
+            "이동  WASD / 방향키     공격  마우스\n스킬  Q · E     턴 종료  Space     스크린샷  F12     개발 패널  F1",
             22, new Color(0.54f, 0.68f, 0.73f), TextAnchor.MiddleLeft);
 
         // ── 게임 시작 버튼 ────────────────────────────────────────────────
@@ -77,9 +77,10 @@ public class TitleScreen : MonoBehaviour
         var btn = btnGo.AddComponent<Button>();
         UITheme.PrepareButton(btn, UITheme.RuneCyan);
         btn.onClick.AddListener(OnStartClicked);
-        MakeText(btnGo.transform, "StartLabel",
+        var startLabel = MakeText(btnGo.transform, "StartLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             "전장 선택", 34, Color.white, TextAnchor.MiddleCenter);
+        UITheme.FitButtonLabel(startLabel, 22, 34, 36f, 12f);
 
         // ── 갤러리 버튼 ───────────────────────────────────────────────────
         var galGo = new GameObject("GalleryButton");
@@ -94,9 +95,10 @@ public class TitleScreen : MonoBehaviour
         var galBtn = galGo.AddComponent<Button>();
         UITheme.PrepareButton(galBtn, new Color(0.42f, 0.34f, 0.68f));
         galBtn.onClick.AddListener(() => { Hide(); GalleryScreen.Instance?.Show(); });
-        MakeText(galGo.transform, "GalleryLabel",
+        var galleryLabel = MakeText(galGo.transform, "GalleryLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             "기록 갤러리", 29, Color.white, TextAnchor.MiddleCenter);
+        UITheme.FitButtonLabel(galleryLabel, 20, 29, 34f, 10f);
 
         // ── 설정 버튼 ─────────────────────────────────────────────────────
         var settGo = new GameObject("SettingsButton");
@@ -111,9 +113,10 @@ public class TitleScreen : MonoBehaviour
         var settBtn = settGo.AddComponent<Button>();
         UITheme.PrepareButton(settBtn, new Color(0.24f, 0.48f, 0.56f));
         settBtn.onClick.AddListener(() => SettingsPanel.Instance?.Show());
-        MakeText(settGo.transform, "SettingsLabel",
+        var settingsLabel = MakeText(settGo.transform, "SettingsLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             "소리와 설정", 29, Color.white, TextAnchor.MiddleCenter);
+        UITheme.FitButtonLabel(settingsLabel, 20, 29, 34f, 10f);
 
         // ── 게임 종료 버튼 ────────────────────────────────────────────────
         var quitGo = new GameObject("QuitButton");
@@ -128,9 +131,10 @@ public class TitleScreen : MonoBehaviour
         var quitBtn = quitGo.AddComponent<Button>();
         UITheme.PrepareButton(quitBtn, new Color(0.42f, 0.16f, 0.18f));
         quitBtn.onClick.AddListener(() => Application.Quit());
-        MakeText(quitGo.transform, "QuitLabel",
+        var quitLabel = MakeText(quitGo.transform, "QuitLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             "게임 종료", 29, Color.white, TextAnchor.MiddleCenter);
+        UITheme.FitButtonLabel(quitLabel, 20, 29, 34f, 10f);
 
         AudioManager.Instance?.PlayBGM("BGM_Title");
     }
