@@ -64,6 +64,12 @@ public class StageManager : MonoBehaviour
         {
             // 플레이어 현재 위치 유지 — 적/바닥 오브젝트만 랜덤 배치
             Vector2Int savedPos = player.GridPos;
+
+            // 다음 맵의 고정 벽이 기존 플레이어 위치에 생길 수 있다.
+            // 그 경우에는 빈 두 번째 링 칸으로 옮겨 벽과 유닛이 겹치지 않게 한다.
+            if (!IsInsideBoard(savedPos, boardSize) || occupied.Contains(savedPos))
+                savedPos = PickSecondRingPosition(occupied, boardSize);
+
             occupied.Add(savedPos);
 
             var enemyPos = PickEnemyPositions(enemyTypes.Count, savedPos, occupied, enemyMinDist, boardSize);
@@ -72,11 +78,11 @@ public class StageManager : MonoBehaviour
             BoardManager.Instance.GetTile(savedPos)?.ClearUnit();
             player.PlaceOnBoard(savedPos);
 
-            for (int i = 0; i < enemyTypes.Count; i++)
+            for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPos.Count); i++)
                 SpawnEnemy(enemyTypes[i], enemyPos[i]);
 
             if (FloorObjectManager.Instance != null)
-                for (int i = 0; i < floorTypes.Count; i++)
+                for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPos.Count); i++)
                     FloorObjectManager.Instance.Spawn(floorTypes[i], floorPos[i]);
         }
         else
@@ -97,11 +103,11 @@ public class StageManager : MonoBehaviour
                 player.PlaceOnBoard(playerPos);
             }
 
-            for (int i = 0; i < enemyTypes.Count; i++)
+            for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPos.Count); i++)
                 SpawnEnemy(enemyTypes[i], enemyPos[i]);
 
             if (FloorObjectManager.Instance != null)
-                for (int i = 0; i < floorTypes.Count; i++)
+                for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPos.Count); i++)
                     FloorObjectManager.Instance.Spawn(floorTypes[i], floorPos[i]);
         }
 
@@ -129,15 +135,38 @@ public class StageManager : MonoBehaviour
     private static List<Vector2Int> PickRandomPositions(int count, HashSet<Vector2Int> occupied, int boardSize = 8)
     {
         var result = new List<Vector2Int>();
-        int safety = 0;
-        while (result.Count < count && safety++ < 10000)
+
+        // 무작위 재시도 방식은 보드가 거의 찼을 때 빈칸을 놓치거나 안전 횟수를
+        // 소진할 수 있다. 가능한 칸을 한 번 수집한 뒤 섞어서 필요한 만큼 꺼낸다.
+        var candidates = new List<Vector2Int>();
+        for (int x = 0; x < boardSize; x++)
+        for (int y = 0; y < boardSize; y++)
         {
-            var pos = new Vector2Int(Random.Range(0, boardSize), Random.Range(0, boardSize));
-            if (occupied.Add(pos))
-                result.Add(pos);
+            var pos = new Vector2Int(x, y);
+            if (!occupied.Contains(pos)) candidates.Add(pos);
         }
+
+        for (int i = candidates.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+        }
+
+        int takeCount = Mathf.Min(count, candidates.Count);
+        for (int i = 0; i < takeCount; i++)
+        {
+            occupied.Add(candidates[i]);
+            result.Add(candidates[i]);
+        }
+
+        if (takeCount < count)
+            Debug.LogWarning($"[StageManager] 빈 타일 부족 — 요청 {count}, 배치 {takeCount}");
+
         return result;
     }
+
+    private static bool IsInsideBoard(Vector2Int pos, int boardSize) =>
+        pos.x >= 0 && pos.x < boardSize && pos.y >= 0 && pos.y < boardSize;
 
     /// <summary>
     /// 바깥에서 2번째 링(second ring) 위에서 빈 칸 1개 랜덤 선택
@@ -160,9 +189,16 @@ public class StageManager : MonoBehaviour
 
         if (candidates.Count == 0)
         {
-            // 폴백: 전체에서 랜덤
-            var pos = new Vector2Int(Random.Range(0, boardSize), Random.Range(0, boardSize));
-            return pos;
+            // 두 번째 링이 모두 찼으면 전체 보드의 실제 빈 칸을 사용한다.
+            for (int x = 0; x < boardSize; x++)
+            for (int y = 0; y < boardSize; y++)
+            {
+                var pos = new Vector2Int(x, y);
+                if (!occupied.Contains(pos)) return pos;
+            }
+
+            Debug.LogError("[StageManager] 플레이어를 배치할 빈 타일이 없습니다.");
+            return Vector2Int.zero;
         }
 
         return candidates[Random.Range(0, candidates.Count)];
