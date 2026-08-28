@@ -122,7 +122,13 @@ public class FloorObject : MonoBehaviour
     private bool ActivateHeart(Unit unit)
     {
         if (!(unit is PlayerUnit)) return false;
-        unit.Heal(1);
+
+        if (unit.Heal(1) <= 0)
+        {
+            GameUI.Instance?.ShowNotify("체력이 가득 차 있어 회복 아이템을 남겨둡니다.", 1.1f);
+            return false;
+        }
+
         GameUI.Instance?.ShowNotify("회복 아이템 획득  ♥ +1", 0.9f);
         FloorObjectManager.Instance?.Remove(this);
         return true;
@@ -147,9 +153,16 @@ public class FloorObject : MonoBehaviour
         if (unit is PlayerUnit)
         {
             // 플레이어 → HP +1 회복 + 소멸
-            unit.Heal(1);
-            EffectManager.Instance?.PlayWoodHit(unit.transform.position);
-            GameUI.Instance?.ShowNotify("✨ 신성 지역 — HP 회복!", 1.0f);
+            int healed = unit.Heal(1);
+            if (healed > 0)
+            {
+                EffectManager.Instance?.PlayWoodHit(unit.transform.position);
+                GameUI.Instance?.ShowNotify("✨ 신성 지역 — HP 회복!", 1.0f);
+            }
+            else
+            {
+                GameUI.Instance?.ShowNotify("✨ 신성 지역 — 체력이 이미 가득 찼습니다.", 1.0f);
+            }
         }
         else if (unit is EnemyUnit)
         {

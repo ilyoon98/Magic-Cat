@@ -28,6 +28,12 @@ public static class EnemySpawnTable
     // key: (stage, round) / value: (EnemyIndex, Count) 쌍 목록
     private static Dictionary<(int stage, int round), List<(int index, int count)>> _table;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntimeState()
+    {
+        _table = null;
+    }
+
     // ── 공개 API ─────────────────────────────────────────────────────────
 
     /// <summary>

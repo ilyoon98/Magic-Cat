@@ -132,21 +132,24 @@ public abstract class Unit : MonoBehaviour
             OnDeath();
     }
 
-    public virtual void Heal(int amount)
+    /// <summary>
+    /// 체력을 회복하고 실제 회복량을 반환한다.
+    /// 최대 체력에서는 불필요한 +0 팝업과 UI 갱신을 만들지 않는다.
+    /// </summary>
+    public virtual int Heal(int amount)
     {
         int before = currentHp;
         currentHp += amount;
         currentHp = Mathf.Min(maxHp, currentHp);
         int healed = currentHp - before;
 
-        if (healed > 0)
-        {
-            EffectManager.Instance?.PlayHeal(transform.position);
-            AudioManager.Instance?.PlaySFX("SFX_Heal");
-        }
+        if (healed <= 0) return 0;
 
+        EffectManager.Instance?.PlayHeal(transform.position);
+        AudioManager.Instance?.PlaySFX("SFX_Heal");
         DamagePopup.Create(transform.position, healed, isHeal: true);
         OnHpChanged();
+        return healed;
     }
 
     private IEnumerator HitFlash()

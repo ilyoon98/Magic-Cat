@@ -41,6 +41,12 @@ public static class EnemyDataTable
     // ── 내부 테이블 (지연 초기화) ─────────────────────────────────────────
     private static Dictionary<int, EnemyData> _table;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntimeState()
+    {
+        _table = null;
+    }
+
     // ── 공개 API ─────────────────────────────────────────────────────────
 
     /// <summary>INDEX로 적 데이터를 가져온다. 없으면 default 반환.</summary>

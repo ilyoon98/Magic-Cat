@@ -9,6 +9,12 @@ public static class ResourceAudit
 {
     private static bool hasRun;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntimeState()
+    {
+        hasRun = false;
+    }
+
     private static readonly string[] CriticalPaths =
     {
         "Tiles/Stage1/Floor_QuietForest",
