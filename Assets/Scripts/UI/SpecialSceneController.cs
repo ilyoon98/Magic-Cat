@@ -19,7 +19,11 @@ public class SpecialSceneController : MonoBehaviour
 {
     public static SpecialSceneController Instance { get; private set; }
 
-    /// <summary>씬 전환 중이면 true — ESC 등 다른 입력 차단용</summary>
+    /// <summary>
+    /// 특별 씬이 입력을 점유하는 동안 true.
+    /// 페이드 중뿐 아니라 결과 화면과 풍경 연출을 보는 동안도 ESC로
+    /// 뒤쪽 인게임 메뉴가 열리지 않게 하는 소유권 플래그다.
+    /// </summary>
     public bool IsTransitioning { get; private set; }
 
     // ── UI 요소 ───────────────────────────────────────────────────────────
@@ -215,7 +219,6 @@ public class SpecialSceneController : MonoBehaviour
 
         sceneRoot.SetActive(true);
         yield return StartCoroutine(FadeIn(0.5f));
-        IsTransitioning = false;
     }
 
     // ── 스테이지 클리어 ───────────────────────────────────────────────────
@@ -238,7 +241,6 @@ public class SpecialSceneController : MonoBehaviour
 
         sceneRoot.SetActive(true);
         yield return StartCoroutine(FadeIn(0.5f));
-        IsTransitioning = false;
     }
 
     // ── 올 클리어 ─────────────────────────────────────────────────────────
@@ -256,7 +258,6 @@ public class SpecialSceneController : MonoBehaviour
 
         sceneRoot.SetActive(true);
         yield return StartCoroutine(FadeIn(0.5f));
-        IsTransitioning = false;
     }
 
     // ── 스테이지 인트로 (스테이지 선택 → 게임 시작) ──────────────────────
@@ -325,6 +326,7 @@ public class SpecialSceneController : MonoBehaviour
     // ── 풍경 패닝 씬 (좌→우) ─────────────────────────────────────────────
     private IEnumerator LandscapeSeq(int stage)
     {
+        IsTransitioning = true;
         AudioManager.Instance?.PlaySFX("SFX_MapTransition");
         // 버튼 비활성화, 페이드 아웃
         btn1.interactable = false;
@@ -383,6 +385,7 @@ public class SpecialSceneController : MonoBehaviour
         StageManager.Instance.AdvanceMap();
         yield return new WaitForSeconds(0.1f);
         yield return StartCoroutine(FadeIn(0.4f));
+        IsTransitioning = false;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -573,6 +576,7 @@ public class SpecialSceneController : MonoBehaviour
             landscapeRoot.SetActive(false);
             GameManager.Instance?.ReturnToIdle();
             TitleScreen.Instance?.Show();
+            IsTransitioning = false;
         }));
     }
 
