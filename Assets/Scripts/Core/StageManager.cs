@@ -75,7 +75,6 @@ public class StageManager : MonoBehaviour
             var enemyPos = PickEnemyPositions(enemyTypes.Count, savedPos, occupied, enemyMinDist, boardSize);
             var floorPos = PickRandomPositions(floorTypes.Count, occupied, boardSize);
 
-            BoardManager.Instance.GetTile(savedPos)?.ClearUnit();
             player.PlaceOnBoard(savedPos);
 
             for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPos.Count); i++)
@@ -99,7 +98,6 @@ public class StageManager : MonoBehaviour
 
             if (player != null)
             {
-                BoardManager.Instance.GetTile(player.GridPos)?.ClearUnit();
                 player.PlaceOnBoard(playerPos);
             }
 
@@ -262,6 +260,12 @@ public class StageManager : MonoBehaviour
     // ── 맵 클리어 처리 ────────────────────────────────────────────────────
     public void OnMapCleared()
     {
+        // 게임오버·타이틀 이탈 뒤 늦게 도착한 적 사망 콜백은 결과 화면을 덮어쓰면 안 된다.
+        var gameState = GameManager.Instance?.CurrentState;
+        if (gameState != GameManager.GameState.PlayerTurn
+            && gameState != GameManager.GameState.EnemyTurn)
+            return;
+
         // 중복 진입 방지 — 같은 프레임에 여러 적이 죽거나 재호출되면
         // UnlockMapClear와 씬 전환이 두 번 실행된다.
         if (mapClearing) return;
@@ -376,7 +380,8 @@ public class StageManager : MonoBehaviour
         go.AddComponent<PlayerInputController>().Init(newPlayer);
 
         TurnManager.Instance.SetPlayer(newPlayer);
-        newPlayer.PlaceOnBoard(Vector2Int.zero); // SpawnCurrentMap()에서 즉시 랜덤 재배치됨
+        // SpawnCurrentMap이 이전 맵 오브젝트를 모두 정리한 뒤 실제 위치에 처음 배치한다.
+        // 여기서 (0,0)에 임시 배치하면 이전 맵 함정이 새 캐릭터에게 발동할 수 있다.
 
         Debug.Log($"[StageManager] 플레이어 교체 → {StageCharacters[stage - 1].name}");
     }

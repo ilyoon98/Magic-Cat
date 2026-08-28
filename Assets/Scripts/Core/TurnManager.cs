@@ -48,6 +48,10 @@ public class TurnManager : MonoBehaviour
     {
         player?.GetComponent<StatusEffectHandler>()?.TickEffects();
 
+        // 플레이어가 화상으로 쓰러진 틱에는 적 상태이상을 더 처리하지 않는다.
+        // 마지막 적까지 동시에 죽으면 GameOver와 MapClear가 경쟁하는 결과가 된다.
+        if (player == null || !player.IsAlive) return;
+
         var snapshot = new System.Collections.Generic.List<EnemyUnit>(
             EnemyManager.Instance.GetActiveEnemies());
         foreach (var enemy in snapshot)

@@ -45,7 +45,11 @@ public class EnemyManager : MonoBehaviour
         yield return new WaitForSeconds(0.32f);
         _mapClearCheckPending = false;
 
-        if (activeEnemies.Count == 0)
+        if (activeEnemies.Count != 0) yield break;
+
+        var gameState = GameManager.Instance?.CurrentState;
+        if (gameState == GameManager.GameState.PlayerTurn
+            || gameState == GameManager.GameState.EnemyTurn)
             StageManager.Instance?.OnMapCleared();
     }
 
