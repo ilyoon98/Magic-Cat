@@ -71,7 +71,7 @@ public class TitleScreen : MonoBehaviour
         brt.anchorMin = new Vector2(1f, 0.5f);
         brt.anchorMax = new Vector2(1f, 0.5f);
         brt.anchoredPosition = new Vector2(-360f, 145f);
-        brt.sizeDelta = new Vector2(430f, 88f);
+        brt.sizeDelta = new Vector2(430f, 104f);
         var btnImg = btnGo.AddComponent<Image>();
         btnImg.color = new Color(0.2f, 0.5f, 0.95f);
         var btn = btnGo.AddComponent<Button>();
@@ -88,8 +88,8 @@ public class TitleScreen : MonoBehaviour
         var grt = galGo.AddComponent<RectTransform>();
         grt.anchorMin = new Vector2(1f, 0.5f);
         grt.anchorMax = new Vector2(1f, 0.5f);
-        grt.anchoredPosition = new Vector2(-360f, 42f);
-        grt.sizeDelta = new Vector2(430f, 72f);
+        grt.anchoredPosition = new Vector2(-360f, 30f);
+        grt.sizeDelta = new Vector2(430f, 88f);
         var galImg = galGo.AddComponent<Image>();
         galImg.color = new Color(0.45f, 0.25f, 0.65f);
         var galBtn = galGo.AddComponent<Button>();
@@ -106,8 +106,8 @@ public class TitleScreen : MonoBehaviour
         var srt = settGo.AddComponent<RectTransform>();
         srt.anchorMin = new Vector2(1f, 0.5f);
         srt.anchorMax = new Vector2(1f, 0.5f);
-        srt.anchoredPosition = new Vector2(-360f, -48f);
-        srt.sizeDelta = new Vector2(430f, 72f);
+        srt.anchoredPosition = new Vector2(-360f, -74f);
+        srt.sizeDelta = new Vector2(430f, 88f);
         var settImg = settGo.AddComponent<Image>();
         settImg.color = new Color(0.22f, 0.35f, 0.45f);
         var settBtn = settGo.AddComponent<Button>();
@@ -124,8 +124,8 @@ public class TitleScreen : MonoBehaviour
         var qrt = quitGo.AddComponent<RectTransform>();
         qrt.anchorMin = new Vector2(1f, 0.5f);
         qrt.anchorMax = new Vector2(1f, 0.5f);
-        qrt.anchoredPosition = new Vector2(-360f, -138f);
-        qrt.sizeDelta = new Vector2(430f, 72f);
+        qrt.anchoredPosition = new Vector2(-360f, -178f);
+        qrt.sizeDelta = new Vector2(430f, 88f);
         var quitImg = quitGo.AddComponent<Image>();
         quitImg.color = new Color(0.45f, 0.12f, 0.12f);
         var quitBtn = quitGo.AddComponent<Button>();

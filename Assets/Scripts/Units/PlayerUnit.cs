@@ -133,15 +133,7 @@ public abstract class PlayerUnit : Unit
 
     private void RefreshBoardSprite()
     {
-        var sr = GetComponent<SpriteRenderer>();
-        if (sr == null) return;
-
-        Sprite sprite = UnitSpriteCache.LoadPlayerSprite(visualStage, currentHp);
-        if (sprite == null) return;
-
-        sr.sprite = sprite;
-        sr.color = Color.white;
-        transform.localScale = Vector3.one * 1.08f;
+        UnitSpriteCache.ConfigurePlayerBoardVisual(gameObject, visualStage, currentHp);
     }
 
     protected override void OnHpChanged()

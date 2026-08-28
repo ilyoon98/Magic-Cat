@@ -129,7 +129,7 @@ public class SettingsPanel : MonoBehaviour
         var displayRt = displayGo.AddComponent<RectTransform>();
         displayRt.anchorMin = displayRt.anchorMax = new Vector2(0.5f, 0.5f);
         displayRt.anchoredPosition = new Vector2(96f, -28f);
-        displayRt.sizeDelta = new Vector2(420f, 62f);
+        displayRt.sizeDelta = new Vector2(420f, 78f);
         displayGo.AddComponent<Image>();
         displayModeButton = displayGo.AddComponent<Button>();
         UITheme.PrepareButton(displayModeButton, new Color(0.26f, 0.46f, 0.58f));
@@ -148,7 +148,7 @@ public class SettingsPanel : MonoBehaviour
         var uiScaleRt = uiScaleGo.AddComponent<RectTransform>();
         uiScaleRt.anchorMin = uiScaleRt.anchorMax = new Vector2(0.5f, 0.5f);
         uiScaleRt.anchoredPosition = new Vector2(96f, -116f);
-        uiScaleRt.sizeDelta = new Vector2(420f, 62f);
+        uiScaleRt.sizeDelta = new Vector2(420f, 78f);
         uiScaleGo.AddComponent<Image>();
         uiScaleButton = uiScaleGo.AddComponent<Button>();
         UITheme.PrepareButton(uiScaleButton, new Color(0.20f, 0.54f, 0.60f));
@@ -157,11 +157,11 @@ public class SettingsPanel : MonoBehaviour
             Vector2.zero, Vector2.zero, UITheme.UIScaleLabel, 27, UITheme.FrostText, true);
 
         MakeLabel(card.transform, "DisplayHint",
-            new Vector2(22f, -166f), new Vector2(600f, 34f),
+            new Vector2(22f, -174f), new Vector2(600f, 34f),
             "작은 글씨가 불편하면 UI 크기를 한 단계 올려보세요", 21, UITheme.MutedText);
 
         MakeLabel(card.transform, "ScreenshotHint",
-            new Vector2(22f, -207f), new Vector2(600f, 34f),
+            new Vector2(22f, -215f), new Vector2(600f, 34f),
             "F12 스크린샷  ·  프로젝트 > Screenshots", 20,
             new Color(0.48f, 0.72f, 0.78f));
 
@@ -172,7 +172,7 @@ public class SettingsPanel : MonoBehaviour
         closert.anchorMin        = new Vector2(0.5f, 0.5f);
         closert.anchorMax        = new Vector2(0.5f, 0.5f);
         closert.anchoredPosition = new Vector2(0f, -286f);
-        closert.sizeDelta        = new Vector2(320f, 72f);
+        closert.sizeDelta        = new Vector2(320f, 88f);
         closeGo.AddComponent<Image>().color = new Color(0.28f, 0.28f, 0.38f);
         var closeBtn = closeGo.AddComponent<Button>();
         UITheme.PrepareButton(closeBtn, new Color(0.24f, 0.48f, 0.56f));

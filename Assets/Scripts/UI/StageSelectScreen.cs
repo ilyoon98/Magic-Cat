@@ -17,7 +17,7 @@ public class StageSelectScreen : MonoBehaviour
          new Color(0.35f, 0.65f, 1.00f)),
 
         ("흑백마법사",  "🌓",
-         "Q: 흑마법 모드 (화상)\nE: 백마법 모드 (쿨4·자가회복)",
+         "Q: 흑마법 (직선 관통)\nE: 백마법 (신성 지역 · 쿨2)",
          new Color(0.70f, 0.35f, 1.00f)),
 
         ("비전마법사",  "✨",
@@ -77,7 +77,7 @@ public class StageSelectScreen : MonoBehaviour
 
         // ── 뒤로 버튼 ─────────────────────────────────────────────────────
         var backBtn = MakeButton(panel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(230, 62));
+            new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(230, 78));
         SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
         backBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
 
@@ -131,24 +131,59 @@ public class StageSelectScreen : MonoBehaviour
             new Color(info.color.r, info.color.g, info.color.b, 0.9f), TextAnchor.MiddleCenter);
         stageLabel.font = UITheme.DisplayFont;
 
-        // ── 캐릭터 이모지 ─────────────────────────────────────────────────
-        var stageMark = MakeText(card.transform, "Emoji",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 142), new Vector2(360, 170),
-            $"0{stage}", 108, new Color(info.color.r, info.color.g, info.color.b, 0.18f), TextAnchor.MiddleCenter);
-        stageMark.font = UITheme.DisplayFont;
+        // ── 캐릭터 초상 슬롯 ──────────────────────────────────────────────
+        // Portraits 원본을 수정하지 않고 선택 화면에서만 온전히 보여준다.
+        var portraitFrame = new GameObject("PortraitFrame");
+        portraitFrame.transform.SetParent(card.transform, false);
+        var portraitFrameRt = portraitFrame.AddComponent<RectTransform>();
+        portraitFrameRt.anchorMin = portraitFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
+        portraitFrameRt.anchoredPosition = new Vector2(-128f, 70f);
+        portraitFrameRt.sizeDelta = new Vector2(184f, 264f);
+        portraitFrame.AddComponent<Image>().color = new Color(info.color.r, info.color.g, info.color.b, 0.9f);
+
+        var portraitPlate = new GameObject("PortraitPlate");
+        portraitPlate.transform.SetParent(portraitFrame.transform, false);
+        var portraitPlateRt = portraitPlate.AddComponent<RectTransform>();
+        portraitPlateRt.anchorMin = Vector2.zero;
+        portraitPlateRt.anchorMax = Vector2.one;
+        portraitPlateRt.offsetMin = new Vector2(4f, 4f);
+        portraitPlateRt.offsetMax = new Vector2(-4f, -4f);
+        portraitPlate.AddComponent<Image>().color = new Color(0.018f, 0.035f, 0.055f, 1f);
+
+        Sprite portraitSprite = Resources.Load<Sprite>($"Portraits/Stage{stage}_HP3");
+        if (portraitSprite != null)
+        {
+            var portraitGo = new GameObject("Portrait");
+            portraitGo.transform.SetParent(portraitPlate.transform, false);
+            var portraitRt = portraitGo.AddComponent<RectTransform>();
+            portraitRt.anchorMin = Vector2.zero;
+            portraitRt.anchorMax = Vector2.one;
+            portraitRt.offsetMin = new Vector2(5f, 5f);
+            portraitRt.offsetMax = new Vector2(-5f, -5f);
+            var portrait = portraitGo.AddComponent<Image>();
+            portrait.sprite = portraitSprite;
+            portrait.preserveAspect = true;
+            portrait.color = Color.white;
+        }
+        else
+        {
+            var stageMark = MakeText(portraitPlate.transform, "PortraitPlaceholder",
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                $"0{stage}", 84, new Color(info.color.r, info.color.g, info.color.b, 0.28f), TextAnchor.MiddleCenter);
+            stageMark.font = UITheme.DisplayFont;
+        }
 
         // ── 캐릭터 이름 ───────────────────────────────────────────────────
         MakeText(card.transform, "CharName",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 42), new Vector2(420, 60),
-            info.name, 38, UITheme.FrostText, TextAnchor.MiddleCenter);
+            new Vector2(102f, 115f), new Vector2(238, 60),
+            info.name, 34, UITheme.FrostText, TextAnchor.MiddleCenter);
 
         // ── 스킬 설명 ─────────────────────────────────────────────────────
         MakeText(card.transform, "Skills",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, -82), new Vector2(430, 135),
-            info.skills, 25, UITheme.MutedText, TextAnchor.MiddleCenter);
+            new Vector2(102f, 5f), new Vector2(242, 150),
+            info.skills, 22, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── HP 표시 ───────────────────────────────────────────────────────
         MakeText(card.transform, "HP",
@@ -167,7 +202,7 @@ public class StageSelectScreen : MonoBehaviour
 
         // ── 시작 버튼 ─────────────────────────────────────────────────────
         var startBtn = MakeButton(card.transform, "StartBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 50), new Vector2(430, 84));
+            new Vector2(0.5f, 0f), new Vector2(0, 54), new Vector2(430, 94));
         SetBtnStyle(startBtn, $"스테이지 {stage} 시작", info.color);
         int s = stage; // closure capture
         startBtn.onClick.AddListener(() => StartFromStage(s));

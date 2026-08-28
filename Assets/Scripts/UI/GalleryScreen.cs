@@ -192,7 +192,7 @@ public class GalleryScreen : MonoBehaviour
         }
 
         var closeBtn = MakeButton(stageSelectPanel.transform, "CloseBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(230, 62));
+            new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(230, 78));
         SetBtnStyle(closeBtn, "닫기", new Color(0.28f, 0.28f, 0.33f));
         closeBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
     }
@@ -264,7 +264,7 @@ public class GalleryScreen : MonoBehaviour
 
         // 뒤로 버튼
         var backBtn = MakeButton(detailPanel.transform, "BackBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 28), new Vector2(230, 62));
+            new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(230, 78));
         SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
         backBtn.onClick.AddListener(() =>
         {

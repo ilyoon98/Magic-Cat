@@ -14,6 +14,7 @@ using UnityEngine;
 public static class UnitSpriteCache
 {
     private static Sprite _circleSprite;
+    private static Sprite _playerTokenSprite;
     private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
 
     public static Sprite CircleSprite
@@ -22,6 +23,15 @@ public static class UnitSpriteCache
         {
             if (_circleSprite == null) _circleSprite = CreateCircle();
             return _circleSprite;
+        }
+    }
+
+    public static Sprite PlayerTokenSprite
+    {
+        get
+        {
+            if (_playerTokenSprite == null) _playerTokenSprite = CreateHexToken();
+            return _playerTokenSprite;
         }
     }
 
@@ -94,6 +104,121 @@ public static class UnitSpriteCache
         return null;
     }
 
+    /// <summary>
+    /// 세로 전신 초상화를 한 칸짜리 보드 토큰에 맞는 상반신 크롭으로 변환한다.
+    /// 원본 텍스처를 복사하거나 수정하지 않으며 HP별 이미지가 빠진 경우 HP3를 사용한다.
+    /// </summary>
+    public static Sprite LoadPlayerBoardSprite(int stage, int hp)
+    {
+        int safeHp = Mathf.Clamp(hp, 0, 3);
+        string cacheKey = $"PlayerBoard/Stage{stage}_HP{safeHp}";
+        if (SpriteCache.TryGetValue(cacheKey, out Sprite cached) && cached != null)
+            return cached;
+
+        // 보드 전용 유닛 이미지가 추가되면 별도 크롭 없이 가장 먼저 사용한다.
+        Sprite dedicated = LoadSprite($"Units/Player_Stage{stage}");
+        if (dedicated != null)
+        {
+            SpriteCache[cacheKey] = dedicated;
+            return dedicated;
+        }
+
+        string[] portraitPaths =
+        {
+            $"Characters/Stage{stage}_HP{safeHp}",
+            $"Portraits/Stage{stage}_HP{safeHp}",
+            $"Characters/Stage{stage}_HP3",
+            $"Portraits/Stage{stage}_HP3",
+        };
+
+        foreach (string path in portraitPaths)
+        {
+            Sprite source = Resources.Load<Sprite>(path);
+            if (source == null || source.texture == null) continue;
+
+            Texture2D texture = source.texture;
+            // Unity의 Rect 원점은 좌하단. 전신 이미지 상단 60%를 사용해 얼굴과 상체를 강조한다.
+            var crop = new Rect(
+                texture.width * 0.14f,
+                texture.height * 0.38f,
+                texture.width * 0.72f,
+                texture.height * 0.60f);
+            Sprite boardSprite = Sprite.Create(
+                texture, crop, new Vector2(0.5f, 0.5f), crop.height,
+                0u, SpriteMeshType.FullRect);
+            boardSprite.name = $"Stage{stage}_PlayerBoard_HP{safeHp}";
+            SpriteCache[cacheKey] = boardSprite;
+            return boardSprite;
+        }
+
+        return null;
+    }
+
+    /// <summary>플레이어를 검은 외곽선이 있는 육각 초상 토큰으로 구성한다.</summary>
+    public static void ConfigurePlayerBoardVisual(GameObject playerObject, int stage, int hp)
+    {
+        if (playerObject == null) return;
+
+        var renderer = playerObject.GetComponent<SpriteRenderer>();
+        if (renderer == null) renderer = playerObject.AddComponent<SpriteRenderer>();
+
+        Sprite portrait = LoadPlayerBoardSprite(stage, hp);
+        bool hasPortrait = portrait != null;
+        Color accent = GetPlayerAccent(stage);
+
+        renderer.sprite = hasPortrait ? portrait : PlayerTokenSprite;
+        renderer.color = hasPortrait ? Color.white : accent;
+        renderer.sortingOrder = 5;
+        renderer.maskInteraction = hasPortrait
+            ? SpriteMaskInteraction.VisibleInsideMask
+            : SpriteMaskInteraction.None;
+        playerObject.transform.localScale = Vector3.one * (hasPortrait ? 1.02f : 0.82f);
+
+        Transform outlineTransform = playerObject.transform.Find("PlayerTokenOutline");
+        if (outlineTransform == null)
+        {
+            var outlineObject = new GameObject("PlayerTokenOutline");
+            outlineObject.transform.SetParent(playerObject.transform, false);
+            outlineTransform = outlineObject.transform;
+            outlineObject.AddComponent<SpriteRenderer>();
+        }
+
+        outlineTransform.localPosition = Vector3.zero;
+        outlineTransform.localRotation = Quaternion.identity;
+        outlineTransform.localScale = Vector3.one * 1.14f;
+        var outlineRenderer = outlineTransform.GetComponent<SpriteRenderer>();
+        outlineRenderer.sprite = PlayerTokenSprite;
+        outlineRenderer.color = new Color(0.015f, 0.02f, 0.025f, 1f);
+        outlineRenderer.sortingOrder = 4;
+        outlineRenderer.maskInteraction = SpriteMaskInteraction.None;
+
+        Transform maskTransform = playerObject.transform.Find("PlayerPortraitMask");
+        if (maskTransform == null)
+        {
+            var maskObject = new GameObject("PlayerPortraitMask");
+            maskObject.transform.SetParent(playerObject.transform, false);
+            maskTransform = maskObject.transform;
+            maskObject.AddComponent<SpriteMask>();
+        }
+
+        maskTransform.localPosition = Vector3.zero;
+        maskTransform.localRotation = Quaternion.identity;
+        maskTransform.localScale = Vector3.one;
+        var mask = maskTransform.GetComponent<SpriteMask>();
+        mask.sprite = PlayerTokenSprite;
+        mask.isCustomRangeActive = true;
+        mask.frontSortingOrder = 5;
+        mask.backSortingOrder = 5;
+        maskTransform.gameObject.SetActive(hasPortrait);
+    }
+
+    public static Color GetPlayerAccent(int stage) => stage switch
+    {
+        2 => new Color(0.70f, 0.35f, 1.00f),
+        3 => new Color(0.95f, 0.85f, 0.30f),
+        _ => new Color(0.35f, 0.65f, 1.00f),
+    };
+
     // ── 런타임 생성 원형 스프라이트 ─────────────────────────────────────────
 
     private static Sprite CreateCircle()
@@ -112,6 +237,46 @@ public static class UnitSpriteCache
         tex.SetPixels(pixels);
         tex.Apply();
         // 원형은 ppu = size → 1 world unit 크기
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    private static Sprite CreateHexToken()
+    {
+        const int size = 96;
+        var tex = new Texture2D(size, size) { filterMode = FilterMode.Bilinear };
+        var pixels = new Color[size * size];
+        Vector2[] vertices =
+        {
+            new Vector2(size * 0.50f, size * 0.02f),
+            new Vector2(size * 0.94f, size * 0.25f),
+            new Vector2(size * 0.94f, size * 0.75f),
+            new Vector2(size * 0.50f, size * 0.98f),
+            new Vector2(size * 0.06f, size * 0.75f),
+            new Vector2(size * 0.06f, size * 0.25f),
+        };
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                bool inside = true;
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Vector2 a = vertices[i];
+                    Vector2 b = vertices[(i + 1) % vertices.Length];
+                    if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) < 0f)
+                    {
+                        inside = false;
+                        break;
+                    }
+                }
+                pixels[y * size + x] = inside ? Color.white : Color.clear;
+            }
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply();
         return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
     }
 }

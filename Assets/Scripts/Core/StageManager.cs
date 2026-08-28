@@ -304,26 +304,9 @@ public class StageManager : MonoBehaviour
             Destroy(oldPlayer.gameObject);
         }
 
-        var (_, _, color) = StageCharacters[stage - 1];
-
         // 새 플레이어 오브젝트 생성
         var go = new GameObject("Player");
         var sr = go.AddComponent<SpriteRenderer>();
-
-        // 전용 유닛 이미지 우선, 없으면 사용자가 보관한 Portraits HP3 이미지 사용
-        Sprite playerSp = UnitSpriteCache.LoadPlayerSprite(stage, 3);
-        if (playerSp != null)
-        {
-            sr.sprite = playerSp;
-            sr.color  = Color.white;
-            go.transform.localScale = Vector3.one * 1.08f;
-        }
-        else
-        {
-            sr.sprite = UnitSpriteCache.CircleSprite;
-            sr.color  = color;
-            go.transform.localScale = Vector3.one * 0.72f;
-        }
         sr.sortingOrder = 5;
 
         PlayerUnit newPlayer = stage switch

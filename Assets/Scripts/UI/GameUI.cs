@@ -372,7 +372,7 @@ public class GameUI : MonoBehaviour
         // ── 계속하기 버튼
         var resumeBtn = MakeButton(card.transform, "ResumeBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 92f), new Vector2(420f, 68f),
+            new Vector2(0f, 105f), new Vector2(420f, 80f),
             new Color(0.15f, 0.55f, 0.95f));
         resumeBtn.GetComponentInChildren<Text>().text = "계속하기";
         resumeBtn.GetComponentInChildren<Text>().fontSize = 29;
@@ -381,7 +381,7 @@ public class GameUI : MonoBehaviour
         // ── 화면/사운드 설정 버튼
         var settingsBtn = MakeButton(card.transform, "SettingsBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 10f), new Vector2(420f, 68f),
+            new Vector2(0f, 15f), new Vector2(420f, 80f),
             new Color(0.24f, 0.48f, 0.56f));
         settingsBtn.GetComponentInChildren<Text>().text = "화면과 사운드";
         settingsBtn.GetComponentInChildren<Text>().fontSize = 27;
@@ -390,7 +390,7 @@ public class GameUI : MonoBehaviour
         // ── 스테이지 선택 버튼
         var selectBtn = MakeButton(card.transform, "SelectBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -72f), new Vector2(420f, 68f),
+            new Vector2(0f, -75f), new Vector2(420f, 80f),
             new Color(0.22f, 0.28f, 0.40f));
         selectBtn.GetComponentInChildren<Text>().text = "스테이지 선택";
         selectBtn.GetComponentInChildren<Text>().fontSize = 27;
@@ -399,7 +399,7 @@ public class GameUI : MonoBehaviour
         // ── 타이틀로 버튼
         var titleBtn = MakeButton(card.transform, "TitleBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -154f), new Vector2(420f, 68f),
+            new Vector2(0f, -165f), new Vector2(420f, 80f),
             new Color(0.32f, 0.25f, 0.34f));
         titleBtn.GetComponentInChildren<Text>().text = "타이틀로 돌아가기";
         titleBtn.GetComponentInChildren<Text>().fontSize = 27;
@@ -757,7 +757,7 @@ public static class UITheme
         if (loaded) return;
         loaded = true;
         panelSprite     = Resources.Load<Sprite>("UI/Generated/PanelFrame");
-        buttonSprite    = Resources.Load<Sprite>("UI/Generated/ButtonFrame");
+        buttonSprite    = CreateTrimmedButtonSprite(Resources.Load<Sprite>("UI/Generated/ButtonFrame"));
         skillSlotSprite = Resources.Load<Sprite>("UI/Generated/SkillSlotFrame");
         bodyFont        = Resources.Load<Font>("Fonts/NanumGothic-Regular");
         strongFont      = Resources.Load<Font>("Fonts/NanumGothic-Bold");
@@ -827,8 +827,33 @@ public static class UITheme
 
         image.sprite = buttonSprite;
         image.type = Image.Type.Sliced;
-        image.pixelsPerUnitMultiplier = 6f;
+        image.pixelsPerUnitMultiplier = 4f;
         SetButtonAccent(image, accent);
+    }
+
+    /// <summary>
+    /// ButtonFrame 원본은 위아래에 큰 투명 여백이 있어 얇은 버튼에서 장식이 눌려 보인다.
+    /// 원본 에셋은 보존하고 실제 장식 영역에 가까운 런타임 Sprite를 만들어 모든 화면이
+    /// 같은 비율의 프레임을 사용하게 한다.
+    /// </summary>
+    private static Sprite CreateTrimmedButtonSprite(Sprite source)
+    {
+        if (source == null || source.texture == null) return source;
+
+        Texture2D texture = source.texture;
+        float trimY = texture.height * 0.125f;
+        var rect = new Rect(0f, trimY, texture.width, texture.height - trimY * 2f);
+        var border = new Vector4(
+            Mathf.Min(300f, rect.width * 0.22f),
+            Mathf.Min(68f, rect.height * 0.22f),
+            Mathf.Min(300f, rect.width * 0.22f),
+            Mathf.Min(68f, rect.height * 0.22f));
+
+        Sprite trimmed = Sprite.Create(
+            texture, rect, new Vector2(0.5f, 0.5f),
+            source.pixelsPerUnit, 0u, SpriteMeshType.FullRect, border);
+        trimmed.name = source.name + "_RuntimeTrimmed";
+        return trimmed;
     }
 
     public static void SetButtonAccent(Image image, Color accent)

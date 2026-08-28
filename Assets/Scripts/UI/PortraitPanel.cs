@@ -14,7 +14,7 @@ public class PortraitPanel : MonoBehaviour
     // ── 상단 바에 주입되는 텍스트 ─────────────────────────────────────────
     private Text stageText;
     private Text charNameText;
-    private Text hpText;
+    private readonly Image[] hpHearts = new Image[3];
     private Text statusText;
 
     // ── 스킬 아이콘 시스템 ────────────────────────────────────────────────
@@ -95,10 +95,8 @@ public class PortraitPanel : MonoBehaviour
         // 구분선
         MakeDivider(root.transform, 0.445f);
 
-        // HP 하트 (35~65%)
-        hpText = MakeTopText(root.transform, "HP",
-            new Vector2(0.455f, 0f), new Vector2(0.70f, 1f),
-            "♥♥♥", 50, new Color(0.4f, 1f, 0.5f));
+        // HP는 텍스트 문자열 대신 한눈에 읽히는 아이콘 플레이트로 표시한다.
+        BuildHpDisplay(root.transform);
 
         // 구분선
         MakeDivider(root.transform, 0.705f);
@@ -118,6 +116,40 @@ public class PortraitPanel : MonoBehaviour
         rt.anchorMax = new Vector2(anchorX + 0.003f, 0.85f);
         rt.offsetMin = rt.offsetMax = Vector2.zero;
         go.AddComponent<Image>().color = new Color(0.4f, 0.5f, 0.7f, 0.45f);
+    }
+
+    private void BuildHpDisplay(Transform parent)
+    {
+        var plate = new GameObject("HpPlate");
+        plate.transform.SetParent(parent, false);
+        var plateRt = plate.AddComponent<RectTransform>();
+        plateRt.anchorMin = new Vector2(0.455f, 0.13f);
+        plateRt.anchorMax = new Vector2(0.70f, 0.87f);
+        plateRt.offsetMin = new Vector2(7f, 0f);
+        plateRt.offsetMax = new Vector2(-7f, 0f);
+        plate.AddComponent<Image>().color = new Color(0.035f, 0.09f, 0.105f, 0.96f);
+
+        MakeTopText(plate.transform, "HpLabel",
+            new Vector2(0.02f, 0f), new Vector2(0.25f, 1f),
+            "HP", 18, UITheme.MutedText);
+
+        Sprite heartSprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HeartPickup");
+        for (int i = 0; i < hpHearts.Length; i++)
+        {
+            var heartGo = new GameObject($"Heart{i + 1}");
+            heartGo.transform.SetParent(plate.transform, false);
+            var heartRt = heartGo.AddComponent<RectTransform>();
+            float left = 0.27f + i * 0.235f;
+            heartRt.anchorMin = new Vector2(left, 0.12f);
+            heartRt.anchorMax = new Vector2(left + 0.205f, 0.88f);
+            heartRt.offsetMin = heartRt.offsetMax = Vector2.zero;
+
+            var heart = heartGo.AddComponent<Image>();
+            heart.sprite = heartSprite;
+            heart.preserveAspect = true;
+            heart.color = Color.white;
+            hpHearts[i] = heart;
+        }
     }
 
     // ── 좌하단 스킬 바 ────────────────────────────────────────────────────
@@ -505,16 +537,18 @@ public class PortraitPanel : MonoBehaviour
         if (stageText != null)
             stageText.text = $"STAGE {currentStage}";
 
-        // HP 하트
-        if (hpText != null)
+        // HP 아이콘: 잃은 체력은 낮은 명도와 투명도로 남겨 최대 체력도 함께 보인다.
+        for (int i = 0; i < hpHearts.Length; i++)
         {
-            string hearts = "";
-            for (int i = 0; i < player.maxHp; i++)
-                hearts += i < player.currentHp ? "♥" : "♡";
-            hpText.text  = hearts;
-            hpText.color = player.currentHp <= 1
-                ? new Color(1f, 0.3f, 0.3f)
-                : new Color(0.4f, 1f, 0.5f);
+            if (hpHearts[i] == null) continue;
+            bool withinMax = i < player.maxHp;
+            bool filled = i < player.currentHp;
+            hpHearts[i].gameObject.SetActive(withinMax);
+            if (!withinMax) continue;
+
+            hpHearts[i].color = filled
+                ? (player.currentHp <= 1 ? new Color(1f, 0.58f, 0.58f, 1f) : Color.white)
+                : new Color(0.18f, 0.26f, 0.28f, 0.48f);
         }
 
         ApplyHpPortrait(player.currentHp);

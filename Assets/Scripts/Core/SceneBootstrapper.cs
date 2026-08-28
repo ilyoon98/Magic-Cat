@@ -159,23 +159,9 @@ public class SceneBootstrapper : MonoBehaviour
     // ── 4. 유닛 배치 ──────────────────────────────────────────────────────
     private void SetupTestEntities()
     {
-        // 플레이어 (전용 유닛 이미지 → Portraits HP 이미지 순, 없으면 원형 폴백)
+        // 플레이어 (Portraits 이미지를 검은 외곽선 육각 토큰으로 표시)
         var playerGo = new GameObject("Player");
         var sr = playerGo.AddComponent<SpriteRenderer>();
-        Sprite initSp = UnitSpriteCache.LoadPlayerSprite(1, 3);
-        if (initSp != null)
-        {
-            sr.sprite = initSp;
-            sr.color  = Color.white;
-            // ppu = 이미지 높이로 자동 계산되므로 별도 scale 불필요
-            playerGo.transform.localScale = Vector3.one * 1.08f;
-        }
-        else
-        {
-            sr.sprite = UnitSpriteCache.CircleSprite;
-            sr.color  = new Color(0.35f, 0.65f, 1f);
-            playerGo.transform.localScale = Vector3.one * 0.72f;
-        }
         sr.sortingOrder = 5;
         var player = playerGo.AddComponent<ElementalPlayerUnit>();
         player.SetVisualStage(1);
