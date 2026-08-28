@@ -85,7 +85,8 @@ public class SceneBootstrapper : MonoBehaviour
         var inner = new GameObject("Inner");
         inner.transform.SetParent(go.transform);
         inner.transform.localPosition = Vector3.zero;
-        inner.transform.localScale    = Vector3.one * 0.86f;
+        // 보드 크기는 유지하면서 타일 사이의 빈 틈만 줄여 셀 자체가 더 크게 읽히게 한다.
+        inner.transform.localScale    = Vector3.one * 0.92f;
 
         var innerSr = inner.AddComponent<SpriteRenderer>();
         innerSr.sprite     = squareSprite;
@@ -96,7 +97,7 @@ public class SceneBootstrapper : MonoBehaviour
         var highlight = new GameObject("Highlight");
         highlight.transform.SetParent(go.transform);
         highlight.transform.localPosition = Vector3.zero;
-        highlight.transform.localScale    = Vector3.one * 0.82f;
+        highlight.transform.localScale    = Vector3.one * 0.88f;
 
         var highlightSr = highlight.AddComponent<SpriteRenderer>();
         highlightSr.sprite       = squareSprite;

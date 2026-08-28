@@ -82,7 +82,7 @@ public class PortraitPanel : MonoBehaviour
         // STAGE X (왼쪽 15%)
         stageText = MakeTopText(root.transform, "Stage",
             new Vector2(0f, 0f), new Vector2(0.20f, 1f),
-            "STAGE 1", 27, new Color(0.65f, 0.82f, 1f));
+            "STAGE 1", 30, new Color(0.65f, 0.82f, 1f));
 
         // 구분선
         MakeDivider(root.transform, 0.205f);
@@ -90,7 +90,7 @@ public class PortraitPanel : MonoBehaviour
         // 캐릭터 이름 (15~35%)
         charNameText = MakeTopText(root.transform, "CharName",
             new Vector2(0.215f, 0f), new Vector2(0.44f, 1f),
-            "원소마법사", 27, Color.white);
+            "원소마법사", 30, Color.white);
 
         // 구분선
         MakeDivider(root.transform, 0.445f);
@@ -104,7 +104,7 @@ public class PortraitPanel : MonoBehaviour
         // 원소/모드 상태 (65~100%)
         statusText = MakeTopText(root.transform, "Status",
             new Vector2(0.715f, 0f), new Vector2(1.00f, 1f),
-            "🔥 불", 25, new Color(1f, 0.65f, 0.3f));
+            "🔥 불", 28, new Color(1f, 0.65f, 0.3f));
     }
 
     private void MakeDivider(Transform parent, float anchorX)
@@ -129,7 +129,7 @@ public class PortraitPanel : MonoBehaviour
         plateRt.offsetMax = new Vector2(-7f, 0f);
         MakeTopText(plate.transform, "HpLabel",
             new Vector2(0.02f, 0f), new Vector2(0.25f, 1f),
-            "HP", 18, UITheme.MutedText);
+            "HP", 20, UITheme.MutedText);
 
         Sprite heartSprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HeartPickup");
         for (int i = 0; i < hpHearts.Length; i++)

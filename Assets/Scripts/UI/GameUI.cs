@@ -80,7 +80,7 @@ public class GameUI : MonoBehaviour
         // ━━━ 상단 바: 전체 너비. PortraitPanel이 좌측 42%를 채움 ━━━━━━━━━━
         var topPanel = MakePanel(canvas.transform, "TopPanel",
             new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(0f, -42f), new Vector2(0f, 84f),
+            new Vector2(0f, -48f), new Vector2(0f, 96f),
             new Color(0f, 0f, 0f, 0.62f));
 
         // ━━━ 캐릭터 정보 패널 (사이드바 없음 — 상단 바 + 우측 초상화 + 좌하단 스킬 바) ━━━━━━━━━━
@@ -92,7 +92,7 @@ public class GameUI : MonoBehaviour
         // 턴 표시 (상단 바 우측 58%)
         turnText = MakeText(topPanel.transform, "TurnText",
             new Vector2(0.42f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
-            "플레이어 턴", 34, Color.white, TextAnchor.MiddleCenter);
+            "플레이어 턴", 38, Color.white, TextAnchor.MiddleCenter);
 
         // ━━━ 하단: 행동 현황 패널 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var actionPanel = MakePanel(canvas.transform, "ActionPanel",
@@ -146,16 +146,16 @@ public class GameUI : MonoBehaviour
         // ━━━ 우상단: 메뉴 버튼 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var menuBtn = MakeButton(canvas.transform, "MenuBtn",
             new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-108f, -42f), new Vector2(196f, 72f),
+            new Vector2(-118f, -48f), new Vector2(216f, 82f),
             new Color(0.22f, 0.22f, 0.28f));
         menuBtn.GetComponentInChildren<Text>().text = "≡ 메뉴";
-        menuBtn.GetComponentInChildren<Text>().fontSize = 28;
+        menuBtn.GetComponentInChildren<Text>().fontSize = 31;
         menuBtn.onClick.AddListener(OpenMenu);
 
         // ━━━ 중앙: 이벤트 알림 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var notifyPanelImage = MakePanel(canvas.transform, "NotifyPanel",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -126f), new Vector2(640f, 86f),
+            new Vector2(0f, -148f), new Vector2(680f, 90f),
             new Color(0.04f, 0.05f, 0.10f, 0.94f));
         MakeHudAccent(notifyPanelImage.transform, "NotifyAccent", new Color(1f, 0.64f, 0.24f));
         notifyPanel = notifyPanelImage.gameObject;
