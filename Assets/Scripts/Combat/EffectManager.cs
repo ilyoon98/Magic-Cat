@@ -9,6 +9,17 @@ using UnityEditor;
 /// </summary>
 public class EffectManager : MonoBehaviour
 {
+    public enum EnemyAttackVisual
+    {
+        Generic,
+        GoblinSlash,
+        ShadowClaw,
+        StarMothPrism,
+        DoppelgangerBeam,
+        GolemQuake,
+        CentaurusCharge
+    }
+
     private enum FallbackFxStyle
     {
         Attack, Critical, Explosion, Heal,
@@ -133,6 +144,87 @@ public class EffectManager : MonoBehaviour
 
     public void PlayArcaneImpact(Vector3 pos, bool echo) =>
         Spawn(null, pos, echo ? FallbackFxStyle.EchoImpact : FallbackFxStyle.ArcaneImpact);
+
+    /// <summary>
+    /// 적 종류를 실루엣과 색만으로도 구분할 수 있는 공격 전조/궤적.
+    /// 실제 명중 피드백은 Unit.TakeDamage가 담당하므로 여기서는 피격 파티클을 중복 재생하지 않는다.
+    /// </summary>
+    public void PlayEnemyAttackVisual(EnemyAttackVisual visual, Vector3 from, Vector3 to)
+    {
+        switch (visual)
+        {
+            case EnemyAttackVisual.GoblinSlash:
+                StartCoroutine(AnimateAttackStreak(from, to, new Color(1f, 0.58f, 0.14f, 0.95f), false));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0.03f, 0.09f),
+                    new Color(1f, 0.90f, 0.42f, 0.68f), false, 0.035f));
+                break;
+            case EnemyAttackVisual.ShadowClaw:
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.05f, 0.10f),
+                    new Color(0.76f, 0.24f, 1f, 0.92f), false, 0f));
+                StartCoroutine(AnimateOffsetStreak(from, to, Vector2.zero,
+                    new Color(0.30f, 0.04f, 0.48f, 0.92f), false, 0.028f));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0.05f, -0.10f),
+                    new Color(0.92f, 0.60f, 1f, 0.78f), false, 0.056f));
+                break;
+            case EnemyAttackVisual.StarMothPrism:
+                StartCoroutine(AnimatePrismBeam(from, to));
+                break;
+            case EnemyAttackVisual.DoppelgangerBeam:
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.035f, 0f),
+                    new Color(0.74f, 0.24f, 1f, 0.92f), true, 0f));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0.035f, 0f),
+                    new Color(0.30f, 0.86f, 1f, 0.78f), false, 0.045f));
+                StartCoroutine(AnimateImpactAccent(to, new Color(0.70f, 0.28f, 1f), 0.94f, false));
+                break;
+            case EnemyAttackVisual.GolemQuake:
+                StartCoroutine(AnimateGroundQuake(from, to));
+                break;
+            case EnemyAttackVisual.CentaurusCharge:
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, 0.08f),
+                    new Color(1f, 0.78f, 0.24f, 0.96f), true, 0f));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, -0.08f),
+                    new Color(0.92f, 0.24f, 0.10f, 0.72f), true, 0.025f));
+                break;
+            default:
+                StartCoroutine(AnimateAttackStreak(from, to, new Color(1f, 0.42f, 0.18f, 0.88f), false));
+                break;
+        }
+    }
+
+    private IEnumerator AnimateOffsetStreak(Vector3 from, Vector3 to, Vector2 offset,
+        Color color, bool heavy, float delay)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        Vector3 worldOffset = new Vector3(offset.x, offset.y, 0f);
+        yield return AnimateAttackStreak(from + worldOffset, to + worldOffset, color, heavy);
+    }
+
+    private IEnumerator AnimatePrismBeam(Vector3 from, Vector3 to)
+    {
+        Color[] colors =
+        {
+            new Color(0.34f, 1f, 0.92f, 0.90f),
+            new Color(1f, 0.84f, 0.26f, 0.82f),
+            new Color(0.56f, 0.48f, 1f, 0.72f)
+        };
+        float[] offsets = { 0.07f, 0f, -0.07f };
+        for (int i = 0; i < colors.Length; i++)
+        {
+            Vector3 offset = new Vector3(0f, offsets[i], 0f);
+            StartCoroutine(AnimateAttackStreak(from + offset, to + offset, colors[i], i == 1));
+        }
+        StartCoroutine(AnimateImpactAccent(to, new Color(0.62f, 1f, 0.88f), 0.92f, false));
+        yield return null;
+    }
+
+    private IEnumerator AnimateGroundQuake(Vector3 from, Vector3 to)
+    {
+        Vector3 center = Vector3.Lerp(from, to, 0.62f);
+        StartCoroutine(AnimateImpactAccent(center, new Color(0.86f, 0.56f, 0.22f), 1.42f, false));
+        yield return new WaitForSeconds(0.045f);
+        StartCoroutine(AnimateImpactAccent(to, new Color(1f, 0.78f, 0.32f), 1.08f, false));
+        StartCoroutine(AnimateAttackStreak(from, to, new Color(0.42f, 0.22f, 0.08f, 0.78f), true));
+    }
 
     private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
     {

@@ -68,6 +68,12 @@ public class GolemUnit : EnemyUnit
         ClearAoeDanger();
         GameUI.Instance?.ShowNotify($"💀 {name} 광역 공격!", 1.2f);
 
+        Vector3 quakeTarget = IsInAoeRange(player.GridPos)
+            ? player.transform.position
+            : transform.position + Vector3.down * 0.8f;
+        EffectManager.Instance?.PlayEnemyAttackVisual(
+            EffectManager.EnemyAttackVisual.GolemQuake, transform.position, quakeTarget);
+
         // ① 플레이어 피해
         if (IsInAoeRange(player.GridPos))
         {

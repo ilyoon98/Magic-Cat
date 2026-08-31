@@ -424,6 +424,15 @@ public class EnemyUnit : Unit
         // SmallSlime은 Slime의 분열체이고 별도 패배 원화/갤러리 슬롯이 없다.
         // 분열체에게 쓰러져도 부모 계열 기록으로 귀속시켜 해금 키와 이미지를 맞춘다.
         GameManager.LastKillerName = killerKey == "SmallSlime" ? "Slime" : killerKey;
+        if (target != null)
+        {
+            EffectManager.EnemyAttackVisual visual = EffectManager.EnemyAttackVisual.Generic;
+            if (this is GoblinUnit) visual = EffectManager.EnemyAttackVisual.GoblinSlash;
+            else if (this is ShadowHandUnit) visual = EffectManager.EnemyAttackVisual.ShadowClaw;
+            else if (this is StarMothUnit) visual = EffectManager.EnemyAttackVisual.StarMothPrism;
+            else if (this is DoppelgangerUnit) visual = EffectManager.EnemyAttackVisual.DoppelgangerBeam;
+            EffectManager.Instance?.PlayEnemyAttackVisual(visual, transform.position, target.transform.position);
+        }
         base.Attack(target);
     }
 

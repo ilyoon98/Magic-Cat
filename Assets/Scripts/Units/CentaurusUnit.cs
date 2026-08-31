@@ -153,6 +153,13 @@ public class CentaurusUnit : EnemyUnit
 
         GameUI.Instance?.ShowNotify($"⚡ {name} 돌진!", 1.0f);
 
+        Vector3 chargeEnd = chargePath.Count > 0
+            ? BoardManager.Instance.GridToWorld(chargePath[chargePath.Count - 1])
+            : BoardManager.Instance.GridToWorld(GridPos + chargeDir);
+        if (hitPlayer) chargeEnd = player.transform.position;
+        EffectManager.Instance?.PlayEnemyAttackVisual(
+            EffectManager.EnemyAttackVisual.CentaurusCharge, transform.position, chargeEnd);
+
         bool        finalHitPlayer = hitPlayer;
         FloorObject finalWaterObj  = waterObj;
         PlayerUnit  capturedPlayer = player;
