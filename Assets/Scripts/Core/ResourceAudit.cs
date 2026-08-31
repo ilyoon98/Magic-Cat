@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 스테이지 1/2의 핵심 시각 리소스가 빌드에 포함됐는지 시작 시 한 번만 확인한다.
+/// 스테이지 1~3의 핵심 시각 리소스가 빌드에 포함됐는지 시작 시 한 번만 확인한다.
 /// 사용자가 작업 중 별도로 보관하는 Portraits/Defeat/Stage 원화는 검사 대상에서 제외한다.
 /// </summary>
 public static class ResourceAudit
@@ -21,15 +21,19 @@ public static class ResourceAudit
         "Tiles/Stage1/Floor_EnchantedForest",
         "Tiles/Stage2/Floor_QuietMoonstone",
         "Tiles/Stage2/Floor_MoonlitTemple",
+        "Tiles/Stage3/Floor_QuietObservatory",
 
         "FloorObjects/Generated/HeartPickup",
         "FloorObjects/Generated/Trap_Stage1",
         "FloorObjects/Generated/Trap_Stage2",
+        "FloorObjects/Generated/Trap_Stage3",
 
         "SkillIcons/Stage1_Q",
         "SkillIcons/Stage1_E",
         "SkillIcons/Stage2_Q",
         "SkillIcons/Stage2_E",
+        "SkillIcons/Stage3_Q",
+        "SkillIcons/Stage3_E",
 
         "Units/Player_Stage1",
         "Units/Player_Stage2",
@@ -45,6 +49,7 @@ public static class ResourceAudit
         "Stage/Background_2",
         "Stage/StageClear_2",
         "Stage/StageClear_Character_2",
+        "Stage/Background_3",
 
         "Units/Generated/Goblin_Stage1",
         "Units/Generated/Orc_Stage1",
@@ -54,6 +59,9 @@ public static class ResourceAudit
         "Units/Generated/Golem_Stage2",
         "Units/Generated/Eyeball_Stage2",
         "Units/Generated/ShadowHand_Stage2",
+        "Units/Stage3/StarMoth",
+        "Units/Stage3/Doppelganger",
+        "Units/Stage3/Archmage",
     };
 
     public static void RunOnce()
@@ -70,12 +78,12 @@ public static class ResourceAudit
 
         if (missing.Count == 0)
         {
-            Debug.Log($"[ResourceAudit] 스테이지 1/2 핵심 리소스 {CriticalPaths.Length}개 확인 완료");
+            Debug.Log($"[ResourceAudit] 스테이지 1~3 핵심 리소스 {CriticalPaths.Length}개 확인 완료");
             return;
         }
 
         Debug.LogWarning(
-            $"[ResourceAudit] 스테이지 1/2 핵심 리소스 {missing.Count}개가 없습니다:\n - " +
+            $"[ResourceAudit] 스테이지 1~3 핵심 리소스 {missing.Count}개가 없습니다:\n - " +
             string.Join("\n - ", missing));
     }
 }

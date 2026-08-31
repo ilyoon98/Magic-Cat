@@ -170,6 +170,7 @@ public class Tile : MonoBehaviour
         {
             1 => "Tiles/Stage1/Floor_QuietForest",
             2 => "Tiles/Stage2/Floor_QuietMoonstone",
+            3 => "Tiles/Stage3/Floor_QuietObservatory",
             _ => null
         };
 
