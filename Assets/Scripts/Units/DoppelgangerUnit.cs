@@ -167,6 +167,17 @@ public class DoppelgangerUnit : EnemyUnit
         transform.localScale = startScale;
     }
 
+    public override void PlaceOnBoard(Vector2Int pos)
+    {
+        base.PlaceOnBoard(pos);
+
+        Transform shadow = transform.Find("DoppelgangerShadowForm");
+        var rootRenderer = GetComponent<SpriteRenderer>();
+        var shadowRenderer = shadow != null ? shadow.GetComponent<SpriteRenderer>() : null;
+        if (rootRenderer != null && shadowRenderer != null)
+            shadowRenderer.flipX = rootRenderer.flipX;
+    }
+
     /// <summary>
     /// TeleportRange 내에서 플레이어와 같은 행/열이면서 시야가 트인(벽 없음) 빈 칸을 찾는다.
     /// 여러 후보 중 현재 위치에서 가장 가까운 칸을 선택한다.
