@@ -208,7 +208,9 @@
 - 플레이어는 완성된 성인 학자가 아니라 16~17세 정도의 천재 소년이다. 천문대에 틀어박혀 책과 별 관찰에 몰두해 수면 부족이며, 피폐하고 어리버리한 집돌이 성격으로 잡는다.
 - 4차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v4_Prodigy.png`다. 조금 긴 헝클어진 머리, 비뚤어진 안경, 눈 밑 그늘, 헐렁한 실내용 니트, 바이크 쇼츠와 기존 롱부츠를 사용한다.
 - 작은 마법봉은 변신 마법소년 인상을 주고 1스테이지의 스태프와도 역할이 겹치므로 사용하지 않는다. 마법 매개체는 떠 있는 천문 마법서, 손끝, 공간 고리로 한정한다.
-- 마법봉을 제거한 현재 기준 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v5_Wandless.png`다. 빈손에는 별자리 관측 메모를 들며 무기형 장비는 사용하지 않는다.
+- 마법봉을 제거한 5차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v5_Wandless.png`다. 빈손에는 별자리 관측 메모를 들며 무기형 장비는 사용하지 않는다.
+- 캐릭터 선택과 기본 캐릭터 시트에는 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v6_Standing.png`의 양발이 바닥에 닿은 직립 전신을 기준으로 사용한다. 피곤하고 어리버리한 성격은 살짝 구부정한 자세로 표현한다.
+- 와리자 자세는 기본 초상화와 분리해 이후 갤러리 해금 일러스트 또는 스테이지 3 클리어 일러스트 전용으로 사용한다.
 - 최종 확정 전에는 기존 Portraits 또는 인게임 플레이어 리소스를 교체하지 않는다.
 
 ### 다음 수동 QA
