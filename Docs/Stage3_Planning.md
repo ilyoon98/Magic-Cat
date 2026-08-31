@@ -206,7 +206,9 @@
 - 의상 수정 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v2.png`다. 긴 로브와 긴 바지를 제거하고 허리 길이 학자 조끼, 기능성 바이크 쇼츠, 기존 털 장식 롱부츠를 사용한다.
 - 플레이어 성별은 남성으로 확정했다. 남성 체형과 얼굴을 처음 반영한 3차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v3_Male.png`다.
 - 플레이어는 완성된 성인 학자가 아니라 16~17세 정도의 천재 소년이다. 천문대에 틀어박혀 책과 별 관찰에 몰두해 수면 부족이며, 피폐하고 어리버리한 집돌이 성격으로 잡는다.
-- 현재 기준 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v4_Prodigy.png`다. 조금 긴 헝클어진 머리, 비뚤어진 안경, 눈 밑 그늘, 헐렁한 실내용 니트, 바이크 쇼츠와 기존 롱부츠를 사용한다.
+- 4차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v4_Prodigy.png`다. 조금 긴 헝클어진 머리, 비뚤어진 안경, 눈 밑 그늘, 헐렁한 실내용 니트, 바이크 쇼츠와 기존 롱부츠를 사용한다.
+- 작은 마법봉은 변신 마법소년 인상을 주고 1스테이지의 스태프와도 역할이 겹치므로 사용하지 않는다. 마법 매개체는 떠 있는 천문 마법서, 손끝, 공간 고리로 한정한다.
+- 마법봉을 제거한 현재 기준 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v5_Wandless.png`다. 빈손에는 별자리 관측 메모를 들며 무기형 장비는 사용하지 않는다.
 - 최종 확정 전에는 기존 Portraits 또는 인게임 플레이어 리소스를 교체하지 않는다.
 
 ### 다음 수동 QA
