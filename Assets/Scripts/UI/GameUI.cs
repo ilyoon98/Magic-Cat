@@ -421,7 +421,7 @@ public class GameUI : MonoBehaviour
         bossCastCountText.text = bossCastTurnsLeft.ToString();
         bossCastCountText.color = imminent ? new Color(1f, 0.78f, 0.72f) : UITheme.FrostText;
         bossCastTitleText.text = imminent ? "인형화 파동 · 임박" : "인형화 파동";
-        bossCastStatusText.text = $"발동까지 {bossCastTurnsLeft}턴  ·  주문 취소 {accumulatedDamage}/{cancelDamage}";
+        bossCastStatusText.text = $"노출 시 즉사 · 방패 칸 안전  ·  주문 취소 {accumulatedDamage}/{cancelDamage}";
 
         for (int i = 0; i < bossCastPips.Length; i++)
         {

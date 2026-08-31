@@ -11,11 +11,14 @@ public class Tile : MonoBehaviour
 
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private SpriteRenderer highlightRenderer;
+    private SpriteRenderer waveShelterRenderer;
+    private Transform waveShelterRoot;
     private Sprite defaultSprite;
     private bool usesStageSprite;
     private Color targetHighlightColor = Color.clear;
     private static readonly System.Collections.Generic.Dictionary<int, Sprite> StageSprites =
         new System.Collections.Generic.Dictionary<int, Sprite>();
+    private static Sprite waveShelterSprite;
     private static readonly Color wallColor   = new Color(0.38f, 0.28f, 0.16f); // 땅벽 갈색
     [SerializeField] private Color normalColor = new Color(0.8f, 0.85f, 0.9f);
     [SerializeField] private Color highlightColor = new Color(0.5f, 0.8f, 1f);
@@ -43,16 +46,27 @@ public class Tile : MonoBehaviour
 
     private void Update()
     {
-        if (highlightRenderer == null) return;
+        if (highlightRenderer != null)
+        {
+            Color target = targetHighlightColor;
+            if (CurrentHighlight == HighlightType.Selected)
+                target.a *= 0.88f + Mathf.Sin(Time.time * 5.5f) * 0.12f;
+            else if (CurrentHighlight == HighlightType.Danger)
+                target.a *= 0.68f + (Mathf.Sin(Time.time * 6.2f + GridPos.x * 0.7f + GridPos.y * 0.45f) * 0.5f + 0.5f) * 0.32f;
 
-        Color target = targetHighlightColor;
-        if (CurrentHighlight == HighlightType.Selected)
-            target.a *= 0.88f + Mathf.Sin(Time.time * 5.5f) * 0.12f;
-        else if (CurrentHighlight == HighlightType.Danger)
-            target.a *= 0.68f + (Mathf.Sin(Time.time * 6.2f + GridPos.x * 0.7f + GridPos.y * 0.45f) * 0.5f + 0.5f) * 0.32f;
+            float blend = 1f - Mathf.Exp(-18f * Time.deltaTime);
+            highlightRenderer.color = Color.Lerp(highlightRenderer.color, target, blend);
+        }
 
-        float blend = 1f - Mathf.Exp(-18f * Time.deltaTime);
-        highlightRenderer.color = Color.Lerp(highlightRenderer.color, target, blend);
+        if (IsWaveShelter && waveShelterRenderer != null)
+        {
+            float pulse = 0.86f + (Mathf.Sin(Time.unscaledTime * 4.4f + GridPos.x * 0.5f) * 0.5f + 0.5f) * 0.14f;
+            Color color = waveShelterRenderer.color;
+            color.a = pulse;
+            waveShelterRenderer.color = color;
+            if (waveShelterRoot != null)
+                waveShelterRoot.localScale = Vector3.one * Mathf.Lerp(0.92f, 1.04f, pulse);
+        }
     }
 
     public void Init(Vector2Int pos)
@@ -75,12 +89,75 @@ public class Tile : MonoBehaviour
     /// 이제는 별도 플래그라 어떤 하이라이트가 지나가도 살아남는다.
     /// </summary>
     public bool IsDanger { get; private set; } = false;
+    public bool IsWaveShelter { get; private set; } = false;
 
     /// <summary>공격 예고 설정/해제 — 현재 하이라이트는 건드리지 않고 색만 재계산한다.</summary>
     public void SetDanger(bool danger)
     {
         IsDanger = danger;
         SetHighlight(CurrentHighlight);
+    }
+
+    /// <summary>대마법사 파동이 기둥에 가려지는 안전 칸에만 작은 청록 방패를 표시한다.</summary>
+    public void SetWaveShelter(bool sheltered)
+    {
+        IsWaveShelter = sheltered;
+        EnsureWaveShelterVisual();
+        if (waveShelterRoot != null) waveShelterRoot.gameObject.SetActive(sheltered);
+    }
+
+    private void EnsureWaveShelterVisual()
+    {
+        if (waveShelterRoot != null || !IsWaveShelter) return;
+
+        var root = new GameObject("WaveShelterIndicator");
+        root.transform.SetParent(transform, false);
+        root.transform.localPosition = new Vector3(0.29f, 0.27f, 0f);
+        root.transform.localScale = Vector3.one;
+        waveShelterRoot = root.transform;
+
+        var outlineObject = new GameObject("ShieldOutline");
+        outlineObject.transform.SetParent(root.transform, false);
+        outlineObject.transform.localScale = Vector3.one * 0.30f;
+        var outline = outlineObject.AddComponent<SpriteRenderer>();
+        outline.sprite = GetWaveShelterSprite();
+        outline.color = new Color(0.015f, 0.035f, 0.05f, 0.94f);
+        outline.sortingOrder = 11;
+
+        var shieldObject = new GameObject("ShieldCore");
+        shieldObject.transform.SetParent(root.transform, false);
+        shieldObject.transform.localScale = Vector3.one * 0.23f;
+        waveShelterRenderer = shieldObject.AddComponent<SpriteRenderer>();
+        waveShelterRenderer.sprite = GetWaveShelterSprite();
+        waveShelterRenderer.color = new Color(0.22f, 0.94f, 1f, 0.94f);
+        waveShelterRenderer.sortingOrder = 12;
+    }
+
+    private static Sprite GetWaveShelterSprite()
+    {
+        if (waveShelterSprite != null) return waveShelterSprite;
+
+        const int size = 32;
+        var texture = new Texture2D(size, size) { name = "RuntimeWaveShelterShield" };
+        texture.filterMode = FilterMode.Point;
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float nx = x / (float)(size - 1);
+            float ny = y / (float)(size - 1);
+            float halfWidth = ny < 0.44f
+                ? Mathf.Lerp(0.015f, 0.31f, Mathf.Clamp01((ny - 0.08f) / 0.36f))
+                : Mathf.Lerp(0.31f, 0.36f, (ny - 0.44f) / 0.50f);
+            bool inside = ny >= 0.08f && ny <= 0.94f && Mathf.Abs(nx - 0.5f) <= halfWidth;
+            pixels[y * size + x] = inside ? Color.white : Color.clear;
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        waveShelterSprite = Sprite.Create(texture, new Rect(0, 0, size, size),
+            new Vector2(0.5f, 0.5f), size);
+        waveShelterSprite.name = "RuntimeWaveShelterShieldSprite";
+        return waveShelterSprite;
     }
 
     /// <summary>벽 상태 설정 — true 시 갈색으로 변하고 이동 불가</summary>

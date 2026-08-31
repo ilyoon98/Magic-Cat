@@ -37,6 +37,7 @@ public class ArchmageUnit : EnemyUnit
     private bool isStaggered;
 
     private readonly List<Vector2Int> waveDangerTiles = new List<Vector2Int>();
+    private readonly List<Vector2Int> waveShelterTiles = new List<Vector2Int>();
 
     protected override void Awake() { base.Awake(); }
 
@@ -82,7 +83,7 @@ public class ArchmageUnit : EnemyUnit
 
         SpawnMoths();
         ComputeAndShowDangerZone();
-        ShowAttackIntent(true);
+        ShowAttackIntent(true, true);
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveStart");
         EffectManager.Instance?.PlayBossCharge(transform.position);
         GameUI.Instance?.ShowBossCountdown(
@@ -207,7 +208,12 @@ public class ArchmageUnit : EnemyUnit
 
                 Tile tile = BoardManager.Instance.GetTile(pos);
                 if (tile == null || tile.IsWall) continue; // 기둥 자체는 위험 지역 아님
-                if (!HasLineOfSight(GridPos, pos)) continue; // 기둥 뒤 — 안전 지역
+                if (!HasLineOfSight(GridPos, pos))
+                {
+                    tile.SetWaveShelter(true);
+                    waveShelterTiles.Add(pos);
+                    continue; // 기둥 뒤 — 안전 지역
+                }
 
                 tile.SetDanger(true);
                 waveDangerTiles.Add(pos);
@@ -219,7 +225,10 @@ public class ArchmageUnit : EnemyUnit
     {
         foreach (var pos in waveDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(false);
+        foreach (var pos in waveShelterTiles)
+            BoardManager.Instance.GetTile(pos)?.SetWaveShelter(false);
         waveDangerTiles.Clear();
+        waveShelterTiles.Clear();
         HideAttackIntent();
     }
 
@@ -248,7 +257,9 @@ public class ArchmageUnit : EnemyUnit
         base.RefreshWarning();
         foreach (var pos in waveDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(true);
-        if (isCharging) ShowAttackIntent(true);
+        foreach (var pos in waveShelterTiles)
+            BoardManager.Instance.GetTile(pos)?.SetWaveShelter(true);
+        if (isCharging) ShowAttackIntent(true, true);
     }
 
     protected override void OnDeath()

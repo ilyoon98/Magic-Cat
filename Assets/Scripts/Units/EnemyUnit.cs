@@ -14,7 +14,7 @@ public sealed class CombatIntentIndicator : MonoBehaviour
     private Vector3 basePosition;
     private float phase;
 
-    public static CombatIntentIndicator Create(Transform parent, bool boss)
+    public static CombatIntentIndicator Create(Transform parent, bool boss, int damage, bool instantKill)
     {
         var root = new GameObject("AttackIntentIndicator");
         root.transform.SetParent(parent, false);
@@ -22,7 +22,7 @@ public sealed class CombatIntentIndicator : MonoBehaviour
 
         var ringObject = new GameObject("WarningRing");
         ringObject.transform.SetParent(root.transform, false);
-        ringObject.transform.localScale = Vector3.one * (boss ? 0.62f : 0.52f);
+        ringObject.transform.localScale = Vector3.one * (instantKill ? 0.82f : boss ? 0.72f : 0.62f);
         var ring = ringObject.AddComponent<SpriteRenderer>();
         ring.sprite = UnitSpriteCache.CircleSprite;
         ring.color = boss
@@ -32,7 +32,7 @@ public sealed class CombatIntentIndicator : MonoBehaviour
 
         var centerObject = new GameObject("WarningCenter");
         centerObject.transform.SetParent(root.transform, false);
-        centerObject.transform.localScale = Vector3.one * (boss ? 0.49f : 0.40f);
+        centerObject.transform.localScale = Vector3.one * (instantKill ? 0.68f : boss ? 0.58f : 0.49f);
         var center = centerObject.AddComponent<SpriteRenderer>();
         center.sprite = UnitSpriteCache.CircleSprite;
         center.color = new Color(0.055f, 0.025f, 0.04f, 0.96f);
@@ -42,14 +42,17 @@ public sealed class CombatIntentIndicator : MonoBehaviour
         textObject.transform.SetParent(root.transform, false);
         textObject.transform.localPosition = new Vector3(0f, -0.01f, 0f);
         var text = textObject.AddComponent<TextMesh>();
-        text.text = boss ? "!!" : "!";
+        text.text = instantKill ? "즉사" : boss ? $"!! {damage}" : $"! {damage}";
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
-        text.fontSize = boss ? 72 : 64;
-        text.characterSize = boss ? 0.035f : 0.040f;
+        text.font = UITheme.BodyFont;
+        text.fontSize = instantKill ? 48 : boss ? 54 : 52;
+        text.characterSize = instantKill ? 0.030f : 0.032f;
         text.fontStyle = FontStyle.Bold;
         text.color = boss ? new Color(1f, 0.92f, 0.42f) : Color.white;
-        text.GetComponent<MeshRenderer>().sortingOrder = 16;
+        var textRenderer = text.GetComponent<MeshRenderer>();
+        if (text.font != null) textRenderer.sharedMaterial = text.font.material;
+        textRenderer.sortingOrder = 16;
 
         var indicator = root.AddComponent<CombatIntentIndicator>();
         indicator.ringRenderer = ring;
@@ -277,7 +280,8 @@ public class EnemyUnit : Unit
             BoardManager.Instance.GetTile(pos)?.SetDanger(true);
             warningTiles.Add(pos);
         }
-        ShowAttackIntent(IsBoss || bossCharging);
+        ShowAttackIntent(IsBoss || bossCharging, false,
+            bossCharging ? attackDamage * 2 : attackDamage);
     }
 
     public virtual void ClearWarning()
@@ -290,10 +294,12 @@ public class EnemyUnit : Unit
         HideAttackIntent();
     }
 
-    protected void ShowAttackIntent(bool boss = false)
+    protected void ShowAttackIntent(bool boss = false, bool instantKill = false, int damageOverride = -1)
     {
         if (attackIntentIndicator != null) return;
-        attackIntentIndicator = CombatIntentIndicator.Create(transform, boss || IsBoss);
+        int projectedDamage = damageOverride > 0 ? damageOverride : attackDamage;
+        attackIntentIndicator = CombatIntentIndicator.Create(
+            transform, boss || IsBoss, projectedDamage, instantKill);
 
         if (Time.unscaledTime >= nextIntentSoundTime)
         {
