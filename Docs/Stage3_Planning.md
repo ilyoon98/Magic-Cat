@@ -220,7 +220,7 @@
 
 ### 다음 수동 QA
 
-- Unity 메뉴 `QA/Validate Stage 3 Content`에서 핵심 Sprite 20개 로드 확인
+- Unity 메뉴 `QA/Validate Stage 3 Content`에서 핵심 Sprite 20개, 패배 원화 해상도·화면비, 적 능력치와 맵별 스폰 규칙 확인
 - 실제 입력으로 도플갱어 사선 예고와 다음 턴 발사 타일 일치 확인
 - 기둥 뒤 파동 회피와 누적 3피해 주문 취소 확인
 - 100%, 110%, 125% UI 크기에서 겹침과 클릭 영역 확인
