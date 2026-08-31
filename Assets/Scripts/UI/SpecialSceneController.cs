@@ -32,6 +32,10 @@ public class SpecialSceneController : MonoBehaviour
     private GameObject sceneRoot;    // 특별 씬 루트
     private Image      sceneImage;   // 메인 일러스트
     private Button     btn1, btn2;   // 하단 버튼
+    private GameObject sceneFallbackRoot;
+    private Text       sceneFallbackTitle;
+    private Text       sceneFallbackSubtitle;
+    private Text       sceneFallbackMark;
 
     private GameObject landscapeRoot; // 풍경 씬 루트
     private Image      landscapeImg;
@@ -69,6 +73,8 @@ public class SpecialSceneController : MonoBehaviour
         sceneImage = MakeImage(sceneRoot.transform, "SceneImage", Vector2.zero, Vector2.one);
         sceneImage.preserveAspect = true;
         sceneImage.raycastTarget = false;
+
+        BuildSceneFallback(sceneRoot.transform);
 
         // 하단 버튼 영역
         var btnRow = new GameObject("BtnRow");
@@ -210,7 +216,8 @@ public class SpecialSceneController : MonoBehaviour
                  ?? LoadImage("Defeat", $"GameOver_Stage{stage}")
                  ?? LoadImage("Defeat", "GameOver");
 
-        SetupScene(sp, new Color(0.12f, 0.02f, 0.02f));
+        SetupScene(sp, new Color(0.12f, 0.02f, 0.02f),
+            "전투 패배", "전열을 가다듬고 다시 도전하세요", "DEFEAT");
 
         SetBtn(btn1, "같은 스테이지 재도전", new Color(0.75f, 0.18f, 0.18f),
                () => StartCoroutine(RetryStageSeq(stage)));
@@ -232,7 +239,8 @@ public class SpecialSceneController : MonoBehaviour
         // 캐릭터 포함 클리어 이미지를 우선 사용하고, 없는 스테이지는 기존 이미지로 폴백한다.
         Sprite clearSp = LoadImage("Stage", $"StageClear_Character_{stage}")
                       ?? LoadImage("Stage", $"StageClear_{stage}");
-        SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f));
+        SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f),
+            $"STAGE {stage:00} COMPLETE", "새로운 전장이 열렸습니다", $"{stage:00}");
 
         SetBtn(btn1, "다음 맵 →", new Color(0.78f, 0.58f, 0.10f),
                () => StartCoroutine(LandscapeSeq(stage)));
@@ -250,7 +258,8 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(PlayClearEffect("ALL  CLEAR !"));
         yield return StartCoroutine(FadeToBlack(0.55f));
 
-        SetupScene(LoadImage("Stage", "AllClear"), new Color(0.05f, 0.02f, 0.12f));
+        SetupScene(LoadImage("Stage", "AllClear"), new Color(0.05f, 0.02f, 0.12f),
+            "모든 전장 정복", "세 명의 고양이 마법사가 모든 시련을 돌파했습니다", "ALL CLEAR");
 
         SetBtn(btn1, "처음부터",  new Color(0.50f, 0.12f, 0.88f), GoRestart);
         SetBtn(btn2, "타이틀로",  new Color(0.28f, 0.28f, 0.33f), GoTitle);
@@ -392,13 +401,82 @@ public class SpecialSceneController : MonoBehaviour
     // 내부 헬퍼
     // ═══════════════════════════════════════════════════════════════════════
 
-    private void SetupScene(Sprite sp, Color bgColor)
+    private void SetupScene(Sprite sp, Color bgColor, string fallbackTitle,
+        string fallbackSubtitle, string fallbackMark)
     {
         sceneRoot.GetComponent<Image>().color = bgColor;
-        if (sp != null) { sceneImage.sprite = sp; sceneImage.color = Color.white; }
-        else              sceneImage.color  = Color.clear;
+        bool hasArt = sp != null;
+        if (hasArt)
+        {
+            sceneImage.sprite = sp;
+            sceneImage.color = Color.white;
+        }
+        else
+        {
+            sceneImage.sprite = null;
+            sceneImage.color = Color.clear;
+        }
+
+        if (sceneFallbackRoot != null)
+        {
+            sceneFallbackRoot.SetActive(!hasArt);
+            if (!hasArt)
+            {
+                sceneFallbackTitle.text = fallbackTitle;
+                sceneFallbackSubtitle.text = fallbackSubtitle;
+                sceneFallbackMark.text = fallbackMark;
+            }
+        }
         btn1.interactable = true;
         btn2.interactable = true;
+    }
+
+    private void BuildSceneFallback(Transform parent)
+    {
+        sceneFallbackRoot = new GameObject("SceneFallback");
+        sceneFallbackRoot.transform.SetParent(parent, false);
+        var rootRt = sceneFallbackRoot.AddComponent<RectTransform>();
+        rootRt.anchorMin = Vector2.zero;
+        rootRt.anchorMax = Vector2.one;
+        rootRt.offsetMin = rootRt.offsetMax = Vector2.zero;
+
+        var washGo = new GameObject("MysticWash");
+        washGo.transform.SetParent(sceneFallbackRoot.transform, false);
+        var washRt = washGo.AddComponent<RectTransform>();
+        washRt.anchorMin = new Vector2(0.15f, 0.17f);
+        washRt.anchorMax = new Vector2(0.85f, 0.83f);
+        washRt.offsetMin = washRt.offsetMax = Vector2.zero;
+        var wash = washGo.AddComponent<Image>();
+        wash.color = new Color(0.29f, 0.11f, 0.48f, 0.16f);
+        wash.raycastTarget = false;
+
+        sceneFallbackMark = MakeIntroText(sceneFallbackRoot.transform, "ResultMark",
+            new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 360f),
+            "ALL CLEAR", 150, TextAnchor.MiddleCenter, true);
+        sceneFallbackMark.color = new Color(0.65f, 0.38f, 0.92f, 0.14f);
+
+        sceneFallbackTitle = MakeIntroText(sceneFallbackRoot.transform, "ResultTitle",
+            new Vector2(0.5f, 0.5f), new Vector2(0f, 92f), new Vector2(1400f, 130f),
+            "모든 전장 정복", 72, TextAnchor.MiddleCenter, true);
+        sceneFallbackTitle.color = UITheme.FrostText;
+
+        sceneFallbackSubtitle = MakeIntroText(sceneFallbackRoot.transform, "ResultSubtitle",
+            new Vector2(0.5f, 0.5f), new Vector2(0f, -26f), new Vector2(1300f, 70f),
+            "세 명의 고양이 마법사가 모든 시련을 돌파했습니다", 28,
+            TextAnchor.MiddleCenter, false);
+        sceneFallbackSubtitle.color = UITheme.MutedText;
+
+        var lineGo = new GameObject("ResultAccent");
+        lineGo.transform.SetParent(sceneFallbackRoot.transform, false);
+        var lineRt = lineGo.AddComponent<RectTransform>();
+        lineRt.anchorMin = lineRt.anchorMax = new Vector2(0.5f, 0.5f);
+        lineRt.anchoredPosition = new Vector2(0f, 45f);
+        lineRt.sizeDelta = new Vector2(620f, 3f);
+        var line = lineGo.AddComponent<Image>();
+        line.color = new Color(0.65f, 0.38f, 0.92f, 0.72f);
+        line.raycastTarget = false;
+
+        sceneFallbackRoot.SetActive(false);
     }
 
     private void BuildIntroFallback(Transform parent)
