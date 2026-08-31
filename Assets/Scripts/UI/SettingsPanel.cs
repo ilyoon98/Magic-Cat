@@ -21,6 +21,14 @@ public class SettingsPanel : MonoBehaviour
     private Text       displayModeText;
     private Button     uiScaleButton;
     private Text       uiScaleText;
+    private Button     vfxDensityButton;
+    private Text       vfxDensityText;
+    private Button     cameraShakeButton;
+    private Text       cameraShakeText;
+    private Button     flashButton;
+    private Text       flashText;
+    private Button     hitStopButton;
+    private Text       hitStopText;
 
     private const string FULLSCREEN_KEY = "DisplayFullscreen";
     private static int escapeConsumedFrame = -1;
@@ -59,16 +67,16 @@ public class SettingsPanel : MonoBehaviour
         crt.anchorMin        = new Vector2(0.5f, 0.5f);
         crt.anchorMax        = new Vector2(0.5f, 0.5f);
         crt.anchoredPosition = Vector2.zero;
-        crt.sizeDelta        = new Vector2(760f, 720f);
+        crt.sizeDelta        = new Vector2(820f, 820f);
         UITheme.ApplyCard(card.AddComponent<Image>(), new Color(0.035f, 0.085f, 0.12f, 0.99f));
 
         // ── 제목 ──────────────────────────────────────────────────────────
         MakeLabel(card.transform, "Title",
-            new Vector2(0f, 296f), new Vector2(680f, 72f),
+            new Vector2(0f, 346f), new Vector2(720f, 66f),
             "화면과 사운드", 46, UITheme.FrostText);
 
         MakeLabel(card.transform, "Subtitle",
-            new Vector2(0f, 252f), new Vector2(680f, 40f),
+            new Vector2(0f, 304f), new Vector2(720f, 36f),
             "플레이 중에도 언제든 변경할 수 있습니다", 23, UITheme.MutedText);
 
         // ── 구분선 ────────────────────────────────────────────────────────
@@ -77,17 +85,17 @@ public class SettingsPanel : MonoBehaviour
         var drt = divider.AddComponent<RectTransform>();
         drt.anchorMin        = new Vector2(0.5f, 0.5f);
         drt.anchorMax        = new Vector2(0.5f, 0.5f);
-        drt.anchoredPosition = new Vector2(0f, 224f);
-        drt.sizeDelta        = new Vector2(650f, 3f);
+        drt.anchoredPosition = new Vector2(0f, 274f);
+        drt.sizeDelta        = new Vector2(700f, 3f);
         divider.AddComponent<Image>().color = new Color(UITheme.RuneCyan.r, UITheme.RuneCyan.g, UITheme.RuneCyan.b, 0.38f);
 
         // ── BGM 행 ────────────────────────────────────────────────────────
         MakeLabel(card.transform, "BGMLabel",
-            new Vector2(-280f, 158f), new Vector2(140f, 44f),
+            new Vector2(-300f, 224f), new Vector2(150f, 42f),
             "배경 음악", 29, UITheme.MutedText);
 
         bgmSlider = MakeSlider(card.transform, "BGMSlider",
-            new Vector2(25f, 158f), new Vector2(390f, 46f),
+            new Vector2(25f, 224f), new Vector2(410f, 42f),
             AudioManager.Instance != null ? AudioManager.Instance.BGMVolume : 0.8f,
             v =>
             {
@@ -96,17 +104,17 @@ public class SettingsPanel : MonoBehaviour
             });
 
         bgmValText = MakeLabel(card.transform, "BGMVal",
-            new Vector2(310f, 158f), new Vector2(90f, 44f),
+            new Vector2(330f, 224f), new Vector2(90f, 42f),
             Mathf.RoundToInt((AudioManager.Instance != null ? AudioManager.Instance.BGMVolume : 0.8f) * 100) + "%",
             25, UITheme.FrostText);
 
         // ── SFX 행 ────────────────────────────────────────────────────────
         MakeLabel(card.transform, "SFXLabel",
-            new Vector2(-280f, 72f), new Vector2(140f, 44f),
+            new Vector2(-300f, 164f), new Vector2(150f, 42f),
             "효과음", 29, UITheme.MutedText);
 
         sfxSlider = MakeSlider(card.transform, "SFXSlider",
-            new Vector2(25f, 72f), new Vector2(390f, 46f),
+            new Vector2(25f, 164f), new Vector2(410f, 42f),
             AudioManager.Instance != null ? AudioManager.Instance.SFXVolume : 1.0f,
             v =>
             {
@@ -115,21 +123,21 @@ public class SettingsPanel : MonoBehaviour
             });
 
         sfxValText = MakeLabel(card.transform, "SFXVal",
-            new Vector2(310f, 72f), new Vector2(90f, 44f),
+            new Vector2(330f, 164f), new Vector2(90f, 42f),
             Mathf.RoundToInt((AudioManager.Instance != null ? AudioManager.Instance.SFXVolume : 1.0f) * 100) + "%",
             25, UITheme.FrostText);
 
         // ── 화면 모드 행 ──────────────────────────────────────────────────
         MakeLabel(card.transform, "DisplayLabel",
-            new Vector2(-270f, -28f), new Vector2(160f, 48f),
+            new Vector2(-290f, 94f), new Vector2(180f, 44f),
             "화면 모드", 29, UITheme.MutedText);
 
         var displayGo = new GameObject("DisplayModeButton");
         displayGo.transform.SetParent(card.transform, false);
         var displayRt = displayGo.AddComponent<RectTransform>();
         displayRt.anchorMin = displayRt.anchorMax = new Vector2(0.5f, 0.5f);
-        displayRt.anchoredPosition = new Vector2(96f, -28f);
-        displayRt.sizeDelta = new Vector2(420f, 78f);
+        displayRt.anchoredPosition = new Vector2(110f, 94f);
+        displayRt.sizeDelta = new Vector2(450f, 58f);
         displayGo.AddComponent<Image>();
         displayModeButton = displayGo.AddComponent<Button>();
         UITheme.PrepareButton(displayModeButton, new Color(0.26f, 0.46f, 0.58f));
@@ -140,15 +148,15 @@ public class SettingsPanel : MonoBehaviour
 
         // ── UI 크기 행 ────────────────────────────────────────────────────
         MakeLabel(card.transform, "UIScaleLabel",
-            new Vector2(-270f, -116f), new Vector2(160f, 48f),
+            new Vector2(-290f, 29f), new Vector2(180f, 44f),
             "UI 크기", 29, UITheme.MutedText);
 
         var uiScaleGo = new GameObject("UIScaleButton");
         uiScaleGo.transform.SetParent(card.transform, false);
         var uiScaleRt = uiScaleGo.AddComponent<RectTransform>();
         uiScaleRt.anchorMin = uiScaleRt.anchorMax = new Vector2(0.5f, 0.5f);
-        uiScaleRt.anchoredPosition = new Vector2(96f, -116f);
-        uiScaleRt.sizeDelta = new Vector2(420f, 78f);
+        uiScaleRt.anchoredPosition = new Vector2(110f, 29f);
+        uiScaleRt.sizeDelta = new Vector2(450f, 58f);
         uiScaleGo.AddComponent<Image>();
         uiScaleButton = uiScaleGo.AddComponent<Button>();
         UITheme.PrepareButton(uiScaleButton, new Color(0.20f, 0.54f, 0.60f));
@@ -156,12 +164,40 @@ public class SettingsPanel : MonoBehaviour
         uiScaleText = MakeLabel(uiScaleGo.transform, "UIScaleValue",
             Vector2.zero, Vector2.zero, UITheme.UIScaleLabel, 27, UITheme.FrostText, true);
 
+        MakeLabel(card.transform, "VFXDensityLabel",
+            new Vector2(-290f, -36f), new Vector2(180f, 44f),
+            "연출 밀도", 29, UITheme.MutedText);
+        vfxDensityButton = MakeOptionButton(card.transform, "VFXDensityButton",
+            new Vector2(110f, -36f), new Color(0.48f, 0.30f, 0.66f), CycleVfxDensity,
+            out vfxDensityText);
+
+        MakeLabel(card.transform, "CameraShakeLabel",
+            new Vector2(-290f, -101f), new Vector2(180f, 44f),
+            "화면 흔들림", 29, UITheme.MutedText);
+        cameraShakeButton = MakeOptionButton(card.transform, "CameraShakeButton",
+            new Vector2(110f, -101f), new Color(0.46f, 0.32f, 0.54f), ToggleCameraShake,
+            out cameraShakeText);
+
+        MakeLabel(card.transform, "FlashLabel",
+            new Vector2(-290f, -166f), new Vector2(180f, 44f),
+            "화면 번쩍임", 29, UITheme.MutedText);
+        flashButton = MakeOptionButton(card.transform, "FlashButton",
+            new Vector2(110f, -166f), new Color(0.38f, 0.42f, 0.58f), ToggleFlash,
+            out flashText);
+
+        MakeLabel(card.transform, "HitStopLabel",
+            new Vector2(-290f, -231f), new Vector2(180f, 44f),
+            "타격 정지", 29, UITheme.MutedText);
+        hitStopButton = MakeOptionButton(card.transform, "HitStopButton",
+            new Vector2(110f, -231f), new Color(0.50f, 0.34f, 0.42f), ToggleHitStop,
+            out hitStopText);
+
         MakeLabel(card.transform, "DisplayHint",
-            new Vector2(22f, -174f), new Vector2(600f, 34f),
-            "작은 글씨가 불편하면 UI 크기를 한 단계 올려보세요", 21, UITheme.MutedText);
+            new Vector2(22f, -282f), new Vector2(680f, 26f),
+            "불편한 움직임이나 섬광은 플레이 중에도 바로 끌 수 있습니다", 20, UITheme.MutedText);
 
         MakeLabel(card.transform, "ScreenshotHint",
-            new Vector2(22f, -215f), new Vector2(600f, 34f),
+            new Vector2(22f, -312f), new Vector2(680f, 26f),
             "F12 스크린샷  ·  프로젝트 > Screenshots", 20,
             new Color(0.48f, 0.72f, 0.78f));
 
@@ -171,8 +207,8 @@ public class SettingsPanel : MonoBehaviour
         var closert = closeGo.AddComponent<RectTransform>();
         closert.anchorMin        = new Vector2(0.5f, 0.5f);
         closert.anchorMax        = new Vector2(0.5f, 0.5f);
-        closert.anchoredPosition = new Vector2(0f, -286f);
-        closert.sizeDelta        = new Vector2(320f, 88f);
+        closert.anchoredPosition = new Vector2(0f, -362f);
+        closert.sizeDelta        = new Vector2(340f, 66f);
         closeGo.AddComponent<Image>().color = new Color(0.28f, 0.28f, 0.38f);
         var closeBtn = closeGo.AddComponent<Button>();
         UITheme.PrepareButton(closeBtn, new Color(0.24f, 0.48f, 0.56f));
@@ -181,6 +217,7 @@ public class SettingsPanel : MonoBehaviour
             Vector2.zero, Vector2.zero,
             "설정 닫기   [Esc]", 29, Color.white, true);
 
+        RefreshPresentationLabels();
         panel.SetActive(false);
     }
 
@@ -199,6 +236,7 @@ public class SettingsPanel : MonoBehaviour
                 if (sfxValText != null) sfxValText.text = Mathf.RoundToInt(AudioManager.Instance.SFXVolume * 100) + "%";
             }
         }
+        RefreshPresentationLabels();
         panel.SetActive(true);
     }
 
@@ -226,6 +264,42 @@ public class SettingsPanel : MonoBehaviour
             uiScaleText.text = UITheme.CycleUIScale();
     }
 
+    private void CycleVfxDensity()
+    {
+        CombatPresentationSettings.Density = (CombatPresentationSettings.Density + 1) % 3;
+        RefreshPresentationLabels();
+    }
+
+    private void ToggleCameraShake()
+    {
+        CombatPresentationSettings.CameraShakeEnabled = !CombatPresentationSettings.CameraShakeEnabled;
+        RefreshPresentationLabels();
+    }
+
+    private void ToggleFlash()
+    {
+        CombatPresentationSettings.FlashEnabled = !CombatPresentationSettings.FlashEnabled;
+        RefreshPresentationLabels();
+    }
+
+    private void ToggleHitStop()
+    {
+        CombatPresentationSettings.HitStopEnabled = !CombatPresentationSettings.HitStopEnabled;
+        RefreshPresentationLabels();
+    }
+
+    private void RefreshPresentationLabels()
+    {
+        if (vfxDensityText != null)
+            vfxDensityText.text = $"{CombatPresentationSettings.DensityLabel}  ›";
+        if (cameraShakeText != null)
+            cameraShakeText.text = CombatPresentationSettings.CameraShakeEnabled ? "켜짐" : "꺼짐";
+        if (flashText != null)
+            flashText.text = CombatPresentationSettings.FlashEnabled ? "켜짐" : "꺼짐";
+        if (hitStopText != null)
+            hitStopText.text = CombatPresentationSettings.HitStopEnabled ? "켜짐" : "꺼짐";
+    }
+
     private void Update()
     {
         if (panel == null || !panel.activeSelf) return;
@@ -234,6 +308,25 @@ public class SettingsPanel : MonoBehaviour
             escapeConsumedFrame = Time.frameCount;
             Hide();
         }
+    }
+
+    private Button MakeOptionButton(Transform parent, string name, Vector2 anchoredPos,
+        Color accent, UnityEngine.Events.UnityAction onClick, out Text label)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var rt = go.AddComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = new Vector2(450f, 58f);
+        go.AddComponent<Image>();
+        var button = go.AddComponent<Button>();
+        UITheme.PrepareButton(button, accent);
+        button.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
+        button.onClick.AddListener(onClick);
+        label = MakeLabel(go.transform, "Value", Vector2.zero, Vector2.zero,
+            "", 26, UITheme.FrostText, true);
+        return button;
     }
 
     // ── 슬라이더 빌더 ────────────────────────────────────────────────────

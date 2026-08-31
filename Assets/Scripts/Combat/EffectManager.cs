@@ -142,7 +142,7 @@ public class EffectManager : MonoBehaviour
         SpawnImpactAccent(from, FallbackFxStyle.SkillQ);
         SpawnImpactAccent(to, FallbackFxStyle.SkillQ);
         StartCoroutine(AnimateAttackStreak(from, to, new Color(0.36f, 0.88f, 1f, 0.72f), false));
-        GameUI.Instance?.ShowImpactFlash(new Color(0.28f, 0.82f, 1f, 0.08f), 0.24f);
+        ShowImpactFlash(new Color(0.28f, 0.82f, 1f, 0.08f), 0.24f);
 
         if (sourceRenderer != null && sourceRenderer.sprite != null)
             StartCoroutine(AnimateTeleportGhost(
@@ -408,70 +408,71 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.Critical:
                 StartHitStop(0.060f, 0.055f);
                 StartCameraShake(0.13f, 0.085f);
-                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.70f, 0.16f, 0.13f), 0.24f);
+                ShowImpactFlash(new Color(1f, 0.70f, 0.16f, 0.13f), 0.24f);
                 break;
             case FallbackFxStyle.Explosion:
                 StartHitStop(0.035f, 0.10f);
                 StartCameraShake(0.16f, 0.105f);
-                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.30f, 0.08f, 0.15f), 0.27f);
+                ShowImpactFlash(new Color(1f, 0.30f, 0.08f, 0.15f), 0.27f);
                 break;
             case FallbackFxStyle.PlayerHit:
                 StartHitStop(0.045f, 0.075f);
                 StartCameraShake(0.13f, 0.070f);
-                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.16f, 0.12f, 0.14f), 0.22f);
+                ShowImpactFlash(new Color(1f, 0.16f, 0.12f, 0.14f), 0.22f);
                 break;
             case FallbackFxStyle.PlayerDefeat:
                 StartHitStop(0.075f, 0.080f);
                 StartCameraShake(0.30f, 0.105f);
-                GameUI.Instance?.ShowImpactFlash(new Color(0.58f, 0.12f, 0.72f, 0.20f), 0.42f);
+                ShowImpactFlash(new Color(0.58f, 0.12f, 0.72f, 0.20f), 0.42f);
                 break;
             case FallbackFxStyle.Blood:
                 StartCameraShake(0.09f, 0.035f);
-                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.16f, 0.14f, 0.07f), 0.16f);
+                ShowImpactFlash(new Color(1f, 0.16f, 0.14f, 0.07f), 0.16f);
                 break;
             case FallbackFxStyle.Trap:
                 StartCameraShake(0.16f, 0.090f);
-                GameUI.Instance?.ShowImpactFlash(new Color(0.95f, 0.10f, 0.22f, 0.17f), 0.25f);
+                ShowImpactFlash(new Color(0.95f, 0.10f, 0.22f, 0.17f), 0.25f);
                 break;
             case FallbackFxStyle.Heal:
-                GameUI.Instance?.ShowImpactFlash(new Color(0.12f, 1f, 0.50f, 0.09f), 0.30f);
+                ShowImpactFlash(new Color(0.12f, 1f, 0.50f, 0.09f), 0.30f);
                 break;
             case FallbackFxStyle.BossCharge:
-                GameUI.Instance?.ShowImpactFlash(new Color(0.42f, 0.18f, 0.92f, 0.08f), 0.38f);
+                ShowImpactFlash(new Color(0.42f, 0.18f, 0.92f, 0.08f), 0.38f);
                 break;
             case FallbackFxStyle.BossImminent:
                 StartCameraShake(0.18f, 0.045f);
-                GameUI.Instance?.ShowImpactFlash(new Color(0.78f, 0.18f, 1f, 0.14f), 0.32f);
+                ShowImpactFlash(new Color(0.78f, 0.18f, 1f, 0.14f), 0.32f);
                 break;
             case FallbackFxStyle.BossCancel:
                 StartCameraShake(0.22f, 0.080f);
-                GameUI.Instance?.ShowImpactFlash(new Color(0.22f, 0.92f, 1f, 0.17f), 0.36f);
+                ShowImpactFlash(new Color(0.22f, 0.92f, 1f, 0.17f), 0.36f);
                 break;
             case FallbackFxStyle.BossWave:
                 StartHitStop(0.085f, 0.035f);
                 StartCameraShake(0.42f, 0.145f);
-                GameUI.Instance?.ShowImpactFlash(new Color(0.72f, 0.35f, 1f, 0.23f), 0.48f);
+                ShowImpactFlash(new Color(0.72f, 0.35f, 1f, 0.23f), 0.48f);
                 break;
             case FallbackFxStyle.BossStagger:
                 StartCameraShake(0.14f, 0.035f);
-                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.88f, 0.30f, 0.10f), 0.24f);
+                ShowImpactFlash(new Color(1f, 0.88f, 0.30f, 0.10f), 0.24f);
                 break;
             case FallbackFxStyle.DoppelgangerTransform:
                 StartCameraShake(0.18f, 0.055f);
-                GameUI.Instance?.ShowImpactFlash(new Color(0.62f, 0.18f, 1f, 0.13f), 0.30f);
+                ShowImpactFlash(new Color(0.62f, 0.18f, 1f, 0.13f), 0.30f);
                 break;
             case FallbackFxStyle.ArcaneImpact:
                 StartCameraShake(0.10f, 0.040f);
-                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.86f, 0.24f, 0.08f), 0.20f);
+                ShowImpactFlash(new Color(1f, 0.86f, 0.24f, 0.08f), 0.20f);
                 break;
             case FallbackFxStyle.EchoImpact:
-                GameUI.Instance?.ShowImpactFlash(new Color(0.36f, 0.82f, 1f, 0.045f), 0.16f);
+                ShowImpactFlash(new Color(0.36f, 0.82f, 1f, 0.045f), 0.16f);
                 break;
         }
     }
 
     private void StartHitStop(float duration, float frozenScale)
     {
+        if (!CombatPresentationSettings.HitStopEnabled) return;
         if (!isActiveAndEnabled || Time.timeScale <= 0f) return;
 
         if (hitStopRoutine != null)
@@ -485,6 +486,13 @@ public class EffectManager : MonoBehaviour
         hitStopRoutine = StartCoroutine(HitStop(duration, frozenScale));
     }
 
+    private static void ShowImpactFlash(Color color, float duration)
+    {
+        if (!CombatPresentationSettings.FlashEnabled) return;
+        color.a *= CombatPresentationSettings.FlashScale;
+        GameUI.Instance?.ShowImpactFlash(color, duration);
+    }
+
     private IEnumerator HitStop(float duration, float frozenScale)
     {
         Time.timeScale = frozenScale;
@@ -496,6 +504,7 @@ public class EffectManager : MonoBehaviour
 
     private void StartCameraShake(float duration, float strength)
     {
+        if (!CombatPresentationSettings.CameraShakeEnabled) return;
         Camera cam = Camera.main;
         if (cam == null || !isActiveAndEnabled) return;
 
@@ -505,6 +514,7 @@ public class EffectManager : MonoBehaviour
             if (shakeCamera != null) shakeCamera.transform.position = cameraRestPosition;
         }
 
+        strength *= CombatPresentationSettings.MotionScale;
         shakeCamera = cam;
         cameraRestPosition = cam.transform.position;
         cameraShakeRoutine = StartCoroutine(CameraShake(duration, strength));
@@ -823,6 +833,7 @@ public class EffectManager : MonoBehaviour
                 break;
         }
 
+        count = Mathf.Clamp(Mathf.RoundToInt(count * CombatPresentationSettings.ParticleScale), 4, 56);
         var go = new GameObject($"FallbackFX_{style}");
         go.transform.position = pos + new Vector3(0f, 0.05f, 0f);
         var ps = go.AddComponent<ParticleSystem>();
@@ -875,4 +886,42 @@ public class EffectManager : MonoBehaviour
         ps.Play();
         Destroy(go, lifetime + 0.5f);
     }
+}
+
+/// <summary>전투 연출 접근성 옵션. 모든 값은 즉시 적용되고 다음 실행에도 유지된다.</summary>
+public static class CombatPresentationSettings
+{
+    private const string DensityKey = "CombatVfxDensity";
+    private const string ShakeKey = "CombatCameraShake";
+    private const string FlashKey = "CombatScreenFlash";
+    private const string HitStopKey = "CombatHitStop";
+
+    public static int Density
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetInt(DensityKey, 1), 0, 2);
+        set { PlayerPrefs.SetInt(DensityKey, Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); }
+    }
+
+    public static bool CameraShakeEnabled
+    {
+        get => PlayerPrefs.GetInt(ShakeKey, 1) == 1;
+        set { PlayerPrefs.SetInt(ShakeKey, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    public static bool FlashEnabled
+    {
+        get => PlayerPrefs.GetInt(FlashKey, 1) == 1;
+        set { PlayerPrefs.SetInt(FlashKey, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    public static bool HitStopEnabled
+    {
+        get => PlayerPrefs.GetInt(HitStopKey, 1) == 1;
+        set { PlayerPrefs.SetInt(HitStopKey, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    public static float ParticleScale => Density == 0 ? 0.52f : Density == 2 ? 1.28f : 1f;
+    public static float MotionScale => Density == 0 ? 0.62f : Density == 2 ? 1.12f : 1f;
+    public static float FlashScale => Density == 0 ? 0.58f : Density == 2 ? 1.08f : 1f;
+    public static string DensityLabel => Density == 0 ? "절약" : Density == 2 ? "풍부" : "기본";
 }
