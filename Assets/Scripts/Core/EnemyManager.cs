@@ -59,7 +59,12 @@ public class EnemyManager : MonoBehaviour
         RegisterEnemy(boss);
     }
 
-    public void ExecuteAllEnemyTurns(PlayerUnit player)
+    /// <summary>
+    /// 적을 한 마리씩 처리한다. 예전에는 같은 프레임에 전부 실행되어 이동과 공격이
+    /// 겹쳤고, 첫 공격으로 플레이어가 쓰러져도 뒤쪽 적의 지연 타격이 함께 예약됐다.
+    /// 각 행동의 이동/명중이 끝난 뒤 다음 적을 열어 연출과 처치자를 일치시킨다.
+    /// </summary>
+    public IEnumerator ExecuteAllEnemyTurns(PlayerUnit player)
     {
         foreach (var enemy in new List<EnemyUnit>(activeEnemies))
         {
@@ -68,7 +73,31 @@ public class EnemyManager : MonoBehaviour
             if (player == null || !player.IsAlive) break;
 
             if (enemy != null && enemy.IsAlive)
+            {
                 enemy.ExecuteTurn(player);
+
+                // 이번 프레임에 시작한 코루틴이 논리 좌표와 화면 좌표를 벌려놓을 시간을 준다.
+                yield return null;
+
+                float motionWait = 0f;
+                while (HasMovingEnemies() && motionWait < 1.2f)
+                {
+                    motionWait += Time.deltaTime;
+                    yield return null;
+                }
+
+                float impactWait = 0f;
+                while (Unit.HasPendingAttackImpacts && impactWait < 0.8f)
+                {
+                    impactWait += Time.deltaTime;
+                    yield return null;
+                }
+
+                if (player == null || !player.IsAlive) break;
+
+                // 연속 행동을 구분할 최소 호흡. 여러 적이 있어도 턴이 늘어지지 않는 길이다.
+                yield return new WaitForSeconds(0.055f);
+            }
         }
     }
 

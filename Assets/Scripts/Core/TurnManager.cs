@@ -154,7 +154,7 @@ public class TurnManager : MonoBehaviour
 
         ClearAllEnemyWarnings();
 
-        EnemyManager.Instance.ExecuteAllEnemyTurns(player);
+        yield return EnemyManager.Instance.ExecuteAllEnemyTurns(player);
 
         // 고정 지연으로는 장거리 돌진·다중 이동·물 원소 연쇄 넉백이 끝나기 전에
         // 플레이어 턴이 열릴 수 있다. 실제 월드 위치가 논리 그리드에 도착할 때까지 기다린다.
