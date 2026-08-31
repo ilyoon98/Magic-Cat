@@ -50,6 +50,14 @@ public class EffectManager : MonoBehaviour
     private float hitStopRestoreScale = 1f;
     private static Sprite impactRingSprite;
     private static Sprite attackStreakSprite;
+    private readonly Queue<GameObject> impactAccentPool = new Queue<GameObject>();
+    private readonly Queue<GameObject> attackStreakPool = new Queue<GameObject>();
+    private readonly Queue<GameObject> fallbackParticlePool = new Queue<GameObject>();
+    private readonly Dictionary<GameObject, Queue<GameObject>> prefabPools =
+        new Dictionary<GameObject, Queue<GameObject>>();
+    private const int MaxSpritePoolSize = 72;
+    private const int MaxParticlePoolSize = 24;
+    private const int MaxPrefabPoolSize = 6;
 
     private void Awake()
     {
@@ -373,7 +381,9 @@ public class EffectManager : MonoBehaviour
             return;
         }
 
-        var go = Instantiate(prefab, pos, Quaternion.identity);
+        var go = AcquirePrefabEffect(prefab);
+        go.transform.position = pos;
+        go.transform.rotation = Quaternion.identity;
 
         // 루트 파티클에만 stopAction 설정 (sub-emitter에는 금지)
         var rootPs = go.GetComponent<ParticleSystem>();
@@ -381,7 +391,7 @@ public class EffectManager : MonoBehaviour
         {
             var main = rootPs.main;
             main.loop       = false;
-            main.stopAction = ParticleSystemStopAction.Destroy;
+            main.stopAction = ParticleSystemStopAction.None;
         }
 
         // ── 모든 파티클 렌더러를 타일·유닛 위로 올림 ──────────────────────
@@ -393,8 +403,44 @@ public class EffectManager : MonoBehaviour
             pr.sortingOrder     = 6;
         }
 
-        // 안전망: 최대 지속 시간 후 강제 제거
-        Destroy(go, 3f);
+        foreach (var particle in go.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            particle.Play(true);
+        }
+
+        // 안전망: 최대 지속 시간 후 풀로 반환
+        StartCoroutine(ReturnPrefabEffectAfter(prefab, go, 3f));
+    }
+
+    private GameObject AcquirePrefabEffect(GameObject prefab)
+    {
+        if (!prefabPools.TryGetValue(prefab, out Queue<GameObject> pool))
+        {
+            pool = new Queue<GameObject>();
+            prefabPools[prefab] = pool;
+        }
+
+        GameObject instance = pool.Count > 0 ? pool.Dequeue() : Instantiate(prefab);
+        instance.SetActive(true);
+        return instance;
+    }
+
+    private IEnumerator ReturnPrefabEffectAfter(GameObject prefab, GameObject instance, float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        if (instance == null) yield break;
+        foreach (var particle in instance.GetComponentsInChildren<ParticleSystem>(true))
+            particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        instance.SetActive(false);
+
+        if (!prefabPools.TryGetValue(prefab, out Queue<GameObject> pool))
+        {
+            pool = new Queue<GameObject>();
+            prefabPools[prefab] = pool;
+        }
+        if (pool.Count < MaxPrefabPoolSize) pool.Enqueue(instance);
+        else Destroy(instance);
     }
 
     /// <summary>
@@ -577,20 +623,24 @@ public class EffectManager : MonoBehaviour
 
     private IEnumerator AnimateImpactAccent(Vector3 pos, Color color, float size, bool slash)
     {
-        var root = new GameObject("CombatImpactAccent");
+        GameObject root = AcquireImpactAccent();
         root.transform.position = pos + new Vector3(0f, 0.02f, 0f);
+        root.transform.localScale = Vector3.one;
+        root.transform.rotation = Quaternion.identity;
 
-        var ringRenderer = root.AddComponent<SpriteRenderer>();
+        var ringRenderer = root.GetComponent<SpriteRenderer>();
         ringRenderer.sprite = GetImpactRingSprite();
         ringRenderer.color = color;
         ringRenderer.sortingOrder = 10;
 
-        SpriteRenderer slashA = null;
-        SpriteRenderer slashB = null;
+        SpriteRenderer slashA = root.transform.Find("ImpactSlashA").GetComponent<SpriteRenderer>();
+        SpriteRenderer slashB = root.transform.Find("ImpactSlashB").GetComponent<SpriteRenderer>();
+        slashA.gameObject.SetActive(slash);
+        slashB.gameObject.SetActive(slash);
         if (slash)
         {
-            slashA = MakeSlash(root.transform, 34f, color);
-            slashB = MakeSlash(root.transform, -34f, new Color(1f, 1f, 1f, color.a));
+            ConfigureSlash(slashA, 34f, color);
+            ConfigureSlash(slashB, -34f, new Color(1f, 1f, 1f, color.a));
         }
 
         const float duration = 0.19f;
@@ -604,36 +654,61 @@ public class EffectManager : MonoBehaviour
             root.transform.rotation = Quaternion.Euler(0f, 0f, t * 24f);
             float alpha = 1f - t;
             ringRenderer.color = new Color(color.r, color.g, color.b, alpha);
-            if (slashA != null) slashA.color = new Color(color.r, color.g, color.b, alpha);
-            if (slashB != null) slashB.color = new Color(1f, 1f, 1f, alpha * 0.85f);
+            if (slash) slashA.color = new Color(color.r, color.g, color.b, alpha);
+            if (slash) slashB.color = new Color(1f, 1f, 1f, alpha * 0.85f);
             yield return null;
         }
 
-        Destroy(root);
+        ReleasePooledObject(root, impactAccentPool, MaxSpritePoolSize);
     }
 
-    private static SpriteRenderer MakeSlash(Transform parent, float rotation, Color color)
+    private GameObject AcquireImpactAccent()
     {
-        var go = new GameObject("ImpactSlash");
+        GameObject root = impactAccentPool.Count > 0
+            ? impactAccentPool.Dequeue()
+            : CreateImpactAccentObject();
+        root.SetActive(true);
+        return root;
+    }
+
+    private static GameObject CreateImpactAccentObject()
+    {
+        var root = new GameObject("CombatImpactAccent_Pooled");
+        root.AddComponent<SpriteRenderer>();
+        CreateSlashRenderer(root.transform, "ImpactSlashA");
+        CreateSlashRenderer(root.transform, "ImpactSlashB");
+        return root;
+    }
+
+    private static void CreateSlashRenderer(Transform parent, string name)
+    {
+        var go = new GameObject(name);
         go.transform.SetParent(parent, false);
-        go.transform.localRotation = Quaternion.Euler(0f, 0f, rotation);
-        go.transform.localScale = new Vector3(1.20f, 0.42f, 1f);
-        var renderer = go.AddComponent<SpriteRenderer>();
+        go.AddComponent<SpriteRenderer>();
+    }
+
+    private static void ConfigureSlash(SpriteRenderer renderer, float rotation, Color color)
+    {
+        renderer.transform.localPosition = Vector3.zero;
+        renderer.transform.localRotation = Quaternion.Euler(0f, 0f, rotation);
+        renderer.transform.localScale = new Vector3(1.20f, 0.42f, 1f);
         renderer.sprite = GetAttackStreakSprite();
         renderer.color = color;
         renderer.sortingOrder = 11;
-        return renderer;
     }
 
     private IEnumerator AnimateAttackStreak(Vector3 from, Vector3 to, Color color, bool heavy)
     {
         Vector3 delta = to - from;
         float distance = Mathf.Max(0.25f, delta.magnitude);
-        var go = new GameObject("CombatAttackStreak");
+        GameObject go = attackStreakPool.Count > 0
+            ? attackStreakPool.Dequeue()
+            : CreateAttackStreakObject();
+        go.SetActive(true);
         go.transform.position = Vector3.Lerp(from, to, 0.5f);
         go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
 
-        var renderer = go.AddComponent<SpriteRenderer>();
+        var renderer = go.GetComponent<SpriteRenderer>();
         renderer.sprite = GetAttackStreakSprite();
         renderer.color = color;
         renderer.sortingOrder = 9;
@@ -649,7 +724,22 @@ public class EffectManager : MonoBehaviour
             renderer.color = new Color(color.r, color.g, color.b, 1f - t);
             yield return null;
         }
-        Destroy(go);
+        ReleasePooledObject(go, attackStreakPool, MaxSpritePoolSize);
+    }
+
+    private static GameObject CreateAttackStreakObject()
+    {
+        var go = new GameObject("CombatAttackStreak_Pooled");
+        go.AddComponent<SpriteRenderer>();
+        return go;
+    }
+
+    private static void ReleasePooledObject(GameObject go, Queue<GameObject> pool, int capacity)
+    {
+        if (go == null) return;
+        go.SetActive(false);
+        if (pool.Count < capacity) pool.Enqueue(go);
+        else Destroy(go);
     }
 
     private IEnumerator AnimateTeleportGhost(Vector3 position, Sprite sprite, Color color,
@@ -834,9 +924,10 @@ public class EffectManager : MonoBehaviour
         }
 
         count = Mathf.Clamp(Mathf.RoundToInt(count * CombatPresentationSettings.ParticleScale), 4, 56);
-        var go = new GameObject($"FallbackFX_{style}");
+        GameObject go = AcquireFallbackParticle();
+        go.name = $"FallbackFX_{style}_Pooled";
         go.transform.position = pos + new Vector3(0f, 0.05f, 0f);
-        var ps = go.AddComponent<ParticleSystem>();
+        var ps = go.GetComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
         var main = ps.main;
@@ -847,7 +938,7 @@ public class EffectManager : MonoBehaviour
         main.startSpeed = 0f;
         main.startSize = 0.1f;
         main.maxParticles = 40;
-        main.stopAction = ParticleSystemStopAction.Destroy;
+        main.stopAction = ParticleSystemStopAction.None;
 
         var emission = ps.emission;
         emission.enabled = false;
@@ -884,7 +975,32 @@ public class EffectManager : MonoBehaviour
         }
 
         ps.Play();
-        Destroy(go, lifetime + 0.5f);
+        StartCoroutine(ReturnFallbackParticleAfter(go, ps, lifetime + 0.5f));
+    }
+
+    private GameObject AcquireFallbackParticle()
+    {
+        GameObject go;
+        if (fallbackParticlePool.Count > 0)
+        {
+            go = fallbackParticlePool.Dequeue();
+        }
+        else
+        {
+            go = new GameObject("FallbackFX_Pooled");
+            go.AddComponent<ParticleSystem>();
+        }
+        go.SetActive(true);
+        return go;
+    }
+
+    private IEnumerator ReturnFallbackParticleAfter(GameObject go, ParticleSystem particle, float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        if (go == null) yield break;
+        if (particle != null)
+            particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        ReleasePooledObject(go, fallbackParticlePool, MaxParticlePoolSize);
     }
 }
 
