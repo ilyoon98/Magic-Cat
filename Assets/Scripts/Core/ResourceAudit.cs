@@ -45,6 +45,7 @@ public static class ResourceAudit
         "Stage/Landscape_1",
         "Stage/Landscape_Character_1",
         "Stage/Landscape_Character_2",
+        "Stage/Landscape_Character_3",
         "Stage/Background_1",
         "Stage/StageClear_1",
         "Stage/StageClear_Character_1",
@@ -52,6 +53,8 @@ public static class ResourceAudit
         "Stage/StageClear_2",
         "Stage/StageClear_Character_2",
         "Stage/Background_3",
+        "Stage/StageClear_Character_3",
+        "Stage/AllClear",
 
         "Units/Generated/Goblin_Stage1",
         "Units/Generated/Orc_Stage1",
