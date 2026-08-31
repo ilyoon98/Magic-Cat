@@ -10,6 +10,8 @@ public class GameManager : MonoBehaviour
     public enum GameState { Idle, PlayerTurn, EnemyTurn, MapClear, GameOver, Paused }
     public GameState CurrentState    { get; private set; } = GameState.Idle;
     private GameState stateBeforePause;
+    private Coroutine gameOverRoutine;
+    private bool gameOverPending;
 
     [Header("References")]
     public BoardManager boardManager;
@@ -29,6 +31,7 @@ public class GameManager : MonoBehaviour
     /// <summary>startingStage: 1~3, 해당 스테이지부터 시작</summary>
     public void StartGame(int startingStage = 1)
     {
+        CancelPendingGameOver();
         LastKillerName = "";
         SkillProjectile.CancelAll();
         TurnManager.Instance?.Reset();        // 진행 중인 턴 처리 초기화
@@ -43,6 +46,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void ReturnToIdle()
     {
+        CancelPendingGameOver();
         SkillProjectile.CancelAll();
         // 이동/피격 애니메이션을 진행하던 플레이어가 메뉴 이탈 후 다시 움직여
         // 숨겨진 보드의 함정·회복 타일을 뒤늦게 발동하지 않도록 먼저 중지한다.
@@ -92,8 +96,29 @@ public class GameManager : MonoBehaviour
 
     public void OnPlayerDead()
     {
-        if (CurrentState == GameState.GameOver) return;
-        ChangeState(GameState.GameOver);
+        if (CurrentState == GameState.GameOver || gameOverPending) return;
+
+        // 입력과 턴 진행은 즉시 잠그되, 결과 원화는 보드 위 사망 모션이 끝난 뒤 연다.
+        gameOverPending = true;
+        Time.timeScale = 1f;
+        CurrentState = GameState.GameOver;
+        SkillProjectile.CancelAll();
+        gameOverRoutine = StartCoroutine(ShowGameOverAfterDeath());
+    }
+
+    private System.Collections.IEnumerator ShowGameOverAfterDeath()
+    {
+        yield return new WaitForSecondsRealtime(0.72f);
+        gameOverRoutine = null;
+        gameOverPending = false;
+        OnGameOver();
+    }
+
+    private void CancelPendingGameOver()
+    {
+        if (gameOverRoutine != null) StopCoroutine(gameOverRoutine);
+        gameOverRoutine = null;
+        gameOverPending = false;
     }
 
     private void OnGameOver()

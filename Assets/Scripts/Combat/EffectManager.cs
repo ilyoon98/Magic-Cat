@@ -23,7 +23,7 @@ public class EffectManager : MonoBehaviour
     private enum FallbackFxStyle
     {
         Attack, Critical, Explosion, Heal,
-        Fire, Water, Earth, Wood, PlayerHit, Blood, Trap, SkillQ, SkillE,
+        Fire, Water, Earth, Wood, PlayerHit, PlayerDefeat, Blood, Trap, SkillQ, SkillE,
         BossCharge, BossImminent, BossCancel, BossWave, BossStagger,
         DoppelgangerTransform, ArcaneImpact, EchoImpact
     }
@@ -106,6 +106,7 @@ public class EffectManager : MonoBehaviour
     public void PlayEarthHit(Vector3 pos)   => Spawn(fxEarthHit, pos, FallbackFxStyle.Earth);
     public void PlayWoodHit(Vector3 pos)    => Spawn(fxWoodHit, pos, FallbackFxStyle.Wood);
     public void PlayPlayerHit(Vector3 pos)  => Spawn(fxPlayerHit, pos, FallbackFxStyle.PlayerHit);
+    public void PlayPlayerDefeat(Vector3 pos) => Spawn(null, pos, FallbackFxStyle.PlayerDefeat);
     public void PlayBlood(Vector3 pos)      => Spawn(fxBlood, pos, FallbackFxStyle.Blood);
     public void PlayTrap(Vector3 pos)       => Spawn(null, pos, FallbackFxStyle.Trap);
     public void PlaySkillCast(Vector3 pos, int skillIndex) =>
@@ -285,6 +286,11 @@ public class EffectManager : MonoBehaviour
                 StartCameraShake(0.13f, 0.070f);
                 GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.16f, 0.12f, 0.14f), 0.22f);
                 break;
+            case FallbackFxStyle.PlayerDefeat:
+                StartHitStop(0.075f, 0.080f);
+                StartCameraShake(0.30f, 0.105f);
+                GameUI.Instance?.ShowImpactFlash(new Color(0.58f, 0.12f, 0.72f, 0.20f), 0.42f);
+                break;
             case FallbackFxStyle.Blood:
                 StartCameraShake(0.09f, 0.035f);
                 GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.16f, 0.14f, 0.07f), 0.16f);
@@ -401,6 +407,8 @@ public class EffectManager : MonoBehaviour
                 color = new Color(1f, 0.38f, 0.10f); size = 1.22f; slash = false; break;
             case FallbackFxStyle.PlayerHit:
                 color = new Color(1f, 0.30f, 0.22f); size = 0.88f; slash = true; break;
+            case FallbackFxStyle.PlayerDefeat:
+                color = new Color(0.78f, 0.42f, 1f); size = 1.34f; slash = false; break;
             case FallbackFxStyle.Blood:
                 color = new Color(0.95f, 0.16f, 0.18f); size = 0.68f; slash = true; break;
             case FallbackFxStyle.Trap:
@@ -622,6 +630,10 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.PlayerHit:
                 colorA = new Color(1f, 0.78f, 0.40f); colorB = new Color(1f, 0.22f, 0.18f);
                 count = 16; minSize = 0.07f; maxSize = 0.17f; minSpeed = 1.0f; maxSpeed = 2.0f; lifetime = 0.48f;
+                break;
+            case FallbackFxStyle.PlayerDefeat:
+                colorA = new Color(0.92f, 0.70f, 1f); colorB = new Color(0.28f, 0.04f, 0.42f);
+                count = 36; minSize = 0.055f; maxSize = 0.19f; minSpeed = 0.55f; maxSpeed = 2.25f; lifetime = 0.82f; rises = true;
                 break;
             case FallbackFxStyle.Blood:
                 colorA = new Color(1f, 0.24f, 0.22f); colorB = new Color(0.45f, 0.02f, 0.04f);

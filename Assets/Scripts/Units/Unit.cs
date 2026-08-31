@@ -210,11 +210,70 @@ public abstract class Unit : MonoBehaviour
         Debug.Log($"[Unit] {name} 사망");
         BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
 
-        // 적은 짧게 무너져 사라지고, 플레이어는 게임오버 연출이 즉시 이어지도록 유지한다.
+        // 적과 플레이어를 분리한다. 플레이어는 결과 원화로 넘어가기 전에 보드 위에서
+        // 짧은 패배 동작을 보여 주어 마지막 공격과 패배 원인이 이어져 보이게 한다.
         if (this is EnemyUnit && gameObject.activeInHierarchy)
             StartCoroutine(DeathAnimation());
+        else if (this is PlayerUnit && gameObject.activeInHierarchy)
+            StartCoroutine(PlayerDeathAnimation());
         else
             gameObject.SetActive(false);
+    }
+
+    private IEnumerator PlayerDeathAnimation()
+    {
+        var hp = transform.Find("HPDisplay");
+        if (hp != null) hp.gameObject.SetActive(false);
+
+        var sr = GetComponent<SpriteRenderer>();
+        if (sr == null)
+        {
+            gameObject.SetActive(false);
+            yield break;
+        }
+
+        EffectManager.Instance?.PlayPlayerDefeat(transform.position);
+        Color startColor = sr.color;
+        Vector3 startScale = transform.localScale;
+        Vector3 startPosition = transform.position;
+        Quaternion startRotation = transform.rotation;
+        float tilt = sr.flipX ? 13f : -13f;
+        const float recoilDuration = 0.18f;
+        const float collapseDuration = 0.48f;
+
+        float elapsed = 0f;
+        while (elapsed < recoilDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / recoilDuration);
+            float pulse = Mathf.Sin(t * Mathf.PI);
+            transform.position = startPosition + Vector3.up * pulse * 0.09f
+                + (Vector3)(Random.insideUnitCircle * (1f - t) * 0.025f);
+            transform.localScale = new Vector3(
+                startScale.x * (1f + pulse * 0.12f),
+                startScale.y * (1f - pulse * 0.10f), startScale.z);
+            sr.color = Color.Lerp(startColor, new Color(0.92f, 0.72f, 1f, startColor.a), pulse);
+            yield return null;
+        }
+
+        elapsed = 0f;
+        while (elapsed < collapseDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / collapseDuration);
+            float eased = t * t * (3f - 2f * t);
+            transform.position = Vector3.Lerp(startPosition, startPosition + Vector3.down * 0.16f, eased);
+            transform.rotation = startRotation * Quaternion.Euler(0f, 0f, tilt * eased);
+            transform.localScale = new Vector3(
+                startScale.x * Mathf.Lerp(1f, 1.08f, eased),
+                startScale.y * Mathf.Lerp(1f, 0.34f, eased), startScale.z);
+            float gray = (startColor.r + startColor.g + startColor.b) / 3f;
+            Color drained = Color.Lerp(startColor, new Color(gray * 0.48f, gray * 0.42f, gray * 0.55f), eased);
+            sr.color = new Color(drained.r, drained.g, drained.b, Mathf.Lerp(1f, 0.18f, eased));
+            yield return null;
+        }
+
+        gameObject.SetActive(false);
     }
 
     private IEnumerator DeathAnimation()
