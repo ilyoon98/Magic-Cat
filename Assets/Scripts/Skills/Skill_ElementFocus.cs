@@ -78,6 +78,8 @@ public class Skill_ElementPlace : SkillBase
         // ElementalPlayerUnit.Element → FloorObject.ElementType (값 동일)
         var elemType = (FloorObject.ElementType)(int)elemental.CurrentElement;
         FloorObjectManager.Instance?.SpawnElement(elemType, targetPos);
+        EffectManager.Instance?.PlayElementPlacement(
+            BoardManager.Instance.GridToWorld(targetPos), elemental.CurrentElement);
 
         string elemName = GetElementLabel(elemental.CurrentElement);
         GameUI.Instance?.ShowNotify(elemName + " 원소 포설!", 0.9f);

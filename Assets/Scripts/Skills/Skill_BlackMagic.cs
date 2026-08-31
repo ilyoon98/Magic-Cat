@@ -41,11 +41,11 @@ public class Skill_BlackMagic : SkillBase
         if (empowered)
         {
             // 강화: 직선 + 좌우 1칸 (3줄 관통)
-            FirePenetratingLine(caster, dir, damage: caster.attackDamage * 2);
+            FirePenetratingLine(caster, dir, damage: caster.attackDamage * 2, empowered: true, lane: 0);
             Vector2Int perpA = new Vector2Int(-dir.y, dir.x);
             Vector2Int perpB = new Vector2Int(dir.y, -dir.x);
-            FirePenetratingLine(caster, dir, perpOffset: perpA, damage: caster.attackDamage * 2);
-            FirePenetratingLine(caster, dir, perpOffset: perpB, damage: caster.attackDamage * 2);
+            FirePenetratingLine(caster, dir, perpOffset: perpA, damage: caster.attackDamage * 2, empowered: true, lane: 1);
+            FirePenetratingLine(caster, dir, perpOffset: perpB, damage: caster.attackDamage * 2, empowered: true, lane: 2);
 
             GameUI.Instance?.ShowNotify("⬛ 흑마법 강화 — 광폭 관통!", 1.5f);
             bw.OnEmpoweredSkillUsed(BlackWhitePlayerUnit.Mode.Black);
@@ -53,7 +53,7 @@ public class Skill_BlackMagic : SkillBase
         else
         {
             // 일반: 직선 관통
-            FirePenetratingLine(caster, dir, damage: caster.attackDamage);
+            FirePenetratingLine(caster, dir, damage: caster.attackDamage, empowered: false, lane: 0);
             GameUI.Instance?.ShowNotify("⬛ 흑마법 — 직선 관통!", 1.0f);
         }
 
@@ -71,7 +71,9 @@ public class Skill_BlackMagic : SkillBase
     /// </summary>
     private void FirePenetratingLine(PlayerUnit caster, Vector2Int dir,
                                      Vector2Int perpOffset = default,
-                                     int damage = 1)
+                                     int damage = 1,
+                                     bool empowered = false,
+                                     int lane = 0)
     {
         Vector2Int startGrid = caster.GridPos + perpOffset;
         // 보드 가장자리에서 강화 보조선이 바깥에 생기면 투사체와 판정을 만들지 않는다.
@@ -80,6 +82,8 @@ public class Skill_BlackMagic : SkillBase
         Vector3    from      = BoardManager.Instance.GridToWorld(startGrid);
         Vector3    to        = BoardManager.Instance.GridToWorld(
                                    GridUtil.GetFarEdge(startGrid, dir));
+
+        EffectManager.Instance?.PlayBlackMagicLine(from, to, empowered, lane);
 
         // 직선 위 모든 적 수집 후 관통 데미지
         var targets = CollectEnemiesInLine(startGrid, dir);

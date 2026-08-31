@@ -192,6 +192,84 @@ public class EffectManager : MonoBehaviour
         }
     }
 
+    public void PlayElementPlacement(Vector3 pos, ElementalPlayerUnit.Element element)
+    {
+        FallbackFxStyle style = element switch
+        {
+            ElementalPlayerUnit.Element.Fire => FallbackFxStyle.Fire,
+            ElementalPlayerUnit.Element.Earth => FallbackFxStyle.Earth,
+            ElementalPlayerUnit.Element.Wood => FallbackFxStyle.Wood,
+            _ => FallbackFxStyle.Water
+        };
+        SpawnFallback(pos, style);
+        Color color = GetElementColor(element);
+        StartCoroutine(AnimateImpactAccent(pos, color, 0.92f, false));
+        StartCoroutine(AnimateElementSigil(pos, color));
+    }
+
+    public void PlayElementShift(Vector3 pos, ElementalPlayerUnit.Element from,
+        ElementalPlayerUnit.Element to)
+    {
+        StartCoroutine(AnimateElementShift(pos, GetElementColor(from), GetElementColor(to)));
+    }
+
+    public void PlayBlackMagicLine(Vector3 from, Vector3 to, bool empowered, int lane)
+    {
+        float laneOffset = lane * 0.045f;
+        Color core = empowered
+            ? new Color(0.94f, 0.22f, 1f, 0.98f)
+            : new Color(0.58f, 0.16f, 0.92f, 0.92f);
+        StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, laneOffset), core, empowered, lane * 0.025f));
+        StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, laneOffset + 0.04f),
+            new Color(0.18f, 0.02f, 0.30f, 0.74f), false, lane * 0.025f + 0.02f));
+    }
+
+    public void PlayHolyGroundPlacement(Vector3 pos, int order, bool empowered)
+    {
+        StartCoroutine(AnimateDelayedHolySigil(pos, Mathf.Max(0, order) * 0.045f, empowered));
+    }
+
+    private static Color GetElementColor(ElementalPlayerUnit.Element element)
+    {
+        return element switch
+        {
+            ElementalPlayerUnit.Element.Fire => new Color(1f, 0.32f, 0.08f),
+            ElementalPlayerUnit.Element.Earth => new Color(0.88f, 0.66f, 0.22f),
+            ElementalPlayerUnit.Element.Wood => new Color(0.24f, 0.92f, 0.34f),
+            _ => new Color(0.20f, 0.68f, 1f)
+        };
+    }
+
+    private IEnumerator AnimateElementSigil(Vector3 pos, Color color)
+    {
+        Vector3[] directions = { Vector3.up, Vector3.right, Vector3.down, Vector3.left };
+        for (int i = 0; i < directions.Length; i++)
+        {
+            Vector3 edge = pos + directions[i] * 0.33f;
+            StartCoroutine(AnimateAttackStreak(edge, pos, new Color(color.r, color.g, color.b, 0.72f), false));
+        }
+        yield return null;
+    }
+
+    private IEnumerator AnimateElementShift(Vector3 pos, Color from, Color to)
+    {
+        StartCoroutine(AnimateImpactAccent(pos, from, 0.72f, false));
+        yield return new WaitForSeconds(0.07f);
+        StartCoroutine(AnimateImpactAccent(pos, Color.Lerp(from, to, 0.5f), 0.94f, false));
+        yield return new WaitForSeconds(0.07f);
+        StartCoroutine(AnimateImpactAccent(pos, to, 1.14f, false));
+    }
+
+    private IEnumerator AnimateDelayedHolySigil(Vector3 pos, float delay, bool empowered)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        Color color = empowered
+            ? new Color(1f, 0.90f, 0.38f)
+            : new Color(0.68f, 0.94f, 1f);
+        StartCoroutine(AnimateImpactAccent(pos, color, empowered ? 1.04f : 0.84f, false));
+        SpawnFallback(pos, FallbackFxStyle.Heal);
+    }
+
     private IEnumerator AnimateOffsetStreak(Vector3 from, Vector3 to, Vector2 offset,
         Color color, bool heavy, float delay)
     {

@@ -20,7 +20,10 @@ public class Skill_ElementChange : SkillBase
     {
         if (caster is ElementalPlayerUnit elemental)
         {
+            ElementalPlayerUnit.Element previous = elemental.CurrentElement;
             elemental.CycleElement();
+            EffectManager.Instance?.PlayElementShift(elemental.transform.position,
+                previous, elemental.CurrentElement);
             string elemLabel = GetElementLabel(elemental.CurrentElement);
             GameUI.Instance?.ShowNotify($"원소 변경: {elemLabel}", 0.8f);
         }

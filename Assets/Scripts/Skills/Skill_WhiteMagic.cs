@@ -41,13 +41,13 @@ public class Skill_WhiteMagic : SkillBase
         int placed = 0;
 
         // 중심
-        PlaceIfValid(targetPos, ref placed);
+        PlaceIfValid(targetPos, ref placed, empowered);
 
         // 4방향 × armLen칸
         foreach (var dir in CardinalDirs)
         {
             for (int step = 1; step <= armLen; step++)
-                PlaceIfValid(targetPos + dir * step, ref placed);
+                PlaceIfValid(targetPos + dir * step, ref placed, empowered);
         }
 
         if (placed == 0)
@@ -76,7 +76,7 @@ public class Skill_WhiteMagic : SkillBase
         return true;
     }
 
-    private static void PlaceIfValid(Vector2Int pos, ref int placed)
+    private static void PlaceIfValid(Vector2Int pos, ref int placed, bool empowered)
     {
         Tile tile = BoardManager.Instance.GetTile(pos);
         if (tile == null || tile.IsWall) return;
@@ -86,6 +86,8 @@ public class Skill_WhiteMagic : SkillBase
 
         FloorObject holy = FloorObjectManager.Instance?.Spawn(FloorObject.ObjectType.HolyGround, pos);
         if (holy == null) return;   // 매니저 부재·스폰 실패 — 설치 수에 포함하지 않음
+        EffectManager.Instance?.PlayHolyGroundPlacement(
+            BoardManager.Instance.GridToWorld(pos), placed, empowered);
         placed++;
 
         // 설치 시점에 이미 적이 있으면 즉시 발동 (밟은 것과 동일)
