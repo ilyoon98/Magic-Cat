@@ -47,6 +47,12 @@ public class ArcanePlayerUnit : PlayerUnit
         spatialEchoActive = false;
     }
 
+    public void RefillTeleportForNewMap()
+    {
+        if (skill1 is Skill_Teleport teleport)
+            teleport.RefillForNewMap();
+    }
+
     /// <summary>비전 평타 — 투사체는 TryAttackToward가 발사, 여기선 데미지만 처리</summary>
     public override void Attack(Unit target)
     {

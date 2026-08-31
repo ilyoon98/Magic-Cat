@@ -55,6 +55,8 @@ public class ArchmageUnit : EnemyUnit
         if (!isCharging) StartChargeCycle();
 
         chargeTurnsLeft--;
+        GameUI.Instance?.ShowBossCountdown(
+            chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
         if (chargeTurnsLeft > 0)
         {
             GameUI.Instance?.ShowNotify($"🌙 인형화 파동 충전 중... ({chargeTurnsLeft}턴 후 발동)", 1.2f);
@@ -73,6 +75,8 @@ public class ArchmageUnit : EnemyUnit
 
         SpawnMoths();
         ComputeAndShowDangerZone();
+        GameUI.Instance?.ShowBossCountdown(
+            chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
 
         GameUI.Instance?.ShowNotify(
             $"🌙 {name} 인형화 파동 충전 시작! ({chargeTurnsMax}턴 후 발동)", 1.5f);
@@ -82,6 +86,7 @@ public class ArchmageUnit : EnemyUnit
     private void UnleashWave(PlayerUnit player)
     {
         isCharging = false;
+        GameUI.Instance?.HideBossCountdown();
         bool playerExposed = waveDangerTiles.Contains(player.GridPos);
         ClearDangerZone();
 
@@ -105,12 +110,15 @@ public class ArchmageUnit : EnemyUnit
         if (!isCharging || isStaggered) return;
 
         staggerDamageAccum += amount;
+        GameUI.Instance?.ShowBossCountdown(
+            chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
         if (staggerDamageAccum < staggerThreshold) return;
 
         isCharging         = false;
         isStaggered        = true;
         staggerDamageAccum = 0;
         ClearDangerZone();
+        GameUI.Instance?.HideBossCountdown();
         GameUI.Instance?.ShowNotify($"⚡ {name} 주문 취소! 무력화!", 1.5f);
     }
 
@@ -208,6 +216,7 @@ public class ArchmageUnit : EnemyUnit
     protected override void OnDeath()
     {
         ClearDangerZone();
+        GameUI.Instance?.HideBossCountdown();
         base.OnDeath();
     }
 }

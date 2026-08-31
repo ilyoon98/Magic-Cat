@@ -40,6 +40,7 @@ public class StageManager : MonoBehaviour
         FloorObjectManager.Instance?.ClearAll();
         WallManager.Instance?.ClearAll();
         EnemyManager.Instance.Reset();
+        GameUI.Instance?.HideBossCountdown();
 
         var enemyTypes = EnemySpawnManager.Instance != null
             ? EnemySpawnManager.Instance.GetEnemyIndices(CurrentStage, CurrentMap)
@@ -137,8 +138,8 @@ public class StageManager : MonoBehaviour
         if (IsBossMap) AudioManager.Instance?.PlaySFX("SFX_BossWarning");
 
         // UI 갱신
-        if (CurrentStage == 3 && player != null && player.skill1 is Skill_Teleport teleport)
-            teleport.RefillForNewMap();
+        if (CurrentStage == 3 && player is ArcanePlayerUnit arcane)
+            arcane.RefillTeleportForNewMap();
 
         var (charName, portrait, _) = StageCharacters[CurrentStage - 1];
         PortraitPanel.Instance?.SetStage(CurrentStage);

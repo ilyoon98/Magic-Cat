@@ -26,6 +26,15 @@ public class GameUI : MonoBehaviour
     private CanvasGroup notifyGroup;
     private float  notifyTimer;
 
+    // 스테이지 3 보스 전용 — 일반 알림과 분리된 상시 천체 관측 다이얼
+    private GameObject bossCastPanel;
+    private RectTransform bossOrbitRing;
+    private Text bossCastCountText;
+    private Text bossCastTitleText;
+    private Text bossCastStatusText;
+    private Image[] bossCastPips;
+    private int bossCastTurnsLeft;
+
     // 짧은 전환/스킬 피드백
     private GameObject turnBanner;
     private RectTransform turnBannerRect;
@@ -49,6 +58,15 @@ public class GameUI : MonoBehaviour
 
     private void Update()
     {
+        if (bossCastPanel != null && bossCastPanel.activeSelf && bossOrbitRing != null)
+        {
+            bossOrbitRing.Rotate(0f, 0f, -18f * Time.unscaledDeltaTime);
+            float pulse = bossCastTurnsLeft <= 1
+                ? 1f + (Mathf.Sin(Time.unscaledTime * 8f) * 0.5f + 0.5f) * 0.08f
+                : 1f;
+            bossCastCountText.rectTransform.localScale = Vector3.one * pulse;
+        }
+
         if (notifyTimer > 0f)
         {
             notifyTimer -= Time.unscaledDeltaTime;
@@ -168,6 +186,8 @@ public class GameUI : MonoBehaviour
             Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-70f, -18f),
             "", 30, new Color(1f, 0.72f, 0.35f), TextAnchor.MiddleCenter);
         notifyPanel.SetActive(false);
+
+        BuildBossCastIndicator(canvas.transform);
 
         BuildTurnBanner(canvas.transform);
 
@@ -320,6 +340,107 @@ public class GameUI : MonoBehaviour
         if (screenFlash == null) return;
         if (screenFlashRoutine != null) StopCoroutine(screenFlashRoutine);
         screenFlashRoutine = StartCoroutine(AnimateScreenFlash(color, Mathf.Max(0.08f, duration)));
+    }
+
+    private void BuildBossCastIndicator(Transform canvasRoot)
+    {
+        var panel = MakePanel(canvasRoot, "BossCastIndicator",
+            Vector2.one, Vector2.one,
+            new Vector2(-232f, -154f), new Vector2(420f, 92f),
+            new Color(0.025f, 0.055f, 0.11f, 0.96f));
+        bossCastPanel = panel.gameObject;
+        MakeHudAccent(panel.transform, "AstralAccent", new Color(0.48f, 0.38f, 0.90f));
+
+        // 겹친 원 두 개로 얇은 궤도 고리를 만든다. 기존 장식 프레임보다 작고 명확하다.
+        var orbit = new GameObject("OrbitRing");
+        orbit.transform.SetParent(panel.transform, false);
+        bossOrbitRing = orbit.AddComponent<RectTransform>();
+        bossOrbitRing.anchorMin = bossOrbitRing.anchorMax = new Vector2(0f, 0.5f);
+        bossOrbitRing.anchoredPosition = new Vector2(54f, 0f);
+        bossOrbitRing.sizeDelta = new Vector2(68f, 68f);
+        var orbitImage = orbit.AddComponent<Image>();
+        orbitImage.sprite = UnitSpriteCache.CircleSprite;
+        orbitImage.color = new Color(0.46f, 0.35f, 0.92f, 0.92f);
+        orbitImage.raycastTarget = false;
+
+        var inner = new GameObject("OrbitCore");
+        inner.transform.SetParent(orbit.transform, false);
+        var innerRt = inner.AddComponent<RectTransform>();
+        innerRt.anchorMin = innerRt.anchorMax = new Vector2(0.5f, 0.5f);
+        innerRt.sizeDelta = new Vector2(54f, 54f);
+        var innerImage = inner.AddComponent<Image>();
+        innerImage.sprite = UnitSpriteCache.CircleSprite;
+        innerImage.color = new Color(0.035f, 0.075f, 0.14f, 1f);
+        innerImage.raycastTarget = false;
+
+        bossCastCountText = MakeText(panel.transform, "Countdown",
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            new Vector2(54f, 0f), new Vector2(72f, 72f),
+            "3", 36, UITheme.FrostText, TextAnchor.MiddleCenter);
+        bossCastCountText.raycastTarget = false;
+        UITheme.StyleText(bossCastCountText, true);
+
+        bossCastTitleText = MakeText(panel.transform, "CastTitle",
+            new Vector2(0f, 0.46f), new Vector2(1f, 1f),
+            new Vector2(48f, 0f), new Vector2(-126f, -4f),
+            "인형화 파동", 25, UITheme.FrostText, TextAnchor.MiddleLeft);
+        UITheme.StyleText(bossCastTitleText, true);
+
+        bossCastStatusText = MakeText(panel.transform, "CastStatus",
+            new Vector2(0f, 0f), new Vector2(1f, 0.48f),
+            new Vector2(48f, 0f), new Vector2(-126f, 0f),
+            "발동까지 3턴", 19, UITheme.MutedText, TextAnchor.MiddleLeft);
+
+        bossCastPips = new Image[3];
+        for (int i = 0; i < bossCastPips.Length; i++)
+        {
+            var pip = new GameObject($"OrbitPip{i + 1}");
+            pip.transform.SetParent(panel.transform, false);
+            var pipRt = pip.AddComponent<RectTransform>();
+            pipRt.anchorMin = pipRt.anchorMax = new Vector2(1f, 0.5f);
+            pipRt.anchoredPosition = new Vector2(-28f - i * 24f, -17f);
+            pipRt.sizeDelta = new Vector2(12f, 12f);
+            bossCastPips[i] = pip.AddComponent<Image>();
+            bossCastPips[i].sprite = UnitSpriteCache.CircleSprite;
+            bossCastPips[i].raycastTarget = false;
+        }
+
+        bossCastPanel.SetActive(false);
+    }
+
+    public void ShowBossCountdown(int turnsLeft, int maximum, int accumulatedDamage, int cancelDamage)
+    {
+        if (bossCastPanel == null) return;
+
+        bossCastTurnsLeft = Mathf.Clamp(turnsLeft, 0, Mathf.Max(1, maximum));
+        bool imminent = bossCastTurnsLeft <= 1;
+        Color active = imminent
+            ? new Color(1f, 0.34f, 0.38f)
+            : new Color(0.48f, 0.38f, 0.92f);
+
+        bossCastCountText.text = bossCastTurnsLeft.ToString();
+        bossCastCountText.color = imminent ? new Color(1f, 0.78f, 0.72f) : UITheme.FrostText;
+        bossCastTitleText.text = imminent ? "인형화 파동 · 임박" : "인형화 파동";
+        bossCastStatusText.text = $"발동까지 {bossCastTurnsLeft}턴  ·  주문 취소 {accumulatedDamage}/{cancelDamage}";
+
+        for (int i = 0; i < bossCastPips.Length; i++)
+        {
+            int filledPips = Mathf.CeilToInt(
+                (float)bossCastTurnsLeft / Mathf.Max(1, maximum) * bossCastPips.Length);
+            bool filled = i < filledPips;
+            bossCastPips[i].color = filled
+                ? active
+                : new Color(0.22f, 0.26f, 0.34f, 0.72f);
+        }
+
+        bossCastPanel.SetActive(true);
+    }
+
+    public void HideBossCountdown()
+    {
+        if (bossCastPanel != null) bossCastPanel.SetActive(false);
+        bossCastTurnsLeft = 0;
+        if (bossCastCountText != null) bossCastCountText.rectTransform.localScale = Vector3.one;
     }
 
     private IEnumerator AnimateScreenFlash(Color color, float duration)
