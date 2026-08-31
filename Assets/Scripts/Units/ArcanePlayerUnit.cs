@@ -12,6 +12,10 @@ public class ArcanePlayerUnit : PlayerUnit
 {
     private bool spatialEchoActive;
     private Vector2Int spatialEchoPos;
+    private GameObject spatialEchoVisual;
+    private GameObject fadingSpatialEchoVisual;
+    private SpriteRenderer spatialEchoRenderer;
+    private Vector3 spatialEchoBaseScale;
 
     public bool HasSpatialEcho => spatialEchoActive;
     public Vector2Int SpatialEchoPos => spatialEchoPos;
@@ -31,26 +35,90 @@ public class ArcanePlayerUnit : PlayerUnit
     public override void StartTurn()
     {
         base.StartTurn();
-        spatialEchoActive = false;
+        ClearSpatialEchoImmediate();
         if (skill1 is Skill_Teleport teleport)
             teleport.OnPlayerTurnStart();
     }
 
     public void CreateSpatialEcho(Vector2Int origin)
     {
+        ClearSpatialEchoImmediate();
         spatialEchoPos = origin;
         spatialEchoActive = true;
+
+        var source = GetComponent<SpriteRenderer>();
+        if (source == null || source.sprite == null) return;
+
+        spatialEchoVisual = new GameObject("SpatialEchoVisual");
+        spatialEchoVisual.transform.position = BoardManager.Instance.GridToWorld(origin);
+        spatialEchoBaseScale = transform.localScale * 0.96f;
+        spatialEchoVisual.transform.localScale = spatialEchoBaseScale;
+        spatialEchoRenderer = spatialEchoVisual.AddComponent<SpriteRenderer>();
+        spatialEchoRenderer.sprite = source.sprite;
+        spatialEchoRenderer.flipX = source.flipX;
+        spatialEchoRenderer.sortingOrder = source.sortingOrder - 1;
+        spatialEchoRenderer.color = new Color(0.38f, 0.82f, 1f, 0.46f);
     }
 
     public void ConsumeSpatialEcho()
     {
         spatialEchoActive = false;
+        if (spatialEchoVisual != null)
+            StartCoroutine(FadeSpatialEcho());
     }
 
     public void RefillTeleportForNewMap()
     {
         if (skill1 is Skill_Teleport teleport)
             teleport.RefillForNewMap();
+    }
+
+    private void LateUpdate()
+    {
+        if (!spatialEchoActive || spatialEchoVisual == null || spatialEchoRenderer == null) return;
+        float pulse = (Mathf.Sin(Time.unscaledTime * 5.5f) + 1f) * 0.5f;
+        spatialEchoVisual.transform.localScale = spatialEchoBaseScale * Mathf.Lerp(0.94f, 1.05f, pulse);
+        spatialEchoVisual.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 2.4f) * 1.8f);
+        spatialEchoRenderer.color = new Color(0.38f, 0.82f, 1f, Mathf.Lerp(0.30f, 0.52f, pulse));
+    }
+
+    private System.Collections.IEnumerator FadeSpatialEcho()
+    {
+        GameObject visual = spatialEchoVisual;
+        SpriteRenderer renderer = spatialEchoRenderer;
+        fadingSpatialEchoVisual = visual;
+        spatialEchoVisual = null;
+        spatialEchoRenderer = null;
+
+        yield return new WaitForSecondsRealtime(0.28f);
+        const float duration = 0.22f;
+        float elapsed = 0f;
+        Vector3 startScale = visual != null ? visual.transform.localScale : Vector3.one;
+        while (visual != null && renderer != null && elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            visual.transform.localScale = startScale * Mathf.Lerp(1f, 1.22f, t);
+            renderer.color = new Color(0.38f, 0.82f, 1f, (1f - t) * 0.42f);
+            yield return null;
+        }
+        if (visual != null) Destroy(visual);
+        if (fadingSpatialEchoVisual == visual) fadingSpatialEchoVisual = null;
+    }
+
+    private void ClearSpatialEchoImmediate()
+    {
+        spatialEchoActive = false;
+        if (spatialEchoVisual != null) Destroy(spatialEchoVisual);
+        if (fadingSpatialEchoVisual != null) Destroy(fadingSpatialEchoVisual);
+        spatialEchoVisual = null;
+        fadingSpatialEchoVisual = null;
+        spatialEchoRenderer = null;
+    }
+
+    private void OnDisable()
+    {
+        ClearSpatialEchoImmediate();
     }
 
     /// <summary>비전 평타 — 투사체는 TryAttackToward가 발사, 여기선 데미지만 처리</summary>

@@ -52,14 +52,18 @@ public class Skill_Teleport : SkillBase
         }
 
         Vector2Int origin = caster.GridPos;
-        charges--;
-        caster.PlaceOnBoard(targetPos);
+        Vector3 originWorld = BoardManager.Instance.GridToWorld(origin);
+        Vector3 destinationWorld = BoardManager.Instance.GridToWorld(targetPos);
+        var sourceRenderer = caster.GetComponent<SpriteRenderer>();
+        EffectManager.Instance?.PlayTeleport(
+            originWorld, destinationWorld, sourceRenderer, caster.transform.localScale);
 
-        if (caster is ArcanePlayerUnit arcane)
+        charges--;
+        caster.TeleportTo(targetPos);
+
+        if (caster.IsAlive && caster is ArcanePlayerUnit arcane)
             arcane.CreateSpatialEcho(origin);
 
-        Vector3 worldPos = BoardManager.Instance.GridToWorld(targetPos);
-        EffectManager.Instance?.PlayExplosion(worldPos);
         GameUI.Instance?.ShowNotify($"⚡ 순간이동! (충전 {charges}/{maxCharges})", 0.8f);
         return true;
     }

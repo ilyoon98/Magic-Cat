@@ -44,12 +44,13 @@ public class Skill_ArcaneBlast : SkillBase
 
         SkillProjectile.Fire(from, to, color, speed, onHit: () =>
         {
-            EffectManager.Instance?.PlayExplosion(to);
+            if (targets.Count == 0)
+                EffectManager.Instance?.PlayArcaneImpact(to, echo: !critical);
             foreach (EnemyUnit target in targets)
             {
                 if (target == null || !target.IsAlive) continue;
                 target.TakeDamage(damage, isCritical: critical);
-                EffectManager.Instance?.PlayExplosion(target.transform.position);
+                EffectManager.Instance?.PlayArcaneImpact(target.transform.position, echo: !critical);
             }
         });
     }

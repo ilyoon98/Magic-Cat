@@ -14,7 +14,7 @@ public class EffectManager : MonoBehaviour
         Attack, Critical, Explosion, Heal,
         Fire, Water, Earth, Wood, PlayerHit, Blood, Trap, SkillQ, SkillE,
         BossCharge, BossImminent, BossCancel, BossWave, BossStagger,
-        DoppelgangerTransform
+        DoppelgangerTransform, ArcaneImpact, EchoImpact
     }
 
     public static EffectManager Instance { get; private set; }
@@ -116,6 +116,24 @@ public class EffectManager : MonoBehaviour
         StartCoroutine(AnimateAttackStreak(from, to, color, heavy));
     }
 
+    public void PlayTeleport(Vector3 from, Vector3 to, SpriteRenderer sourceRenderer, Vector3 sourceScale)
+    {
+        SpawnFallback(from, FallbackFxStyle.SkillQ);
+        SpawnFallback(to, FallbackFxStyle.SkillQ);
+        SpawnImpactAccent(from, FallbackFxStyle.SkillQ);
+        SpawnImpactAccent(to, FallbackFxStyle.SkillQ);
+        StartCoroutine(AnimateAttackStreak(from, to, new Color(0.36f, 0.88f, 1f, 0.72f), false));
+        GameUI.Instance?.ShowImpactFlash(new Color(0.28f, 0.82f, 1f, 0.08f), 0.24f);
+
+        if (sourceRenderer != null && sourceRenderer.sprite != null)
+            StartCoroutine(AnimateTeleportGhost(
+                from, sourceRenderer.sprite, sourceRenderer.color, sourceRenderer.flipX,
+                sourceRenderer.sortingOrder, sourceScale));
+    }
+
+    public void PlayArcaneImpact(Vector3 pos, bool echo) =>
+        Spawn(null, pos, echo ? FallbackFxStyle.EchoImpact : FallbackFxStyle.ArcaneImpact);
+
     private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
     {
         PlayImpactFeedback(fallbackStyle);
@@ -210,6 +228,13 @@ public class EffectManager : MonoBehaviour
                 StartCameraShake(0.18f, 0.055f);
                 GameUI.Instance?.ShowImpactFlash(new Color(0.62f, 0.18f, 1f, 0.13f), 0.30f);
                 break;
+            case FallbackFxStyle.ArcaneImpact:
+                StartCameraShake(0.10f, 0.040f);
+                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.86f, 0.24f, 0.08f), 0.20f);
+                break;
+            case FallbackFxStyle.EchoImpact:
+                GameUI.Instance?.ShowImpactFlash(new Color(0.36f, 0.82f, 1f, 0.045f), 0.16f);
+                break;
         }
     }
 
@@ -293,6 +318,10 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.SkillE:
             case FallbackFxStyle.DoppelgangerTransform:
                 color = new Color(0.76f, 0.36f, 1f); size = 0.94f; slash = false; break;
+            case FallbackFxStyle.ArcaneImpact:
+                color = new Color(1f, 0.84f, 0.22f); size = 0.92f; slash = true; break;
+            case FallbackFxStyle.EchoImpact:
+                color = new Color(0.38f, 0.84f, 1f); size = 0.72f; slash = false; break;
             case FallbackFxStyle.BossWave:
                 color = new Color(0.84f, 0.54f, 1f); size = 1.48f; slash = false; break;
             default:
@@ -374,6 +403,32 @@ public class EffectManager : MonoBehaviour
             float width = (heavy ? 0.24f : 0.14f) * Mathf.Sin(t * Mathf.PI);
             go.transform.localScale = new Vector3(distance * Mathf.Lerp(0.35f, 1f, t), width, 1f);
             renderer.color = new Color(color.r, color.g, color.b, 1f - t);
+            yield return null;
+        }
+        Destroy(go);
+    }
+
+    private IEnumerator AnimateTeleportGhost(Vector3 position, Sprite sprite, Color color,
+        bool flipX, int sortingOrder, Vector3 sourceScale)
+    {
+        var go = new GameObject("TeleportAfterimage");
+        go.transform.position = position;
+        go.transform.localScale = sourceScale;
+        var renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.flipX = flipX;
+        renderer.sortingOrder = sortingOrder - 1;
+
+        Color cyan = Color.Lerp(color, new Color(0.32f, 0.88f, 1f, color.a), 0.72f);
+        const float duration = 0.34f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            go.transform.position = position + Vector3.up * (t * 0.14f);
+            go.transform.localScale = sourceScale * Mathf.Lerp(1f, 1.16f, t);
+            renderer.color = new Color(cyan.r, cyan.g, cyan.b, (1f - t) * 0.58f);
             yield return null;
         }
         Destroy(go);
@@ -515,6 +570,14 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.DoppelgangerTransform:
                 colorA = new Color(0.86f, 0.52f, 1f); colorB = new Color(0.28f, 0.03f, 0.62f);
                 count = 34; minSize = 0.055f; maxSize = 0.18f; minSpeed = 0.55f; maxSpeed = 1.65f; lifetime = 0.82f; rises = true;
+                break;
+            case FallbackFxStyle.ArcaneImpact:
+                colorA = new Color(1f, 0.94f, 0.42f); colorB = new Color(0.72f, 0.34f, 1f);
+                count = 30; minSize = 0.06f; maxSize = 0.18f; minSpeed = 1.1f; maxSpeed = 2.8f; lifetime = 0.58f;
+                break;
+            case FallbackFxStyle.EchoImpact:
+                colorA = new Color(0.70f, 0.96f, 1f); colorB = new Color(0.18f, 0.46f, 1f);
+                count = 20; minSize = 0.05f; maxSize = 0.14f; minSpeed = 0.8f; maxSpeed = 2.0f; lifetime = 0.50f;
                 break;
             default:
                 colorA = new Color(1f, 0.92f, 0.45f); colorB = new Color(1f, 0.45f, 0.12f);

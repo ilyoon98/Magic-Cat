@@ -130,6 +130,7 @@ public abstract class PlayerUnit : Unit
 
     private void PresentSkillUse(SkillBase skill, int skillIndex)
     {
+        AudioManager.Instance?.PlaySFX(skillIndex == 1 ? "SFX_Skill_Q" : "SFX_Skill_E");
         GameUI.Instance?.ShowSkillCast(skill.skillName, skillIndex);
         EffectManager.Instance?.PlaySkillCast(transform.position, skillIndex);
     }

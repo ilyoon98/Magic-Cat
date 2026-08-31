@@ -313,6 +313,50 @@ public abstract class Unit : MonoBehaviour
     }
 
     /// <summary>
+    /// 순간이동 전용 배치. 일반 PlaceOnBoard의 보간 이동을 사용하지 않고 논리 위치와
+    /// 월드 위치를 즉시 맞춘 뒤 착지 오브젝트를 정상 발동한다.
+    /// </summary>
+    public void TeleportTo(Vector2Int pos)
+    {
+        BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
+        GridPos = pos;
+        transform.position = BoardManager.Instance.GridToWorld(pos);
+        BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+        placed = true;
+
+        if (gameObject.activeInHierarchy)
+            StartCoroutine(TeleportArrival());
+        FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+    }
+
+    private IEnumerator TeleportArrival()
+    {
+        var renderer = GetComponent<SpriteRenderer>();
+        if (renderer == null) yield break;
+
+        Vector3 finalScale = transform.localScale;
+        Color finalColor = renderer.color;
+        const float duration = 0.20f;
+        float elapsed = 0f;
+        while (elapsed < duration && !deathStarted)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            float overshoot = Mathf.Sin(t * Mathf.PI) * 0.18f;
+            transform.localScale = finalScale * (Mathf.Lerp(0.38f, 1f, eased) + overshoot);
+            renderer.color = new Color(finalColor.r, finalColor.g, finalColor.b, Mathf.Clamp01(t * 2.4f));
+            yield return null;
+        }
+
+        if (!deathStarted)
+        {
+            transform.localScale = finalScale;
+            renderer.color = finalColor;
+        }
+    }
+
+    /// <summary>
     /// 부드러운 넉백 애니메이션 — 경로를 따라 타일마다 Lerp 이동 후 onComplete 콜백
     /// </summary>
     public void StartSmoothKnockback(List<Vector2Int> path, System.Action onComplete)
