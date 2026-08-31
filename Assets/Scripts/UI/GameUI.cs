@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using System.Collections;
+using System.Collections.Generic;
 
 /// <summary>
 /// 게임 HUD (Screen Space)
@@ -25,6 +26,14 @@ public class GameUI : MonoBehaviour
     private RectTransform notifyRect;
     private CanvasGroup notifyGroup;
     private float  notifyTimer;
+    private readonly List<NotifyEntry> notifyHistory = new List<NotifyEntry>();
+
+    private sealed class NotifyEntry
+    {
+        public string Message;
+        public int Count;
+        public float CreatedAt;
+    }
 
     // 스테이지 3 보스 전용 — 일반 알림과 분리된 상시 천체 관측 다이얼
     private GameObject bossCastPanel;
@@ -86,6 +95,7 @@ public class GameUI : MonoBehaviour
             if (notifyTimer <= 0f)
             {
                 notifyText.text = "";
+                notifyHistory.Clear();
                 if (notifyPanel != null) notifyPanel.SetActive(false);
             }
         }
@@ -173,7 +183,7 @@ public class GameUI : MonoBehaviour
         // ━━━ 중앙: 이벤트 알림 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var notifyPanelImage = MakePanel(canvas.transform, "NotifyPanel",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -148f), new Vector2(680f, 90f),
+            new Vector2(0f, -162f), new Vector2(720f, 118f),
             new Color(0.04f, 0.05f, 0.10f, 0.94f));
         MakeHudAccent(notifyPanelImage.transform, "NotifyAccent", new Color(1f, 0.64f, 0.24f));
         notifyPanel = notifyPanelImage.gameObject;
@@ -183,8 +193,8 @@ public class GameUI : MonoBehaviour
         notifyGroup.blocksRaycasts = false;
         notifyGroup.alpha = 0f;
         notifyText = MakeText(notifyPanel.transform, "NotifyText",
-            Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-70f, -18f),
-            "", 30, new Color(1f, 0.72f, 0.35f), TextAnchor.MiddleCenter);
+            Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-76f, -18f),
+            "", 25, new Color(1f, 0.82f, 0.56f), TextAnchor.MiddleLeft);
         notifyPanel.SetActive(false);
 
         BuildBossCastIndicator(canvas.transform);
@@ -654,8 +664,34 @@ public class GameUI : MonoBehaviour
     public void ShowNotify(string msg, float duration = 1.5f, bool onlyIfIdle = false)
     {
         if (onlyIfIdle && notifyTimer > 0f) return;
-        notifyText.text = msg;
-        notifyTimer = duration;
+        if (string.IsNullOrWhiteSpace(msg)) return;
+
+        // 적 여러 마리가 같은 프레임에 행동하면 기존 단일 문구는 마지막 사건만 남았다.
+        // 최근 사건을 세 줄까지 유지하고 같은 문구는 짧은 시간 안에 횟수로 합친다.
+        float now = Time.unscaledTime;
+        NotifyEntry matching = notifyHistory.Find(entry =>
+            entry.Message == msg && now - entry.CreatedAt <= 0.35f);
+        if (matching != null)
+        {
+            matching.Count++;
+            matching.CreatedAt = now;
+            notifyHistory.Remove(matching);
+            notifyHistory.Insert(0, matching);
+        }
+        else
+        {
+            notifyHistory.Insert(0, new NotifyEntry
+            {
+                Message = msg,
+                Count = 1,
+                CreatedAt = now
+            });
+            if (notifyHistory.Count > 3)
+                notifyHistory.RemoveAt(notifyHistory.Count - 1);
+        }
+
+        RebuildNotifyText();
+        notifyTimer = Mathf.Max(notifyTimer, duration);
         if (notifyPanel != null)
         {
             bool wasHidden = !notifyPanel.activeSelf;
@@ -666,6 +702,22 @@ public class GameUI : MonoBehaviour
                 if (notifyRect != null) notifyRect.anchoredPosition = new Vector2(0f, -96f);
             }
         }
+    }
+
+    private void RebuildNotifyText()
+    {
+        if (notifyText == null) return;
+
+        var lines = new List<string>(notifyHistory.Count);
+        for (int i = 0; i < notifyHistory.Count; i++)
+        {
+            NotifyEntry entry = notifyHistory[i];
+            string count = entry.Count > 1 ? $"  ×{entry.Count}" : "";
+            lines.Add(i == 0
+                ? $"<color=#FFD38A>{entry.Message}{count}</color>"
+                : $"<color=#8297A8>· {entry.Message}{count}</color>");
+        }
+        notifyText.text = string.Join("\n", lines);
     }
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
