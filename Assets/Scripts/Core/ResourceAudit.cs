@@ -37,8 +37,10 @@ public static class ResourceAudit
 
         "Units/Player_Stage1",
         "Units/Player_Stage2",
+        "Units/Player_Stage3",
         "UI/Generated/StageSelect_Stage1",
         "UI/Generated/StageSelect_Stage2",
+        "UI/Generated/StageSelect_Stage3",
 
         "Stage/Landscape_1",
         "Stage/Landscape_Character_1",
