@@ -82,6 +82,7 @@ public class ArchmageUnit : EnemyUnit
 
         SpawnMoths();
         ComputeAndShowDangerZone();
+        ShowAttackIntent(true);
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveStart");
         EffectManager.Instance?.PlayBossCharge(transform.position);
         GameUI.Instance?.ShowBossCountdown(
@@ -196,6 +197,7 @@ public class ArchmageUnit : EnemyUnit
         foreach (var pos in waveDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         waveDangerTiles.Clear();
+        HideAttackIntent();
     }
 
     /// <summary>격자 위 직선 근사 시야 판정 — 중간 지점에 벽(기둥)이 있으면 시야 차단.</summary>
@@ -223,6 +225,7 @@ public class ArchmageUnit : EnemyUnit
         base.RefreshWarning();
         foreach (var pos in waveDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+        if (isCharging) ShowAttackIntent(true);
     }
 
     protected override void OnDeath()

@@ -211,6 +211,7 @@ public class CentaurusUnit : EnemyUnit
         foreach (var pos in chargeDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         chargeDangerTiles.Clear();
+        HideAttackIntent();
     }
 
     /// <summary>TurnManager.RefreshAllEnemyWarnings에서 호출 — 예고 경로 재표시</summary>
@@ -219,6 +220,7 @@ public class CentaurusUnit : EnemyUnit
         base.RefreshWarning();
         foreach (var pos in chargeDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+        if (chargeDangerTiles.Count > 0) ShowAttackIntent(true);
     }
 
     protected override void OnDeath()

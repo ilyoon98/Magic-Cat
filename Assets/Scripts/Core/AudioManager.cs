@@ -195,6 +195,8 @@ public class AudioManager : MonoBehaviour
                 duration = 0.20f; startFrequency = 420f; endFrequency = 720f; noise = 0.01f; gain = 0.22f; break;
             case "SFX_Turn_Enemy":
                 duration = 0.22f; startFrequency = 250f; endFrequency = 145f; noise = 0.06f; gain = 0.26f; break;
+            case "SFX_Enemy_Warning":
+                duration = 0.24f; startFrequency = 780f; endFrequency = 410f; noise = 0.035f; gain = 0.22f; break;
             case "SFX_Move":
                 duration = 0.075f; startFrequency = 260f; endFrequency = 170f; noise = 0.12f; gain = 0.18f; break;
             case "SFX_Attack":

@@ -129,6 +129,7 @@ public class GolemUnit : EnemyUnit
         foreach (var pos in aoeDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         aoeDangerTiles.Clear();
+        HideAttackIntent();
     }
 
     public override void RefreshWarning()
@@ -137,6 +138,7 @@ public class GolemUnit : EnemyUnit
         // 경고 턴(% 3 == 2) 이후 리프레시 시 Danger 재표시
         foreach (var pos in aoeDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+        if (aoeDangerTiles.Count > 0) ShowAttackIntent(true);
     }
 
     protected override void OnDeath()

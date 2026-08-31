@@ -3,6 +3,83 @@ using System.Collections;
 using System.Collections.Generic;
 
 /// <summary>
+/// 다음 적 턴에 공격이 실행되는 유닛 위에 표시되는 지속형 경고 마커.
+/// 프리팹이나 외부 폰트가 없어도 런타임에서 항상 생성된다.
+/// </summary>
+public sealed class CombatIntentIndicator : MonoBehaviour
+{
+    private SpriteRenderer ringRenderer;
+    private TextMesh label;
+    private Color warningColor;
+    private Vector3 basePosition;
+    private float phase;
+
+    public static CombatIntentIndicator Create(Transform parent, bool boss)
+    {
+        var root = new GameObject("AttackIntentIndicator");
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+
+        var ringObject = new GameObject("WarningRing");
+        ringObject.transform.SetParent(root.transform, false);
+        ringObject.transform.localScale = Vector3.one * (boss ? 0.62f : 0.52f);
+        var ring = ringObject.AddComponent<SpriteRenderer>();
+        ring.sprite = UnitSpriteCache.CircleSprite;
+        ring.color = boss
+            ? new Color(1f, 0.52f, 0.08f, 0.90f)
+            : new Color(1f, 0.14f, 0.12f, 0.88f);
+        ring.sortingOrder = 14;
+
+        var centerObject = new GameObject("WarningCenter");
+        centerObject.transform.SetParent(root.transform, false);
+        centerObject.transform.localScale = Vector3.one * (boss ? 0.49f : 0.40f);
+        var center = centerObject.AddComponent<SpriteRenderer>();
+        center.sprite = UnitSpriteCache.CircleSprite;
+        center.color = new Color(0.055f, 0.025f, 0.04f, 0.96f);
+        center.sortingOrder = 15;
+
+        var textObject = new GameObject("WarningLabel");
+        textObject.transform.SetParent(root.transform, false);
+        textObject.transform.localPosition = new Vector3(0f, -0.01f, 0f);
+        var text = textObject.AddComponent<TextMesh>();
+        text.text = boss ? "!!" : "!";
+        text.anchor = TextAnchor.MiddleCenter;
+        text.alignment = TextAlignment.Center;
+        text.fontSize = boss ? 72 : 64;
+        text.characterSize = boss ? 0.035f : 0.040f;
+        text.fontStyle = FontStyle.Bold;
+        text.color = boss ? new Color(1f, 0.92f, 0.42f) : Color.white;
+        text.GetComponent<MeshRenderer>().sortingOrder = 16;
+
+        var indicator = root.AddComponent<CombatIntentIndicator>();
+        indicator.ringRenderer = ring;
+        indicator.label = text;
+        indicator.warningColor = ring.color;
+        indicator.basePosition = root.transform.localPosition;
+        indicator.phase = Random.Range(0f, Mathf.PI * 2f);
+        return indicator;
+    }
+
+    private void Update()
+    {
+        float time = Time.unscaledTime * 5.2f + phase;
+        float pulse = (Mathf.Sin(time) + 1f) * 0.5f;
+        transform.localScale = Vector3.one * Mathf.Lerp(0.92f, 1.10f, pulse);
+        transform.localPosition = basePosition + Vector3.up * (Mathf.Sin(time * 0.55f) * 0.035f);
+
+        if (ringRenderer != null)
+            ringRenderer.color = new Color(
+                warningColor.r, warningColor.g, warningColor.b, Mathf.Lerp(0.50f, 0.96f, pulse));
+        if (label != null)
+        {
+            Color color = label.color;
+            color.a = Mathf.Lerp(0.78f, 1f, pulse);
+            label.color = color;
+        }
+    }
+}
+
+/// <summary>
 /// 적 유닛 AI
 ///
 /// [AI 턴 행동 우선순위] — 턴마다 1가지만 수행
@@ -33,6 +110,8 @@ public class EnemyUnit : Unit
     // ── 스프라이트 방향 ──────────────────────────────────────────────────
     private int  _facingDir     = 1;    // 1 = 오른쪽, -1 = 왼쪽
     private bool _initialPlaced = false;
+    private CombatIntentIndicator attackIntentIndicator;
+    private static float nextIntentSoundTime;
 
     protected override void Awake() { base.Awake(); }
 
@@ -193,6 +272,7 @@ public class EnemyUnit : Unit
             BoardManager.Instance.GetTile(pos)?.SetDanger(true);
             warningTiles.Add(pos);
         }
+        ShowAttackIntent(IsBoss || bossCharging);
     }
 
     public virtual void ClearWarning()
@@ -202,6 +282,28 @@ public class EnemyUnit : Unit
         foreach (var pos in warningTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(false);
         warningTiles.Clear();
+        HideAttackIntent();
+    }
+
+    protected void ShowAttackIntent(bool boss = false)
+    {
+        if (attackIntentIndicator != null) return;
+        attackIntentIndicator = CombatIntentIndicator.Create(transform, boss || IsBoss);
+
+        if (Time.unscaledTime >= nextIntentSoundTime)
+        {
+            nextIntentSoundTime = Time.unscaledTime + 0.12f;
+            AudioManager.Instance?.PlaySFX(boss || IsBoss
+                ? "SFX_BossWarning"
+                : "SFX_Enemy_Warning");
+        }
+    }
+
+    protected void HideAttackIntent()
+    {
+        if (attackIntentIndicator == null) return;
+        Destroy(attackIntentIndicator.gameObject);
+        attackIntentIndicator = null;
     }
 
     // ── 스프라이트 방향 ──────────────────────────────────────────────────
