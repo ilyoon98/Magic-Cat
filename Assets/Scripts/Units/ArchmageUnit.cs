@@ -98,11 +98,15 @@ public class ArchmageUnit : EnemyUnit
         isCharging = false;
         GameUI.Instance?.HideBossCountdown();
         bool playerExposed = waveDangerTiles.Contains(player.GridPos);
+        List<Vector3> exposedVisuals = new List<Vector3>();
+        List<Vector3> shelteredVisuals = new List<Vector3>();
+        CollectWaveVisualTiles(exposedVisuals, shelteredVisuals);
         ClearDangerZone();
 
         GameUI.Instance?.ShowNotify($"💥 {name} 인형화 파동 발동!", 1.5f);
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveUnleash");
-        EffectManager.Instance?.PlayBossWave(transform.position);
+        EffectManager.Instance?.PlayBossBoardWave(
+            transform.position, exposedVisuals, shelteredVisuals);
 
         if (playerExposed && player.IsAlive)
         {
@@ -110,6 +114,25 @@ public class ArchmageUnit : EnemyUnit
             GameManager.LastKillerName = gameObject.name.Replace(" ", "");
             player.DefeatInstantly();
             GameManager.Instance?.OnPlayerDead();
+        }
+    }
+
+    private void CollectWaveVisualTiles(List<Vector3> exposed, List<Vector3> sheltered)
+    {
+        if (BoardManager.Instance == null) return;
+        int width = BoardManager.Instance.Width;
+        int height = BoardManager.Instance.Height;
+        for (int x = 0; x < width; x++)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                var pos = new Vector2Int(x, y);
+                Tile tile = BoardManager.Instance.GetTile(pos);
+                if (tile == null || tile.IsWall || pos == GridPos) continue;
+                Vector3 world = BoardManager.Instance.GridToWorld(pos);
+                if (waveDangerTiles.Contains(pos)) exposed.Add(world);
+                else sheltered.Add(world);
+            }
         }
     }
 

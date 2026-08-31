@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -115,6 +116,12 @@ public class EffectManager : MonoBehaviour
     public void PlayBossImminent(Vector3 pos)  => Spawn(null, pos, FallbackFxStyle.BossImminent);
     public void PlayBossCancel(Vector3 pos)    => Spawn(null, pos, FallbackFxStyle.BossCancel);
     public void PlayBossWave(Vector3 pos)      => Spawn(null, pos, FallbackFxStyle.BossWave);
+    public void PlayBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
+        List<Vector3> shelteredTiles)
+    {
+        Spawn(null, origin, FallbackFxStyle.BossWave);
+        StartCoroutine(AnimateBossBoardWave(origin, exposedTiles, shelteredTiles));
+    }
     public void PlayBossStagger(Vector3 pos)   => Spawn(null, pos, FallbackFxStyle.BossStagger);
     public void PlayDoppelgangerTransform(Vector3 pos) =>
         Spawn(null, pos, FallbackFxStyle.DoppelgangerTransform);
@@ -303,6 +310,55 @@ public class EffectManager : MonoBehaviour
         yield return new WaitForSeconds(0.045f);
         StartCoroutine(AnimateImpactAccent(to, new Color(1f, 0.78f, 0.32f), 1.08f, false));
         StartCoroutine(AnimateAttackStreak(from, to, new Color(0.42f, 0.22f, 0.08f, 0.78f), true));
+    }
+
+    private IEnumerator AnimateBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
+        List<Vector3> shelteredTiles)
+    {
+        var exposed = exposedTiles ?? new List<Vector3>();
+        var sheltered = shelteredTiles ?? new List<Vector3>();
+        exposed.Sort((a, b) => Vector3.Distance(origin, a).CompareTo(Vector3.Distance(origin, b)));
+
+        // 중심에서 번지는 3중 파문. 이후 타일 점등 순서와 같은 방향감을 만든다.
+        for (int ring = 0; ring < 3; ring++)
+        {
+            StartCoroutine(AnimateImpactAccent(origin,
+                new Color(0.82f, 0.46f, 1f, 0.88f - ring * 0.16f),
+                1.25f + ring * 0.52f, false));
+            yield return new WaitForSeconds(0.055f);
+        }
+
+        float lastDistance = -1f;
+        int batchCount = 0;
+        foreach (Vector3 tilePos in exposed)
+        {
+            float distance = Vector3.Distance(origin, tilePos);
+            if (lastDistance >= 0f && distance - lastDistance > 0.18f)
+            {
+                yield return new WaitForSeconds(0.025f);
+                batchCount = 0;
+            }
+
+            Color pulse = (Mathf.RoundToInt(tilePos.x + tilePos.y) & 1) == 0
+                ? new Color(0.74f, 0.28f, 1f)
+                : new Color(0.96f, 0.58f, 1f);
+            StartCoroutine(AnimateImpactAccent(tilePos, pulse, 0.78f, false));
+            lastDistance = distance;
+            batchCount++;
+            if (batchCount >= 7)
+            {
+                batchCount = 0;
+                yield return null;
+            }
+        }
+
+        // 기둥 뒤 안전 칸은 공격색과 반대되는 청록 테두리로 잠시 고정해 차폐 성공을 읽게 한다.
+        yield return new WaitForSeconds(0.06f);
+        foreach (Vector3 tilePos in sheltered)
+        {
+            StartCoroutine(AnimateImpactAccent(tilePos, new Color(0.28f, 0.94f, 1f), 0.66f, false));
+            yield return null;
+        }
     }
 
     private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
