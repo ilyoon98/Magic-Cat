@@ -34,6 +34,10 @@ public class EffectManager : MonoBehaviour
     private Coroutine cameraShakeRoutine;
     private Camera shakeCamera;
     private Vector3 cameraRestPosition;
+    private Coroutine hitStopRoutine;
+    private float hitStopRestoreScale = 1f;
+    private static Sprite impactRingSprite;
+    private static Sprite attackStreakSprite;
 
     private void Awake()
     {
@@ -49,6 +53,9 @@ public class EffectManager : MonoBehaviour
             shakeCamera.transform.position = cameraRestPosition;
         cameraShakeRoutine = null;
         shakeCamera = null;
+        if (hitStopRoutine != null && Time.timeScale > 0f && Time.timeScale < 0.2f)
+            Time.timeScale = hitStopRestoreScale;
+        hitStopRoutine = null;
     }
 
     private void LoadEffects()
@@ -100,9 +107,19 @@ public class EffectManager : MonoBehaviour
     public void PlayDoppelgangerTransform(Vector3 pos) =>
         Spawn(null, pos, FallbackFxStyle.DoppelgangerTransform);
 
+    /// <summary>공격자와 대상 사이에 짧은 방향성 궤적을 남긴다. 명중 이펙트는 TakeDamage가 담당한다.</summary>
+    public void PlayAttackTrail(Vector3 from, Vector3 to, bool hostile, bool heavy)
+    {
+        Color color = hostile
+            ? (heavy ? new Color(1f, 0.24f, 0.12f) : new Color(1f, 0.62f, 0.24f))
+            : (heavy ? new Color(1f, 0.88f, 0.28f) : new Color(0.58f, 0.90f, 1f));
+        StartCoroutine(AnimateAttackStreak(from, to, color, heavy));
+    }
+
     private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
     {
         PlayImpactFeedback(fallbackStyle);
+        SpawnImpactAccent(pos, fallbackStyle);
 
         // AssetDatabase를 사용할 수 없는 플레이어 빌드에서도 피드백이 사라지지 않게 한다.
         if (prefab == null)
@@ -144,14 +161,17 @@ public class EffectManager : MonoBehaviour
         switch (style)
         {
             case FallbackFxStyle.Critical:
+                StartHitStop(0.060f, 0.055f);
                 StartCameraShake(0.13f, 0.085f);
                 GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.70f, 0.16f, 0.13f), 0.24f);
                 break;
             case FallbackFxStyle.Explosion:
+                StartHitStop(0.035f, 0.10f);
                 StartCameraShake(0.16f, 0.105f);
                 GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.30f, 0.08f, 0.15f), 0.27f);
                 break;
             case FallbackFxStyle.PlayerHit:
+                StartHitStop(0.045f, 0.075f);
                 StartCameraShake(0.13f, 0.070f);
                 GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.16f, 0.12f, 0.14f), 0.22f);
                 break;
@@ -178,6 +198,7 @@ public class EffectManager : MonoBehaviour
                 GameUI.Instance?.ShowImpactFlash(new Color(0.22f, 0.92f, 1f, 0.17f), 0.36f);
                 break;
             case FallbackFxStyle.BossWave:
+                StartHitStop(0.085f, 0.035f);
                 StartCameraShake(0.42f, 0.145f);
                 GameUI.Instance?.ShowImpactFlash(new Color(0.72f, 0.35f, 1f, 0.23f), 0.48f);
                 break;
@@ -190,6 +211,30 @@ public class EffectManager : MonoBehaviour
                 GameUI.Instance?.ShowImpactFlash(new Color(0.62f, 0.18f, 1f, 0.13f), 0.30f);
                 break;
         }
+    }
+
+    private void StartHitStop(float duration, float frozenScale)
+    {
+        if (!isActiveAndEnabled || Time.timeScale <= 0f) return;
+
+        if (hitStopRoutine != null)
+        {
+            StopCoroutine(hitStopRoutine);
+            if (Time.timeScale > 0f && Time.timeScale < 0.2f)
+                Time.timeScale = hitStopRestoreScale;
+        }
+
+        hitStopRestoreScale = Time.timeScale;
+        hitStopRoutine = StartCoroutine(HitStop(duration, frozenScale));
+    }
+
+    private IEnumerator HitStop(float duration, float frozenScale)
+    {
+        Time.timeScale = frozenScale;
+        yield return new WaitForSecondsRealtime(duration);
+        if (Time.timeScale > 0f && Time.timeScale < 0.2f)
+            Time.timeScale = hitStopRestoreScale;
+        hitStopRoutine = null;
     }
 
     private void StartCameraShake(float duration, float strength)
@@ -222,6 +267,163 @@ public class EffectManager : MonoBehaviour
 
         if (shakeCamera != null) shakeCamera.transform.position = cameraRestPosition;
         cameraShakeRoutine = null;
+    }
+
+    private void SpawnImpactAccent(Vector3 pos, FallbackFxStyle style)
+    {
+        Color color;
+        float size;
+        bool slash;
+        switch (style)
+        {
+            case FallbackFxStyle.Attack:
+                color = new Color(1f, 0.78f, 0.25f); size = 0.72f; slash = true; break;
+            case FallbackFxStyle.Critical:
+                color = new Color(1f, 0.94f, 0.58f); size = 1.05f; slash = true; break;
+            case FallbackFxStyle.Explosion:
+                color = new Color(1f, 0.38f, 0.10f); size = 1.22f; slash = false; break;
+            case FallbackFxStyle.PlayerHit:
+                color = new Color(1f, 0.30f, 0.22f); size = 0.88f; slash = true; break;
+            case FallbackFxStyle.Blood:
+                color = new Color(0.95f, 0.16f, 0.18f); size = 0.68f; slash = true; break;
+            case FallbackFxStyle.Trap:
+                color = new Color(1f, 0.18f, 0.34f); size = 0.92f; slash = false; break;
+            case FallbackFxStyle.SkillQ:
+                color = new Color(0.36f, 0.92f, 1f); size = 0.84f; slash = false; break;
+            case FallbackFxStyle.SkillE:
+            case FallbackFxStyle.DoppelgangerTransform:
+                color = new Color(0.76f, 0.36f, 1f); size = 0.94f; slash = false; break;
+            case FallbackFxStyle.BossWave:
+                color = new Color(0.84f, 0.54f, 1f); size = 1.48f; slash = false; break;
+            default:
+                return;
+        }
+
+        StartCoroutine(AnimateImpactAccent(pos, color, size, slash));
+    }
+
+    private IEnumerator AnimateImpactAccent(Vector3 pos, Color color, float size, bool slash)
+    {
+        var root = new GameObject("CombatImpactAccent");
+        root.transform.position = pos + new Vector3(0f, 0.02f, 0f);
+
+        var ringRenderer = root.AddComponent<SpriteRenderer>();
+        ringRenderer.sprite = GetImpactRingSprite();
+        ringRenderer.color = color;
+        ringRenderer.sortingOrder = 10;
+
+        SpriteRenderer slashA = null;
+        SpriteRenderer slashB = null;
+        if (slash)
+        {
+            slashA = MakeSlash(root.transform, 34f, color);
+            slashB = MakeSlash(root.transform, -34f, new Color(1f, 1f, 1f, color.a));
+        }
+
+        const float duration = 0.19f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            root.transform.localScale = Vector3.one * Mathf.Lerp(size * 0.24f, size, eased);
+            root.transform.rotation = Quaternion.Euler(0f, 0f, t * 24f);
+            float alpha = 1f - t;
+            ringRenderer.color = new Color(color.r, color.g, color.b, alpha);
+            if (slashA != null) slashA.color = new Color(color.r, color.g, color.b, alpha);
+            if (slashB != null) slashB.color = new Color(1f, 1f, 1f, alpha * 0.85f);
+            yield return null;
+        }
+
+        Destroy(root);
+    }
+
+    private static SpriteRenderer MakeSlash(Transform parent, float rotation, Color color)
+    {
+        var go = new GameObject("ImpactSlash");
+        go.transform.SetParent(parent, false);
+        go.transform.localRotation = Quaternion.Euler(0f, 0f, rotation);
+        go.transform.localScale = new Vector3(1.20f, 0.42f, 1f);
+        var renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = GetAttackStreakSprite();
+        renderer.color = color;
+        renderer.sortingOrder = 11;
+        return renderer;
+    }
+
+    private IEnumerator AnimateAttackStreak(Vector3 from, Vector3 to, Color color, bool heavy)
+    {
+        Vector3 delta = to - from;
+        float distance = Mathf.Max(0.25f, delta.magnitude);
+        var go = new GameObject("CombatAttackStreak");
+        go.transform.position = Vector3.Lerp(from, to, 0.5f);
+        go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+
+        var renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = GetAttackStreakSprite();
+        renderer.color = color;
+        renderer.sortingOrder = 9;
+
+        const float duration = 0.13f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float width = (heavy ? 0.24f : 0.14f) * Mathf.Sin(t * Mathf.PI);
+            go.transform.localScale = new Vector3(distance * Mathf.Lerp(0.35f, 1f, t), width, 1f);
+            renderer.color = new Color(color.r, color.g, color.b, 1f - t);
+            yield return null;
+        }
+        Destroy(go);
+    }
+
+    private static Sprite GetImpactRingSprite()
+    {
+        if (impactRingSprite != null) return impactRingSprite;
+
+        const int size = 64;
+        var texture = new Texture2D(size, size) { name = "RuntimeImpactRing" };
+        var pixels = new Color[size * size];
+        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        float outer = size * 0.47f;
+        float inner = size * 0.37f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float distance = Vector2.Distance(new Vector2(x, y), center);
+            float outerFade = Mathf.Clamp01((outer - distance) / 2f);
+            float innerFade = Mathf.Clamp01((distance - inner) / 2f);
+            pixels[y * size + x] = new Color(1f, 1f, 1f, outerFade * innerFade);
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        impactRingSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        impactRingSprite.name = "RuntimeImpactRingSprite";
+        return impactRingSprite;
+    }
+
+    private static Sprite GetAttackStreakSprite()
+    {
+        if (attackStreakSprite != null) return attackStreakSprite;
+
+        const int width = 64;
+        const int height = 16;
+        var texture = new Texture2D(width, height) { name = "RuntimeAttackStreak" };
+        var pixels = new Color[width * height];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            float horizontal = Mathf.Sin((x / (float)(width - 1)) * Mathf.PI);
+            float vertical = 1f - Mathf.Abs((y - (height - 1) * 0.5f) / (height * 0.5f));
+            pixels[y * width + x] = new Color(1f, 1f, 1f, horizontal * vertical * vertical);
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        attackStreakSprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), width);
+        attackStreakSprite.name = "RuntimeAttackStreakSprite";
+        return attackStreakSprite;
     }
 
     /// <summary>

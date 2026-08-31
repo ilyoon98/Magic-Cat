@@ -53,8 +53,6 @@ public class DoppelgangerUnit : EnemyUnit
 
             if (IsInAttackRange(player))
             {
-                Vector3 targetPos = BoardManager.Instance.GridToWorld(player.GridPos);
-                EffectManager.Instance?.PlayAttack(targetPos);
                 Attack(player);
             }
             return;

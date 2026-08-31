@@ -17,6 +17,7 @@ public abstract class Unit : MonoBehaviour
 
     private bool placed = false;
     private bool deathStarted = false;
+    private Coroutine attackPoseRoutine;
 
     protected virtual void Awake()
     {
@@ -114,11 +115,13 @@ public abstract class Unit : MonoBehaviour
 
         currentHp -= amount;
         currentHp = Mathf.Max(0, currentHp);
-        AudioManager.Instance?.PlaySFX("SFX_Hit");
+        AudioManager.Instance?.PlaySFX(isCritical ? "SFX_Critical" : "SFX_Hit");
 
         // 피격 이펙트
         if (this is PlayerUnit)
             EffectManager.Instance?.PlayPlayerHit(transform.position);
+        else if (isCritical)
+            EffectManager.Instance?.PlayCritical(transform.position);
         else
             EffectManager.Instance?.PlayBlood(transform.position);
 
@@ -127,7 +130,7 @@ public abstract class Unit : MonoBehaviour
 
         OnHpChanged();
         if (IsAlive)
-            StartCoroutine(HitFlash());
+            StartCoroutine(HitFlash(isCritical));
         else
             OnDeath();
     }
@@ -164,23 +167,37 @@ public abstract class Unit : MonoBehaviour
         return healed;
     }
 
-    private IEnumerator HitFlash()
+    private IEnumerator HitFlash(bool critical)
     {
         var sr = GetComponent<SpriteRenderer>();
         if (sr == null) yield break;
         Color original = sr.color;
         Vector3 originalScale = transform.localScale;
+        Vector3 originalPosition = transform.position;
+        float duration = critical ? 0.22f : 0.15f;
+        float elapsed = 0f;
 
-        sr.color = Color.Lerp(original, new Color(1f, 0.32f, 0.28f, original.a), 0.72f);
-        transform.localScale = new Vector3(originalScale.x * 1.12f, originalScale.y * 0.86f, originalScale.z);
-        yield return new WaitForSeconds(0.065f);
-
-        sr.color = Color.Lerp(original, Color.white, 0.55f);
-        transform.localScale = new Vector3(originalScale.x * 0.94f, originalScale.y * 1.08f, originalScale.z);
-        yield return new WaitForSeconds(0.065f);
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float kick = 1f - t;
+            float wave = Mathf.Sin(t * Mathf.PI * (critical ? 4f : 3f));
+            sr.color = t < 0.28f
+                ? Color.Lerp(Color.white, new Color(1f, 0.28f, 0.22f, original.a), t / 0.28f)
+                : Color.Lerp(new Color(1f, 0.28f, 0.22f, original.a), original, (t - 0.28f) / 0.72f);
+            transform.localScale = new Vector3(
+                originalScale.x * (1f + wave * 0.12f * kick),
+                originalScale.y * (1f - wave * 0.10f * kick),
+                originalScale.z);
+            float jitter = (critical ? 0.055f : 0.030f) * kick;
+            transform.position = originalPosition + (Vector3)(Random.insideUnitCircle * jitter);
+            yield return null;
+        }
 
         sr.color = original;
         transform.localScale = originalScale;
+        transform.position = originalPosition;
     }
 
     protected virtual void OnHpChanged() { }
@@ -244,9 +261,44 @@ public abstract class Unit : MonoBehaviour
         // 벽 너머·시야 밖 타격을 허용해 예고 표시와 어긋났다.
         if (!IsInAttackRange(target)) return;
 
-        EffectManager.Instance?.PlayAttack(target.transform.position);
-        AudioManager.Instance?.PlaySFX("SFX_Attack");
+        bool hostile = this is EnemyUnit;
+        bool heavy = attackDamage >= 2 || IsBoss;
+        EffectManager.Instance?.PlayAttackTrail(transform.position, target.transform.position, hostile, heavy);
+        if (attackPoseRoutine == null && gameObject.activeInHierarchy)
+            attackPoseRoutine = StartCoroutine(AttackPose(target.transform.position, heavy));
+        AudioManager.Instance?.PlaySFX(heavy ? "SFX_HeavyAttack" : "SFX_Attack");
         target.TakeDamage(attackDamage);
+    }
+
+    private IEnumerator AttackPose(Vector3 targetPosition, bool heavy)
+    {
+        Vector3 baseScale = transform.localScale;
+        Quaternion baseRotation = transform.rotation;
+        float direction = targetPosition.x >= transform.position.x ? -1f : 1f;
+        float duration = heavy ? 0.24f : 0.18f;
+        float elapsed = 0f;
+
+        while (elapsed < duration && !deathStarted)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float strike = Mathf.Sin(t * Mathf.PI);
+            float overshoot = Mathf.Sin(Mathf.Clamp01(t * 1.6f) * Mathf.PI);
+            transform.localScale = new Vector3(
+                baseScale.x * (1f + strike * (heavy ? 0.16f : 0.10f)),
+                baseScale.y * (1f - strike * (heavy ? 0.12f : 0.07f)),
+                baseScale.z);
+            transform.rotation = baseRotation * Quaternion.Euler(0f, 0f,
+                direction * overshoot * (heavy ? 7f : 4f));
+            yield return null;
+        }
+
+        if (!deathStarted)
+        {
+            transform.localScale = baseScale;
+            transform.rotation = baseRotation;
+        }
+        attackPoseRoutine = null;
     }
 
     /// <summary>

@@ -60,8 +60,6 @@ public class EnemyUnit : Unit
 
             if (IsInAttackRange(player))
             {
-                Vector3 targetPos = BoardManager.Instance.GridToWorld(player.GridPos);
-                EffectManager.Instance?.PlayAttack(targetPos);
                 PerformAttack(player);
             }
             return;
@@ -164,8 +162,6 @@ public class EnemyUnit : Unit
 
             if (IsInAttackRange(player))
             {
-                Vector3 targetPos = BoardManager.Instance.GridToWorld(player.GridPos);
-                EffectManager.Instance?.PlayAttack(targetPos);
                 PerformAttack(player);
             }
             return;

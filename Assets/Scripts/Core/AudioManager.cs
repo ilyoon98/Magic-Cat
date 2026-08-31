@@ -201,6 +201,10 @@ public class AudioManager : MonoBehaviour
                 duration = 0.11f; startFrequency = 210f; endFrequency = 72f; noise = 0.34f; gain = 0.30f; break;
             case "SFX_Hit":
                 duration = 0.13f; startFrequency = 125f; endFrequency = 48f; noise = 0.48f; gain = 0.32f; break;
+            case "SFX_Critical":
+                duration = 0.19f; startFrequency = 360f; endFrequency = 58f; noise = 0.42f; gain = 0.34f; break;
+            case "SFX_HeavyAttack":
+                duration = 0.17f; startFrequency = 185f; endFrequency = 46f; noise = 0.38f; gain = 0.33f; break;
             case "SFX_Heal":
                 duration = 0.30f; startFrequency = 520f; endFrequency = 980f; noise = 0.01f; gain = 0.20f; break;
             case "SFX_Skill_Q":
