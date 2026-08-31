@@ -216,8 +216,10 @@ public class SpecialSceneController : MonoBehaviour
                  ?? LoadImage("Defeat", $"GameOver_Stage{stage}")
                  ?? LoadImage("Defeat", "GameOver");
 
+        ResolveDefeatCopy(stage, killerName, out string defeatTitle,
+            out string defeatSubtitle, out string defeatMark);
         SetupScene(sp, new Color(0.12f, 0.02f, 0.02f),
-            "전투 패배", "전열을 가다듬고 다시 도전하세요", "DEFEAT");
+            defeatTitle, defeatSubtitle, defeatMark);
 
         SetBtn(btn1, "같은 스테이지 재도전", new Color(0.75f, 0.18f, 0.18f),
                () => StartCoroutine(RetryStageSeq(stage)));
@@ -226,6 +228,44 @@ public class SpecialSceneController : MonoBehaviour
 
         sceneRoot.SetActive(true);
         yield return StartCoroutine(FadeIn(0.5f));
+    }
+
+    /// <summary>
+    /// 스테이지 3 패배 원화의 상황이 제목만 읽어도 구분되도록 적별 문구를 제공한다.
+    /// 다른 스테이지와 미등록 적은 기존 공통 문구를 유지한다.
+    /// </summary>
+    private static void ResolveDefeatCopy(int stage, string killerName,
+        out string title, out string subtitle, out string mark)
+    {
+        title = "전투 패배";
+        subtitle = "전열을 가다듬고 다시 도전하세요";
+        mark = "DEFEAT";
+
+        if (stage != 3) return;
+
+        switch (killerName)
+        {
+            case "StarMoth":
+                title = "마력 고갈";
+                subtitle = "별나방에게 마력을 모두 빼앗겼습니다";
+                mark = "DRAINED";
+                break;
+            case "Doppelganger":
+                title = "거울 속 패배";
+                subtitle = "도플갱어의 그림자에 제압당했습니다";
+                mark = "REPLACED";
+                break;
+            case "Archmage":
+                title = "파동에 굴복";
+                subtitle = "대마법사의 인형화 파동을 피하지 못했습니다";
+                mark = "OVERWHELMED";
+                break;
+            case "Trap":
+                title = "표본 포획";
+                subtitle = "천문대의 포획 장치에 갇혔습니다";
+                mark = "CAPTURED";
+                break;
+        }
     }
 
     // ── 스테이지 클리어 ───────────────────────────────────────────────────
