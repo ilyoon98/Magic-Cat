@@ -42,26 +42,26 @@ public class CheatPanel : MonoBehaviour
         var rt = panel.AddComponent<RectTransform>();
         rt.anchorMin = new Vector2(1f, 1f);
         rt.anchorMax = new Vector2(1f, 1f);
-        rt.anchoredPosition = new Vector2(-165f, -395f); // 메뉴 버튼 아래
-        rt.sizeDelta = new Vector2(300f, 450f);
+        rt.anchoredPosition = new Vector2(-165f, -430f); // 메뉴 버튼 아래
+        rt.sizeDelta = new Vector2(300f, 540f);
 
         UITheme.ApplyCard(panel.AddComponent<Image>(), new Color(0.025f, 0.055f, 0.08f, 0.97f));
 
         // ── 제목 ──────────────────────────────────────────────────────────
         MakeLabel(panel.transform, "CHEAT [F1]",
-            new Vector2(0f, 0.91f), new Vector2(1f, 1f), 22);
+            new Vector2(0f, 0.93f), new Vector2(1f, 1f), 22);
 
         // ── 토글 버튼 4개 ─────────────────────────────────────────────────
         (btnInvincible, lblInvincible) = MakeToggleButton(panel.transform,
-            "무적", new Vector2(0f, 0.74f), new Vector2(1f, 0.90f),
+            "무적", new Vector2(0f, 0.79f), new Vector2(1f, 0.92f),
             () => { CheatManager.Instance?.ToggleInvincible(); RefreshButtonColors(); });
 
         (btnZeroCd, lblZeroCd) = MakeToggleButton(panel.transform,
-            "쿨타임 0", new Vector2(0f, 0.57f), new Vector2(1f, 0.73f),
+            "쿨타임 0", new Vector2(0f, 0.66f), new Vector2(1f, 0.78f),
             () => { CheatManager.Instance?.ToggleZeroCooldown(); RefreshButtonColors(); });
 
         (btnTeleport, lblTeleport) = MakeToggleButton(panel.transform,
-            "순간이동", new Vector2(0f, 0.40f), new Vector2(1f, 0.56f),
+            "순간이동", new Vector2(0f, 0.53f), new Vector2(1f, 0.65f),
             () =>
             {
                 CheatManager.Instance?.ToggleTeleportMode();
@@ -72,7 +72,7 @@ public class CheatPanel : MonoBehaviour
 
         // 이미지 보기 토글 (기본 OFF = 민감 이미지 가림)
         (btnShowImg, lblShowImg) = MakeToggleButton(panel.transform,
-            "이미지 보기", new Vector2(0f, 0.23f), new Vector2(1f, 0.39f),
+            "이미지 보기", new Vector2(0f, 0.40f), new Vector2(1f, 0.52f),
             () =>
             {
                 CheatManager.Instance?.ToggleShowImages();
@@ -88,13 +88,22 @@ public class CheatPanel : MonoBehaviour
         // ── 구분선 ────────────────────────────────────────────────────────
         var div = new GameObject("Div"); div.transform.SetParent(panel.transform, false);
         var drt = div.AddComponent<RectTransform>();
-        drt.anchorMin = new Vector2(0.05f, 0.215f); drt.anchorMax = new Vector2(0.95f, 0.22f);
+        drt.anchorMin = new Vector2(0.05f, 0.385f); drt.anchorMax = new Vector2(0.95f, 0.39f);
         drt.sizeDelta = Vector2.zero;
         div.AddComponent<Image>().color = new Color(0.35f, 0.45f, 0.65f, 0.6f);
 
+        MakeActionButton(panel.transform, "현재 맵 적 전멸",
+            new Vector2(0f, 0.26f), new Vector2(1f, 0.38f),
+            new Color(0.45f, 0.28f, 0.72f, 0.92f),
+            () =>
+            {
+                CheatManager.Instance?.DefeatAllEnemies();
+                GameUI.Instance?.ShowNotify("QA · 현재 맵 적 전멸", 1.0f);
+            });
+
         // ── 스테이지 잠금해제 버튼 ────────────────────────────────────────
         MakeActionButton(panel.transform, "스테이지 잠금해제",
-            new Vector2(0f, 0.11f), new Vector2(1f, 0.21f),
+            new Vector2(0f, 0.14f), new Vector2(1f, 0.25f),
             new Color(0.2f, 0.5f, 0.2f, 0.9f),
             () =>
             {
@@ -104,7 +113,7 @@ public class CheatPanel : MonoBehaviour
 
         // ── 스테이지 초기화 버튼 ──────────────────────────────────────────
         MakeActionButton(panel.transform, "스테이지 초기화",
-            new Vector2(0f, 0.01f), new Vector2(1f, 0.10f),
+            new Vector2(0f, 0.02f), new Vector2(1f, 0.13f),
             new Color(0.55f, 0.18f, 0.18f, 0.9f),
             () =>
             {

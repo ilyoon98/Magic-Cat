@@ -27,6 +27,19 @@ public class CheatManager : MonoBehaviour
     public bool ToggleTeleportMode()    { TeleportMode       = !TeleportMode;       return TeleportMode; }
     public bool ToggleShowImages()      { ShowSensitiveImages = !ShowSensitiveImages; return ShowSensitiveImages; }
 
+    /// <summary>
+    /// 반복 플레이 QA에서 현재 맵의 전멸·전환 경로를 실제 사망 콜백으로 검증한다.
+    /// F1 개발 패널에서만 노출된다.
+    /// </summary>
+    public void DefeatAllEnemies()
+    {
+        if (EnemyManager.Instance == null) return;
+
+        foreach (var enemy in EnemyManager.Instance.GetActiveEnemies())
+            if (enemy != null && enemy.IsAlive)
+                enemy.DefeatInstantly();
+    }
+
     /// <summary>순간이동 완료 후 PlayerInputController에서 호출</summary>
     public void DisableTeleportMode() { TeleportMode = false; }
 }
