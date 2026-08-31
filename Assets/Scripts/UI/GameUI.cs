@@ -54,6 +54,13 @@ public class GameUI : MonoBehaviour
     private Image screenFlash;
     private Coroutine screenFlashRoutine;
 
+    // 보드 타일 호버 정보 — 전투 화면을 가리지 않도록 커서 주변에만 잠시 표시한다.
+    private RectTransform canvasRect;
+    private GameObject tileInfoPanel;
+    private RectTransform tileInfoRect;
+    private Text tileInfoTitle;
+    private Text tileInfoBody;
+
     // 인게임 메뉴 패널
     private GameObject inGameMenuPanel;
     public static bool IsMenuOpen => Instance != null && Instance.inGameMenuPanel != null
@@ -103,6 +110,7 @@ public class GameUI : MonoBehaviour
 
     public void Build(Canvas canvas)
     {
+        canvasRect = canvas.transform as RectTransform;
         BuildScreenFlash(canvas.transform);
 
         // ━━━ 상단 바: 전체 너비. PortraitPanel이 좌측 42%를 채움 ━━━━━━━━━━
@@ -201,8 +209,68 @@ public class GameUI : MonoBehaviour
 
         BuildTurnBanner(canvas.transform);
 
+        BuildTileInspector(canvas.transform);
+
         // ━━━ 인게임 메뉴 패널 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         BuildInGameMenu(canvas.transform);
+    }
+
+    private void BuildTileInspector(Transform canvasRoot)
+    {
+        var panel = MakePanel(canvasRoot, "TileInspector",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(380f, 116f),
+            new Color(0.018f, 0.045f, 0.072f, 0.96f));
+        tileInfoPanel = panel.gameObject;
+        tileInfoRect = panel.rectTransform;
+        tileInfoRect.pivot = new Vector2(0f, 1f);
+        panel.raycastTarget = false;
+        MakeHudAccent(panel.transform, "InspectorAccent", UITheme.RuneCyan);
+
+        tileInfoTitle = MakeText(panel.transform, "InspectorTitle",
+            new Vector2(0f, 0.56f), new Vector2(1f, 1f),
+            new Vector2(22f, -4f), new Vector2(-44f, -10f),
+            "", 25, UITheme.FrostText, TextAnchor.MiddleLeft);
+        tileInfoTitle.font = UITheme.StrongFont;
+        tileInfoTitle.raycastTarget = false;
+
+        tileInfoBody = MakeText(panel.transform, "InspectorBody",
+            new Vector2(0f, 0f), new Vector2(1f, 0.60f),
+            new Vector2(22f, 5f), new Vector2(-44f, -10f),
+            "", 20, UITheme.MutedText, TextAnchor.UpperLeft);
+        tileInfoBody.raycastTarget = false;
+        tileInfoPanel.SetActive(false);
+    }
+
+    public void ShowTileInfo(string title, string body, Vector2 screenPosition)
+    {
+        if (tileInfoPanel == null || canvasRect == null) return;
+        if (string.IsNullOrWhiteSpace(title)) { HideTileInfo(); return; }
+
+        tileInfoTitle.text = title;
+        tileInfoBody.text = body ?? "";
+
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            canvasRect, screenPosition, null, out Vector2 localPoint);
+
+        const float gap = 24f;
+        Vector2 size = tileInfoRect.sizeDelta;
+        float halfWidth = canvasRect.rect.width * 0.5f;
+        float halfHeight = canvasRect.rect.height * 0.5f;
+        float x = localPoint.x + gap;
+        if (x + size.x > halfWidth - 18f)
+            x = localPoint.x - size.x - gap;
+        float y = Mathf.Clamp(localPoint.y - gap,
+            -halfHeight + size.y + 18f, halfHeight - 18f);
+        tileInfoRect.anchoredPosition = new Vector2(x, y);
+
+        tileInfoPanel.SetActive(true);
+        tileInfoPanel.transform.SetAsLastSibling();
+    }
+
+    public void HideTileInfo()
+    {
+        if (tileInfoPanel != null) tileInfoPanel.SetActive(false);
     }
 
     private void BuildScreenFlash(Transform canvasRoot)

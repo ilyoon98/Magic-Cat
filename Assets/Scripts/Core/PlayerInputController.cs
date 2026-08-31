@@ -42,6 +42,7 @@ public class PlayerInputController : MonoBehaviour
     // 백마법 모드 미리보기는 방향과 무관하므로 dir이 아닌 별도 플래그로 중복 빌드를 막는다.
     private bool       whiteEnemyPreviewBuilt = false;
     private Vector2Int lastHover            = new Vector2Int(-1, -1);
+    private string lastTileInfoSignature;
 
     public void Init(PlayerUnit p)
     {
@@ -104,6 +105,12 @@ public class PlayerInputController : MonoBehaviour
         if (GameManager.Instance == null || player == null) return;
 
         HandleEsc();
+
+        if (GameManager.Instance.CurrentState == GameManager.GameState.PlayerTurn
+            && !GameUI.IsMenuOpen && !SettingsPanel.IsOpen && !HowToPlayPanel.IsOpen)
+            UpdateTileInspector();
+        else
+            ClearTileInspector();
 
         if (GameManager.Instance.CurrentState != GameManager.GameState.PlayerTurn) return;
         if (turnManager.CurrentPhase != TurnManager.TurnPhase.PlayerTurn) return;
@@ -942,6 +949,81 @@ public class PlayerInputController : MonoBehaviour
     {
         BoardManager.Instance.GetTile(lastHover)?.SetHighlight(BaseHighlight(lastHover));
         lastHover = new Vector2Int(-1, -1);
+    }
+
+    private void UpdateTileInspector()
+    {
+        var mouse = Mouse.current;
+        if (mouse == null || BoardManager.Instance == null)
+        {
+            ClearTileInspector();
+            return;
+        }
+
+        Vector2Int pos = GetMouseGridPos();
+        Tile tile = BoardManager.Instance.GetTile(pos);
+        if (tile == null)
+        {
+            ClearTileInspector();
+            return;
+        }
+
+        string title = null;
+        string body = null;
+
+        if (tile.OccupiedUnit is EnemyUnit enemy)
+        {
+            title = enemy.name;
+            body = $"HP {enemy.currentHp}/{enemy.maxHp}  ·  공격 {enemy.attackDamage}  ·  사거리 {enemy.attackRange}\n"
+                 + enemy.GetIntentSummary();
+        }
+        else if (tile.OccupiedUnit is PlayerUnit hoveredPlayer)
+        {
+            title = "플레이어";
+            body = $"HP {hoveredPlayer.currentHp}/{hoveredPlayer.maxHp}  ·  남은 행동 {Mathf.Max(0, 2 - hoveredPlayer.ActionsUsed)}";
+        }
+        else
+        {
+            FloorObject floorObject = FloorObjectManager.Instance?.GetAt(pos);
+            if (floorObject != null)
+            {
+                title = floorObject.InfoTitle;
+                body = floorObject.InfoDescription;
+            }
+            else if (tile.IsWall)
+            {
+                title = "장애물";
+                body = "이동과 공격 경로를 막습니다.";
+            }
+            else if (tile.IsWaveShelter)
+            {
+                title = "파동 안전 칸";
+                body = "대마법사의 인형화 파동을 피할 수 있습니다.";
+            }
+            else if (tile.IsDanger)
+            {
+                title = "공격 위험 칸";
+                body = "다음 적 턴에 공격이 들어옵니다.";
+            }
+        }
+
+        if (string.IsNullOrEmpty(title))
+        {
+            ClearTileInspector();
+            return;
+        }
+
+        string signature = $"{pos.x}:{pos.y}|{title}|{body}";
+        if (signature == lastTileInfoSignature) return;
+        lastTileInfoSignature = signature;
+        GameUI.Instance?.ShowTileInfo(title, body, mouse.position.ReadValue());
+    }
+
+    private void ClearTileInspector()
+    {
+        if (lastTileInfoSignature == null) return;
+        lastTileInfoSignature = null;
+        GameUI.Instance?.HideTileInfo();
     }
 
     private Vector2Int GetMouseGridPos()

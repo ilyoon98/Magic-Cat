@@ -27,6 +27,35 @@ public class FloorObject : MonoBehaviour
     private int  cooldownTurns = 0;
     public  bool IsActive => cooldownTurns == 0;
 
+    public string InfoTitle => Type switch
+    {
+        ObjectType.Heart => "회복 결정",
+        ObjectType.Trap => IsActive ? "활성 함정" : "재정비 중인 함정",
+        ObjectType.HolyGround => "신성 지역",
+        ObjectType.Element => $"{GetElementName()} 원소 바닥",
+        _ => "바닥 오브젝트"
+    };
+
+    public string InfoDescription
+    {
+        get
+        {
+            if (Type == ObjectType.Heart) return "플레이어가 밟으면 체력 +1";
+            if (Type == ObjectType.Trap)
+                return IsActive ? "밟으면 피해 1 · 발동 후 잠시 비활성" : $"{cooldownTurns}턴 뒤 다시 활성";
+            if (Type == ObjectType.HolyGround) return "플레이어 회복 +1 · 적에게 피해 1";
+            if (Type != ObjectType.Element) return "";
+            return Element switch
+            {
+                ElementType.Fire => "화상 부여 · 전도 시 효과 2배",
+                ElementType.Earth => "이동과 공격 경로를 막는 영구 벽",
+                ElementType.Wood => "다음 원소 효과를 2배로 만드는 전도",
+                ElementType.Water => "적을 벽까지 밀치고 충돌 피해",
+                _ => ""
+            };
+        }
+    }
+
     // 땅 원소 벽 지속 턴 (-1 = 영구)
     private int earthWallTurnsLeft = -1;
 
@@ -446,6 +475,18 @@ public class FloorObject : MonoBehaviour
         tex.Apply();
         diamondSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
         return diamondSprite;
+    }
+
+    private string GetElementName()
+    {
+        return Element switch
+        {
+            ElementType.Fire => "불",
+            ElementType.Earth => "땅",
+            ElementType.Wood => "나무",
+            ElementType.Water => "물",
+            _ => "미지"
+        };
     }
 
     private static Sprite MakeSquareSprite()

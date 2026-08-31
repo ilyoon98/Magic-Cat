@@ -116,6 +116,19 @@ public class EnemyUnit : Unit
     private CombatIntentIndicator attackIntentIndicator;
     private static float nextIntentSoundTime;
 
+    public bool HasAttackIntent => attackIntentIndicator != null;
+
+    /// <summary>타일 정보창에서 사용하는 현재 행동 요약.</summary>
+    public string GetIntentSummary()
+    {
+        if (!HasAttackIntent) return "다음 행동  ·  이동 또는 공격 준비";
+        if (this is ArchmageUnit) return "즉사 예고  ·  방패 칸에서 회피";
+        if (this is CentaurusUnit) return $"돌진 예고  ·  피해 {attackDamage}";
+        if (this is GolemUnit) return $"광역 공격 예고  ·  피해 {attackDamage}";
+        if (bossCharging) return $"강화 공격 예고  ·  피해 {attackDamage * 2}";
+        return $"공격 예고  ·  피해 {attackDamage}";
+    }
+
     protected override void Awake() { base.Awake(); }
 
     protected override void OnHpChanged()
