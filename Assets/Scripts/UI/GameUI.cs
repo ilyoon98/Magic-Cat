@@ -931,9 +931,7 @@ public static class UITheme
     public static readonly Color FrostText = new Color(0.92f, 0.97f, 0.98f, 1f);
     public static readonly Color MutedText = new Color(0.62f, 0.74f, 0.79f, 1f);
 
-    private static Sprite panelSprite;
-    private static Sprite buttonSprite;
-    private static Sprite skillSlotSprite;
+    private static Sprite roundedSurfaceSprite;
     private static Font bodyFont;
     private static Font strongFont;
     private static Font displayFont;
@@ -1010,9 +1008,7 @@ public static class UITheme
     {
         if (loaded) return;
         loaded = true;
-        panelSprite     = Resources.Load<Sprite>("UI/Generated/PanelFrame");
-        buttonSprite    = CreateTrimmedButtonSprite(Resources.Load<Sprite>("UI/Generated/ButtonFrame"));
-        skillSlotSprite = Resources.Load<Sprite>("UI/Generated/SkillSlotFrame");
+        roundedSurfaceSprite = CreateRoundedRectSprite();
         bodyFont        = Resources.Load<Font>("Fonts/NanumGothic-Regular");
         strongFont      = Resources.Load<Font>("Fonts/NanumGothic-Bold");
         displayFont     = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -1024,16 +1020,10 @@ public static class UITheme
     {
         if (image == null) return;
         EnsureLoaded();
-        if (panelSprite == null)
-        {
-            image.color = fallbackColor;
-            return;
-        }
-
-        image.sprite = panelSprite;
+        image.sprite = roundedSurfaceSprite;
         image.type = Image.Type.Sliced;
-        image.pixelsPerUnitMultiplier = 4f;
-        image.color = new Color(1f, 1f, 1f, Mathf.Max(0.78f, fallbackColor.a));
+        image.pixelsPerUnitMultiplier = 1f;
+        image.color = fallbackColor;
     }
 
     public static void ApplyScreen(Image image, Color? tint = null)
@@ -1047,8 +1037,10 @@ public static class UITheme
     public static void ApplyCard(Image image, Color? tint = null)
     {
         if (image == null) return;
-        image.sprite = null;
-        image.type = Image.Type.Simple;
+        EnsureLoaded();
+        image.sprite = roundedSurfaceSprite;
+        image.type = Image.Type.Sliced;
+        image.pixelsPerUnitMultiplier = 1f;
         image.color = tint ?? Card;
     }
 
@@ -1073,55 +1065,56 @@ public static class UITheme
     {
         if (image == null) return;
         EnsureLoaded();
-        if (buttonSprite == null)
-        {
-            image.color = accent;
-            return;
-        }
-
-        image.sprite = buttonSprite;
+        image.sprite = roundedSurfaceSprite;
         image.type = Image.Type.Sliced;
-        image.pixelsPerUnitMultiplier = 4f;
+        image.pixelsPerUnitMultiplier = 1f;
         SetButtonAccent(image, accent);
     }
 
     /// <summary>
-    /// ButtonFrame 원본은 위아래에 큰 투명 여백이 있어 얇은 버튼에서 장식이 눌려 보인다.
-    /// 원본 에셋은 보존하고 실제 장식 영역에 가까운 런타임 Sprite를 만들어 모든 화면이
-    /// 같은 비율의 프레임을 사용하게 한다.
+    /// 외부 장식 프레임을 억지로 늘이지 않고 모든 해상도에서 같은 곡률을 유지하는
+    /// 9-slice 둥근 면을 만든다. 큰 카드와 작은 버튼이 한 계열로 보이게 하는 공통 토큰이다.
     /// </summary>
-    private static Sprite CreateTrimmedButtonSprite(Sprite source)
+    private static Sprite CreateRoundedRectSprite()
     {
-        if (source == null || source.texture == null) return source;
+        const int size = 64;
+        const float radius = 15f;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "RuntimeRoundedUISurface",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[size * size];
+        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        Vector2 inner = new Vector2(center.x - radius, center.y - radius);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            Vector2 q = new Vector2(
+                Mathf.Max(Mathf.Abs(x - center.x) - inner.x, 0f),
+                Mathf.Max(Mathf.Abs(y - center.y) - inner.y, 0f));
+            float distance = q.magnitude;
+            float alpha = 1f - Mathf.SmoothStep(radius - 1.25f, radius + 0.75f, distance);
+            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
 
-        Texture2D texture = source.texture;
-        float trimY = texture.height * 0.125f;
-        var rect = new Rect(0f, trimY, texture.width, texture.height - trimY * 2f);
-        var border = new Vector4(
-            Mathf.Min(300f, rect.width * 0.22f),
-            Mathf.Min(68f, rect.height * 0.22f),
-            Mathf.Min(300f, rect.width * 0.22f),
-            Mathf.Min(68f, rect.height * 0.22f));
-
-        Sprite trimmed = Sprite.Create(
-            texture, rect, new Vector2(0.5f, 0.5f),
-            source.pixelsPerUnit, 0u, SpriteMeshType.FullRect, border);
-        trimmed.name = source.name + "_RuntimeTrimmed";
-        return trimmed;
+        const float border = 18f;
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f), size, 0u, SpriteMeshType.FullRect,
+            new Vector4(border, border, border, border));
+        sprite.name = "RuntimeRoundedUISurfaceSprite";
+        return sprite;
     }
 
     public static void SetButtonAccent(Image image, Color accent)
     {
         if (image == null) return;
         EnsureLoaded();
-        if (buttonSprite == null)
-        {
-            image.color = accent;
-            return;
-        }
-
-        Color tint = Color.Lerp(Color.white, new Color(accent.r, accent.g, accent.b, 1f), 0.30f);
-        tint.a = Mathf.Max(0.72f, accent.a);
+        Color tint = Color.Lerp(CardSoft, new Color(accent.r, accent.g, accent.b, 1f), 0.42f);
+        tint.a = Mathf.Max(0.84f, accent.a);
         image.color = tint;
     }
 
@@ -1129,16 +1122,11 @@ public static class UITheme
     {
         if (image == null) return;
         EnsureLoaded();
-        if (skillSlotSprite == null)
-        {
-            image.color = new Color(0.08f, 0.10f, 0.16f, 0.92f);
-            return;
-        }
-
-        image.sprite = skillSlotSprite;
-        image.type = Image.Type.Simple;
-        image.preserveAspect = true;
-        image.color = Color.white;
+        image.sprite = roundedSurfaceSprite;
+        image.type = Image.Type.Sliced;
+        image.pixelsPerUnitMultiplier = 1f;
+        image.preserveAspect = false;
+        image.color = new Color(0.07f, 0.12f, 0.19f, 0.94f);
     }
 
     public static void StyleText(Text text, bool strong = false)
