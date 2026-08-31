@@ -310,10 +310,9 @@ public class EnemySpawnManager : MonoBehaviour
     /// enemyIndex를 키로 영어 파일명을 반환한다.
     /// Resources/Units/에 영어 파일명 PNG(Goblin.png 등)가 있으면 정상 로드.
     ///
-    /// INDEX 9~11은 기획상 이름이 별나방/도플갱어/대마법사로 바뀌었지만,
-    /// 실제 원화 파일명은 초기 제작 당시 이름(ArcaneWisp 등) 그대로다.
-    /// GetGeneratedSpritePath가 우선 적용되므로 이 폴백은 거의 쓰이지 않지만,
-    /// 파일을 재명명하기 전까지는 값을 바꾸지 않는다.
+    /// INDEX 9~11은 스테이지 3 전용 원화를 사용한다.
+    /// GetGeneratedSpritePath와 동일한 이름을 유지해 CSV 이름이 바뀌어도
+    /// 영문 Resources 경로로 안전하게 폴백할 수 있게 한다.
     /// </summary>
     public static string GetEnglishSpriteName(int enemyIndex) => enemyIndex switch
     {
@@ -325,9 +324,9 @@ public class EnemySpawnManager : MonoBehaviour
         6 => "Golem",
         7 => "Eyeball",
         8 => "ShadowHand",
-        9 => "ArcaneWisp",
-        10 => "RuneSentinel",
-        11 => "VoidArchon",
+        9 => "Stage3/StarMoth",
+        10 => "Stage3/Doppelganger",
+        11 => "Stage3/Archmage",
         _ => null,
     };
 
@@ -361,9 +360,9 @@ public class EnemySpawnManager : MonoBehaviour
         {
             return enemyIndex switch
             {
-                9 => "Units/Stage3/ArcaneWisp",
-                10 => "Units/Stage3/RuneSentinel",
-                11 => "Units/Stage3/VoidArchon",
+                9 => "Units/Stage3/StarMoth",
+                10 => "Units/Stage3/Doppelganger",
+                11 => "Units/Stage3/Archmage",
                 _ => null,
             };
         }
@@ -401,9 +400,9 @@ public class EnemySpawnManager : MonoBehaviour
         {
             return enemyIndex switch
             {
-                9 => 0.90f,
-                10 => 1.02f,
-                11 => 1.32f,
+                9 => 1.04f,
+                10 => 1.14f,
+                11 => 1.42f,
                 _ => 0f,
             };
         }
