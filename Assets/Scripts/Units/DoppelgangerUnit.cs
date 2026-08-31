@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -21,7 +22,22 @@ public class DoppelgangerUnit : EnemyUnit
     /// <summary>순간이동 가능 거리 — Enemy.csv MoveSpeed 컬럼을 재사용</summary>
     private int TeleportRange => moveSpeed;
 
-    protected override void Awake() { base.Awake(); }
+    private bool hasCopiedPlayer;
+    private Sprite originalBlobSprite;
+    private Color originalBlobColor;
+    private Vector3 originalScale;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        var renderer = GetComponent<SpriteRenderer>();
+        if (renderer != null)
+        {
+            originalBlobSprite = renderer.sprite;
+            originalBlobColor = renderer.color;
+        }
+        originalScale = transform.localScale;
+    }
 
     public override void ExecuteTurn(PlayerUnit player)
     {
@@ -30,6 +46,7 @@ public class DoppelgangerUnit : EnemyUnit
         // ① 공격 준비 완료 → 공격 실행
         if (willAttackNextTurn)
         {
+            RevealImitation(player);
             ClearWarning();
             willAttackNextTurn = false;
             GameUI.Instance?.ShowNotify($"⚠ {name} 공격!", 1.0f);
@@ -46,6 +63,7 @@ public class DoppelgangerUnit : EnemyUnit
         // ② 플레이어와 사선이 맞음 → 공격 준비 (이동 없음)
         if (IsInAttackRange(player))
         {
+            RevealImitation(player);
             willAttackNextTurn = true;
             return;
         }
@@ -55,6 +73,7 @@ public class DoppelgangerUnit : EnemyUnit
         if (dest != null)
         {
             PlaceOnBoard(dest.Value);
+            RevealImitation(player);
             willAttackNextTurn = true;
             EffectManager.Instance?.PlayExplosion(BoardManager.Instance.GridToWorld(dest.Value));
             GameUI.Instance?.ShowNotify($"⚡ {name} 순간이동 — 공격 사선 예고!", 1.2f);
@@ -69,6 +88,83 @@ public class DoppelgangerUnit : EnemyUnit
             if (tile != null && !tile.IsOccupied && !tile.IsWall)
                 PlaceOnBoard(next.Value);
         }
+    }
+
+    /// <summary>
+    /// 처음 공격 사선을 잡는 순간 점액형 기본 상태에서 현재 플레이어의 보드 외형으로 변한다.
+    /// 완전히 같은 토큰으로 오인하지 않도록 원래 점액 실루엣과 보라색 틴트를 뒤에 남긴다.
+    /// </summary>
+    private void RevealImitation(PlayerUnit player)
+    {
+        if (hasCopiedPlayer || player == null) return;
+
+        int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 3;
+        Sprite imitationSprite = UnitSpriteCache.LoadPlayerBoardSprite(stage, player.currentHp);
+        var renderer = GetComponent<SpriteRenderer>();
+        if (renderer == null || imitationSprite == null) return;
+
+        hasCopiedPlayer = true;
+        CreateBlobShadow(renderer);
+        StartCoroutine(TransitionToImitation(renderer, imitationSprite));
+
+        Vector3 worldPos = BoardManager.Instance != null
+            ? BoardManager.Instance.GridToWorld(GridPos)
+            : transform.position;
+        EffectManager.Instance?.PlayDoppelgangerTransform(worldPos);
+        AudioManager.Instance?.PlaySFX("SFX_Doppelganger_Transform");
+        GameUI.Instance?.ShowNotify("도플갱어가 플레이어의 모습을 복제했다!", 1.25f);
+    }
+
+    private void CreateBlobShadow(SpriteRenderer sourceRenderer)
+    {
+        if (originalBlobSprite == null || transform.Find("DoppelgangerShadowForm") != null) return;
+
+        var shadowObject = new GameObject("DoppelgangerShadowForm");
+        shadowObject.transform.SetParent(transform, false);
+        shadowObject.transform.localPosition = new Vector3(0f, -0.035f, 0f);
+        shadowObject.transform.localScale = Vector3.one * 1.13f;
+
+        var shadowRenderer = shadowObject.AddComponent<SpriteRenderer>();
+        shadowRenderer.sprite = originalBlobSprite;
+        shadowRenderer.color = new Color(0.32f, 0.06f, 0.58f, 0.42f);
+        shadowRenderer.sortingOrder = sourceRenderer.sortingOrder - 1;
+        shadowRenderer.flipX = sourceRenderer.flipX;
+    }
+
+    private IEnumerator TransitionToImitation(SpriteRenderer renderer, Sprite imitationSprite)
+    {
+        const float duration = 0.28f;
+        float elapsed = 0f;
+        bool swapped = false;
+        Vector3 startScale = originalScale == Vector3.zero ? transform.localScale : originalScale;
+
+        while (elapsed < duration && renderer != null)
+        {
+            elapsed += Time.deltaTime;
+            float progress = Mathf.Clamp01(elapsed / duration);
+            float pulse = Mathf.Sin(progress * Mathf.PI) * 0.18f;
+            transform.localScale = startScale * (1f + pulse);
+
+            if (!swapped && progress >= 0.46f)
+            {
+                swapped = true;
+                renderer.sprite = imitationSprite;
+                renderer.color = new Color(0.82f, 0.62f, 1f, 0.96f);
+            }
+            else if (!swapped)
+            {
+                renderer.color = Color.Lerp(originalBlobColor, new Color(0.92f, 0.72f, 1f, 1f), progress * 2f);
+            }
+
+            yield return null;
+        }
+
+        if (renderer != null)
+        {
+            renderer.sprite = imitationSprite;
+            renderer.color = new Color(0.82f, 0.62f, 1f, 0.96f);
+        }
+        transform.localScale = startScale;
     }
 
     /// <summary>

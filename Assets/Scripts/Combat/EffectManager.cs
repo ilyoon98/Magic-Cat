@@ -13,7 +13,8 @@ public class EffectManager : MonoBehaviour
     {
         Attack, Critical, Explosion, Heal,
         Fire, Water, Earth, Wood, PlayerHit, Blood, Trap, SkillQ, SkillE,
-        BossCharge, BossImminent, BossCancel, BossWave, BossStagger
+        BossCharge, BossImminent, BossCancel, BossWave, BossStagger,
+        DoppelgangerTransform
     }
 
     public static EffectManager Instance { get; private set; }
@@ -96,6 +97,8 @@ public class EffectManager : MonoBehaviour
     public void PlayBossCancel(Vector3 pos)    => Spawn(null, pos, FallbackFxStyle.BossCancel);
     public void PlayBossWave(Vector3 pos)      => Spawn(null, pos, FallbackFxStyle.BossWave);
     public void PlayBossStagger(Vector3 pos)   => Spawn(null, pos, FallbackFxStyle.BossStagger);
+    public void PlayDoppelgangerTransform(Vector3 pos) =>
+        Spawn(null, pos, FallbackFxStyle.DoppelgangerTransform);
 
     private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
     {
@@ -181,6 +184,10 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.BossStagger:
                 StartCameraShake(0.14f, 0.035f);
                 GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.88f, 0.30f, 0.10f), 0.24f);
+                break;
+            case FallbackFxStyle.DoppelgangerTransform:
+                StartCameraShake(0.18f, 0.055f);
+                GameUI.Instance?.ShowImpactFlash(new Color(0.62f, 0.18f, 1f, 0.13f), 0.30f);
                 break;
         }
     }
@@ -302,6 +309,10 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.BossStagger:
                 colorA = new Color(1f, 0.94f, 0.45f); colorB = new Color(0.52f, 0.34f, 0.08f);
                 count = 22; minSize = 0.06f; maxSize = 0.16f; minSpeed = 0.8f; maxSpeed = 1.8f; lifetime = 0.62f; rises = true;
+                break;
+            case FallbackFxStyle.DoppelgangerTransform:
+                colorA = new Color(0.86f, 0.52f, 1f); colorB = new Color(0.28f, 0.03f, 0.62f);
+                count = 34; minSize = 0.055f; maxSize = 0.18f; minSpeed = 0.55f; maxSpeed = 1.65f; lifetime = 0.82f; rises = true;
                 break;
             default:
                 colorA = new Color(1f, 0.92f, 0.45f); colorB = new Color(1f, 0.45f, 0.12f);

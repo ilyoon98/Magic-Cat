@@ -229,6 +229,8 @@ public class AudioManager : MonoBehaviour
                 duration = 1.05f; startFrequency = 92f; endFrequency = 31f; noise = 0.25f; gain = 0.34f; break;
             case "SFX_Archmage_Stagger":
                 duration = 0.40f; startFrequency = 680f; endFrequency = 210f; noise = 0.08f; gain = 0.25f; break;
+            case "SFX_Doppelganger_Transform":
+                duration = 0.54f; startFrequency = 280f; endFrequency = 860f; noise = 0.09f; gain = 0.27f; break;
             case "SFX_MapClear":
                 duration = 0.46f; startFrequency = 440f; endFrequency = 920f; noise = 0.015f; gain = 0.22f; break;
             case "SFX_Result_Clear":
