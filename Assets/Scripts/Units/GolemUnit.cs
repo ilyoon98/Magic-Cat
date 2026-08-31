@@ -77,9 +77,8 @@ public class GolemUnit : EnemyUnit
         // ① 플레이어 피해
         if (IsInAoeRange(player.GridPos))
         {
-            GameManager.LastKillerName = gameObject.name.Replace(" ", "");
-            EffectManager.Instance?.PlayExplosion(player.transform.position);
-            player.TakeDamage(attackDamage);
+            QueueAttackDamage(player, attackDamage, 0.15f,
+                () => EffectManager.Instance?.PlayExplosion(player.transform.position));
         }
 
         // ② 5×5 범위 내 벽 발사

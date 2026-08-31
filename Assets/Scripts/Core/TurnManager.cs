@@ -167,6 +167,14 @@ public class TurnManager : MonoBehaviour
             enemyMotionWait += Time.deltaTime;
             yield return null;
         }
+
+        // 공격 모션의 정점에서 피해가 들어가는 동안 다음 턴이나 생존 판정을 먼저 열지 않는다.
+        float impactWait = 0f;
+        while (Unit.HasPendingAttackImpacts && impactWait < 1.2f)
+        {
+            impactWait += Time.deltaTime;
+            yield return null;
+        }
         yield return new WaitForSeconds(0.08f);
 
         if (player == null || !player.IsAlive)

@@ -18,6 +18,14 @@ public abstract class Unit : MonoBehaviour
     private bool placed = false;
     private bool deathStarted = false;
     private Coroutine attackPoseRoutine;
+    private static int pendingAttackImpacts;
+
+    public static bool HasPendingAttackImpacts => pendingAttackImpacts > 0;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetPendingAttackState() => pendingAttackImpacts = 0;
+
+    public static void CancelPendingAttackImpacts() => pendingAttackImpacts = 0;
 
     protected virtual void Awake()
     {
@@ -326,8 +334,42 @@ public abstract class Unit : MonoBehaviour
         if (attackPoseRoutine == null && gameObject.activeInHierarchy)
             attackPoseRoutine = StartCoroutine(AttackPose(target.transform.position, heavy));
         AudioManager.Instance?.PlaySFX(heavy ? "SFX_HeavyAttack" : "SFX_Attack");
-        target.TakeDamage(attackDamage);
+
+        // 플레이어 투사체는 이 메서드가 착탄 콜백에서 호출되므로 즉시 판정한다.
+        // 적의 근접 공격만 타격 모션의 정점까지 짧게 기다린 뒤 피해를 적용한다.
+        if (this is EnemyUnit)
+            QueueAttackDamage(target, attackDamage, heavy ? 0.14f : 0.10f);
+        else
+            target.TakeDamage(attackDamage);
     }
+
+    /// <summary>
+    /// 공격 연출 이후 피해를 적용하고 TurnManager가 명중 완료까지 기다릴 수 있게 추적한다.
+    /// 특수 광역 공격도 같은 경로를 사용해 다음 턴이 먼저 열리지 않게 한다.
+    /// </summary>
+    protected void QueueAttackDamage(Unit target, int amount, float delay,
+        System.Action beforeImpact = null)
+    {
+        if (target == null || !target.IsAlive) return;
+        pendingAttackImpacts++;
+        StartCoroutine(ResolveQueuedAttack(target, amount, Mathf.Max(0f, delay), beforeImpact));
+    }
+
+    private IEnumerator ResolveQueuedAttack(Unit target, int amount, float delay,
+        System.Action beforeImpact)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+
+        if (target != null && target.IsAlive)
+        {
+            OnBeforeAttackImpact(target);
+            beforeImpact?.Invoke();
+            target.TakeDamage(amount);
+        }
+        pendingAttackImpacts = Mathf.Max(0, pendingAttackImpacts - 1);
+    }
+
+    protected virtual void OnBeforeAttackImpact(Unit target) { }
 
     private IEnumerator AttackPose(Vector3 targetPosition, bool heavy)
     {

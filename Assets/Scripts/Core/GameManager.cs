@@ -32,6 +32,7 @@ public class GameManager : MonoBehaviour
     public void StartGame(int startingStage = 1)
     {
         CancelPendingGameOver();
+        Unit.CancelPendingAttackImpacts();
         LastKillerName = "";
         SkillProjectile.CancelAll();
         TurnManager.Instance?.Reset();        // 진행 중인 턴 처리 초기화
@@ -47,6 +48,7 @@ public class GameManager : MonoBehaviour
     public void ReturnToIdle()
     {
         CancelPendingGameOver();
+        Unit.CancelPendingAttackImpacts();
         SkillProjectile.CancelAll();
         // 이동/피격 애니메이션을 진행하던 플레이어가 메뉴 이탈 후 다시 움직여
         // 숨겨진 보드의 함정·회복 타일을 뒤늦게 발동하지 않도록 먼저 중지한다.

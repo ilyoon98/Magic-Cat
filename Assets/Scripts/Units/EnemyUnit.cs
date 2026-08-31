@@ -173,8 +173,11 @@ public class EnemyUnit : Unit
             // Diamond: 범위 내 대상 전체 피해 (구조 준비 — 현재 플레이어 1명)
             if (IsInDiamondRange(player))
             {
-                GameManager.LastKillerName = gameObject.name.Replace(" ", "");
-                player.TakeDamage(attackDamage);
+                bool heavy = attackDamage >= 2 || IsBoss;
+                EffectManager.Instance?.PlayAttackTrail(
+                    transform.position, player.transform.position, true, heavy);
+                AudioManager.Instance?.PlaySFX(heavy ? "SFX_HeavyAttack" : "SFX_Attack");
+                QueueAttackDamage(player, attackDamage, heavy ? 0.14f : 0.10f);
             }
         }
         else
@@ -205,12 +208,14 @@ public class EnemyUnit : Unit
             GameUI.Instance?.ShowNotify($"💥 {name} 강화 공격!", 1.5f);
 
             Vector3 targetPos = BoardManager.Instance.GridToWorld(player.GridPos);
-            EffectManager.Instance?.PlayExplosion(targetPos);
+            EffectManager.Instance?.PlayEnemyAttackVisual(
+                EffectManager.EnemyAttackVisual.Generic, transform.position, targetPos);
+            AudioManager.Instance?.PlaySFX("SFX_HeavyAttack");
 
             if (IsInAttackRange(player))
             {
-                GameManager.LastKillerName = gameObject.name.Replace(" ", ""); // 강화 공격은 Attack() 우회
-                player.TakeDamage(attackDamage * 2);
+                QueueAttackDamage(player, attackDamage * 2, 0.16f,
+                    () => EffectManager.Instance?.PlayExplosion(targetPos));
             }
             return;
         }
@@ -418,12 +423,14 @@ public class EnemyUnit : Unit
     public virtual void CancelChainKillPrep() { }
 
     // ── 공격 오버라이드 — 킬러 이름 기록 ────────────────────────────────
-    public override void Attack(Unit target)
+    protected override void OnBeforeAttackImpact(Unit target)
     {
         string killerKey = gameObject.name.Replace(" ", "");
-        // SmallSlime은 Slime의 분열체이고 별도 패배 원화/갤러리 슬롯이 없다.
-        // 분열체에게 쓰러져도 부모 계열 기록으로 귀속시켜 해금 키와 이미지를 맞춘다.
         GameManager.LastKillerName = killerKey == "SmallSlime" ? "Slime" : killerKey;
+    }
+
+    public override void Attack(Unit target)
+    {
         if (target != null)
         {
             EffectManager.EnemyAttackVisual visual = EffectManager.EnemyAttackVisual.Generic;
