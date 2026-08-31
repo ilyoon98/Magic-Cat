@@ -216,6 +216,7 @@
 - 확정 디자인을 `UI/Generated/StageSelect_Stage3`, `Units/Player_Stage3`, `Portraits/Stage3_HP0~3`에 적용한다. 체력 초상화는 정상, 경상, 중상, 기절 상태를 같은 인물과 구도로 유지한다.
 - 인트로는 `Stage/Landscape_Character_3`, 클리어는 `Stage/StageClear_Character_3`, 전체 엔딩은 `Stage/AllClear`를 사용한다.
 - 스테이지 3 갤러리 패배 이미지는 `StarMoth`, `Doppelganger`, `Archmage`, `Trap` 키와 동일한 파일명으로 연결한다.
+- 패배 이미지는 유혈이나 신체 훼손 없이도 찢어진 의상, 그을음, 타박상, 파손된 안경과 주변 잔해로 전투 피해를 분명하게 표현한다. 별나방은 마력 흡수, 도플갱어는 그림자 구속, 대마법사는 파동 충격, 트랩은 기계식 충돌과 포획으로 패배 원인을 구분한다.
 
 ### 다음 수동 QA
 
