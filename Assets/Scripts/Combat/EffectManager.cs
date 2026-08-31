@@ -12,7 +12,8 @@ public class EffectManager : MonoBehaviour
     private enum FallbackFxStyle
     {
         Attack, Critical, Explosion, Heal,
-        Fire, Water, Earth, Wood, PlayerHit, Blood, Trap, SkillQ, SkillE
+        Fire, Water, Earth, Wood, PlayerHit, Blood, Trap, SkillQ, SkillE,
+        BossCharge, BossImminent, BossCancel, BossWave, BossStagger
     }
 
     public static EffectManager Instance { get; private set; }
@@ -90,6 +91,11 @@ public class EffectManager : MonoBehaviour
     public void PlayTrap(Vector3 pos)       => Spawn(null, pos, FallbackFxStyle.Trap);
     public void PlaySkillCast(Vector3 pos, int skillIndex) =>
         Spawn(null, pos, skillIndex == 1 ? FallbackFxStyle.SkillQ : FallbackFxStyle.SkillE);
+    public void PlayBossCharge(Vector3 pos)    => Spawn(null, pos, FallbackFxStyle.BossCharge);
+    public void PlayBossImminent(Vector3 pos)  => Spawn(null, pos, FallbackFxStyle.BossImminent);
+    public void PlayBossCancel(Vector3 pos)    => Spawn(null, pos, FallbackFxStyle.BossCancel);
+    public void PlayBossWave(Vector3 pos)      => Spawn(null, pos, FallbackFxStyle.BossWave);
+    public void PlayBossStagger(Vector3 pos)   => Spawn(null, pos, FallbackFxStyle.BossStagger);
 
     private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
     {
@@ -156,6 +162,25 @@ public class EffectManager : MonoBehaviour
                 break;
             case FallbackFxStyle.Heal:
                 GameUI.Instance?.ShowImpactFlash(new Color(0.12f, 1f, 0.50f, 0.09f), 0.30f);
+                break;
+            case FallbackFxStyle.BossCharge:
+                GameUI.Instance?.ShowImpactFlash(new Color(0.42f, 0.18f, 0.92f, 0.08f), 0.38f);
+                break;
+            case FallbackFxStyle.BossImminent:
+                StartCameraShake(0.18f, 0.045f);
+                GameUI.Instance?.ShowImpactFlash(new Color(0.78f, 0.18f, 1f, 0.14f), 0.32f);
+                break;
+            case FallbackFxStyle.BossCancel:
+                StartCameraShake(0.22f, 0.080f);
+                GameUI.Instance?.ShowImpactFlash(new Color(0.22f, 0.92f, 1f, 0.17f), 0.36f);
+                break;
+            case FallbackFxStyle.BossWave:
+                StartCameraShake(0.42f, 0.145f);
+                GameUI.Instance?.ShowImpactFlash(new Color(0.72f, 0.35f, 1f, 0.23f), 0.48f);
+                break;
+            case FallbackFxStyle.BossStagger:
+                StartCameraShake(0.14f, 0.035f);
+                GameUI.Instance?.ShowImpactFlash(new Color(1f, 0.88f, 0.30f, 0.10f), 0.24f);
                 break;
         }
     }
@@ -257,6 +282,26 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.SkillE:
                 colorA = new Color(0.92f, 0.62f, 1f); colorB = new Color(0.42f, 0.12f, 1f);
                 count = 26; minSize = 0.055f; maxSize = 0.14f; minSpeed = 0.75f; maxSpeed = 1.75f; lifetime = 0.72f;
+                break;
+            case FallbackFxStyle.BossCharge:
+                colorA = new Color(0.78f, 0.62f, 1f); colorB = new Color(0.24f, 0.08f, 0.62f);
+                count = 28; minSize = 0.055f; maxSize = 0.16f; minSpeed = 0.45f; maxSpeed = 1.25f; lifetime = 1.00f; rises = true;
+                break;
+            case FallbackFxStyle.BossImminent:
+                colorA = new Color(1f, 0.45f, 0.92f); colorB = new Color(0.48f, 0.05f, 0.72f);
+                count = 34; minSize = 0.065f; maxSize = 0.19f; minSpeed = 1.1f; maxSpeed = 2.4f; lifetime = 0.72f;
+                break;
+            case FallbackFxStyle.BossCancel:
+                colorA = new Color(0.55f, 1f, 1f); colorB = new Color(0.95f, 0.78f, 0.22f);
+                count = 38; minSize = 0.055f; maxSize = 0.18f; minSpeed = 1.5f; maxSpeed = 3.0f; lifetime = 0.64f;
+                break;
+            case FallbackFxStyle.BossWave:
+                colorA = new Color(0.92f, 0.78f, 1f); colorB = new Color(0.30f, 0.04f, 0.68f);
+                count = 40; minSize = 0.08f; maxSize = 0.24f; minSpeed = 2.0f; maxSpeed = 4.2f; lifetime = 0.88f;
+                break;
+            case FallbackFxStyle.BossStagger:
+                colorA = new Color(1f, 0.94f, 0.45f); colorB = new Color(0.52f, 0.34f, 0.08f);
+                count = 22; minSize = 0.06f; maxSize = 0.16f; minSpeed = 0.8f; maxSpeed = 1.8f; lifetime = 0.62f; rises = true;
                 break;
             default:
                 colorA = new Color(1f, 0.92f, 0.45f); colorB = new Color(1f, 0.45f, 0.12f);

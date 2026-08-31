@@ -219,6 +219,16 @@ public class AudioManager : MonoBehaviour
                 duration = 0.38f; startFrequency = 410f; endFrequency = 720f; noise = 0.025f; gain = 0.20f; break;
             case "SFX_BossWarning":
                 duration = 0.82f; startFrequency = 150f; endFrequency = 52f; noise = 0.20f; gain = 0.30f; break;
+            case "SFX_Archmage_WaveStart":
+                duration = 0.72f; startFrequency = 185f; endFrequency = 760f; noise = 0.025f; gain = 0.27f; break;
+            case "SFX_Archmage_WaveImminent":
+                duration = 0.58f; startFrequency = 520f; endFrequency = 118f; noise = 0.10f; gain = 0.31f; break;
+            case "SFX_Archmage_WaveCancel":
+                duration = 0.48f; startFrequency = 940f; endFrequency = 260f; noise = 0.18f; gain = 0.28f; break;
+            case "SFX_Archmage_WaveUnleash":
+                duration = 1.05f; startFrequency = 92f; endFrequency = 31f; noise = 0.25f; gain = 0.34f; break;
+            case "SFX_Archmage_Stagger":
+                duration = 0.40f; startFrequency = 680f; endFrequency = 210f; noise = 0.08f; gain = 0.25f; break;
             case "SFX_MapClear":
                 duration = 0.46f; startFrequency = 440f; endFrequency = 920f; noise = 0.015f; gain = 0.22f; break;
             case "SFX_Result_Clear":

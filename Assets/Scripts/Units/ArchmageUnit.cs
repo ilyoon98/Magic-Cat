@@ -48,6 +48,8 @@ public class ArchmageUnit : EnemyUnit
         if (isStaggered)
         {
             isStaggered = false;
+            AudioManager.Instance?.PlaySFX("SFX_Archmage_Stagger");
+            EffectManager.Instance?.PlayBossStagger(transform.position);
             GameUI.Instance?.ShowNotify($"💫 {name} 무력화 상태!", 1.2f);
             return;
         }
@@ -59,6 +61,11 @@ public class ArchmageUnit : EnemyUnit
             chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
         if (chargeTurnsLeft > 0)
         {
+            if (chargeTurnsLeft == 1)
+            {
+                AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveImminent");
+                EffectManager.Instance?.PlayBossImminent(transform.position);
+            }
             GameUI.Instance?.ShowNotify($"🌙 인형화 파동 충전 중... ({chargeTurnsLeft}턴 후 발동)", 1.2f);
             return;
         }
@@ -75,6 +82,8 @@ public class ArchmageUnit : EnemyUnit
 
         SpawnMoths();
         ComputeAndShowDangerZone();
+        AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveStart");
+        EffectManager.Instance?.PlayBossCharge(transform.position);
         GameUI.Instance?.ShowBossCountdown(
             chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
 
@@ -91,7 +100,8 @@ public class ArchmageUnit : EnemyUnit
         ClearDangerZone();
 
         GameUI.Instance?.ShowNotify($"💥 {name} 인형화 파동 발동!", 1.5f);
-        EffectManager.Instance?.PlayExplosion(transform.position);
+        AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveUnleash");
+        EffectManager.Instance?.PlayBossWave(transform.position);
 
         if (playerExposed && player.IsAlive)
         {
@@ -119,6 +129,8 @@ public class ArchmageUnit : EnemyUnit
         staggerDamageAccum = 0;
         ClearDangerZone();
         GameUI.Instance?.HideBossCountdown();
+        AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveCancel");
+        EffectManager.Instance?.PlayBossCancel(transform.position);
         GameUI.Instance?.ShowNotify($"⚡ {name} 주문 취소! 무력화!", 1.5f);
     }
 
