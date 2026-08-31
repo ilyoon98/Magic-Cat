@@ -152,7 +152,8 @@ public class PlayerInputController : MonoBehaviour
         var kb = Keyboard.current;
         if (kb == null || !kb.escapeKey.wasPressedThisFrame) return;
 
-        // 설정 패널이 Esc를 처리한 프레임에는 뒤쪽 일시정지 메뉴까지 닫지 않는다.
+        // 위쪽 패널이 Esc를 처리한 프레임에는 뒤쪽 일시정지 메뉴까지 닫지 않는다.
+        if (HowToPlayPanel.ConsumedEscapeThisFrame || HowToPlayPanel.IsOpen) return;
         if (SettingsPanel.ConsumedEscapeThisFrame || SettingsPanel.IsOpen) return;
 
         if (GameManager.Instance.CurrentState == GameManager.GameState.Idle) return;

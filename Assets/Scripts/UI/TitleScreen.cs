@@ -70,7 +70,7 @@ public class TitleScreen : MonoBehaviour
         var brt = btnGo.AddComponent<RectTransform>();
         brt.anchorMin = new Vector2(1f, 0.5f);
         brt.anchorMax = new Vector2(1f, 0.5f);
-        brt.anchoredPosition = new Vector2(-360f, 145f);
+        brt.anchoredPosition = new Vector2(-360f, 180f);
         brt.sizeDelta = new Vector2(430f, 104f);
         var btnImg = btnGo.AddComponent<Image>();
         btnImg.color = new Color(0.2f, 0.5f, 0.95f);
@@ -88,7 +88,7 @@ public class TitleScreen : MonoBehaviour
         var grt = galGo.AddComponent<RectTransform>();
         grt.anchorMin = new Vector2(1f, 0.5f);
         grt.anchorMax = new Vector2(1f, 0.5f);
-        grt.anchoredPosition = new Vector2(-360f, 30f);
+        grt.anchoredPosition = new Vector2(-360f, 70f);
         grt.sizeDelta = new Vector2(430f, 88f);
         var galImg = galGo.AddComponent<Image>();
         galImg.color = new Color(0.45f, 0.25f, 0.65f);
@@ -100,14 +100,30 @@ public class TitleScreen : MonoBehaviour
             "기록 갤러리", 29, Color.white, TextAnchor.MiddleCenter);
         UITheme.FitButtonLabel(galleryLabel, 20, 29, 34f, 10f);
 
+        // ── 게임 방법 버튼 ───────────────────────────────────────────────
+        var guideGo = new GameObject("HowToPlayButton");
+        guideGo.transform.SetParent(panel.transform, false);
+        var guideRt = guideGo.AddComponent<RectTransform>();
+        guideRt.anchorMin = guideRt.anchorMax = new Vector2(1f, 0.5f);
+        guideRt.anchoredPosition = new Vector2(-360f, -30f);
+        guideRt.sizeDelta = new Vector2(430f, 82f);
+        guideGo.AddComponent<Image>();
+        var guideBtn = guideGo.AddComponent<Button>();
+        UITheme.PrepareButton(guideBtn, new Color(0.20f, 0.42f, 0.54f));
+        guideBtn.onClick.AddListener(() => HowToPlayPanel.Instance?.Show());
+        var guideLabel = MakeText(guideGo.transform, "HowToPlayLabel",
+            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            "게임 방법", 27, Color.white, TextAnchor.MiddleCenter);
+        UITheme.FitButtonLabel(guideLabel, 19, 27, 34f, 10f);
+
         // ── 설정 버튼 ─────────────────────────────────────────────────────
         var settGo = new GameObject("SettingsButton");
         settGo.transform.SetParent(panel.transform, false);
         var srt = settGo.AddComponent<RectTransform>();
         srt.anchorMin = new Vector2(1f, 0.5f);
         srt.anchorMax = new Vector2(1f, 0.5f);
-        srt.anchoredPosition = new Vector2(-360f, -74f);
-        srt.sizeDelta = new Vector2(430f, 88f);
+        srt.anchoredPosition = new Vector2(-360f, -130f);
+        srt.sizeDelta = new Vector2(430f, 82f);
         var settImg = settGo.AddComponent<Image>();
         settImg.color = new Color(0.22f, 0.35f, 0.45f);
         var settBtn = settGo.AddComponent<Button>();
@@ -124,8 +140,8 @@ public class TitleScreen : MonoBehaviour
         var qrt = quitGo.AddComponent<RectTransform>();
         qrt.anchorMin = new Vector2(1f, 0.5f);
         qrt.anchorMax = new Vector2(1f, 0.5f);
-        qrt.anchoredPosition = new Vector2(-360f, -178f);
-        qrt.sizeDelta = new Vector2(430f, 88f);
+        qrt.anchoredPosition = new Vector2(-360f, -230f);
+        qrt.sizeDelta = new Vector2(430f, 82f);
         var quitImg = quitGo.AddComponent<Image>();
         quitImg.color = new Color(0.45f, 0.12f, 0.12f);
         var quitBtn = quitGo.AddComponent<Button>();

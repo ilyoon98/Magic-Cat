@@ -473,7 +473,7 @@ public class GameUI : MonoBehaviour
         card.transform.SetParent(inGameMenuPanel.transform, false);
         var crt = card.AddComponent<RectTransform>();
         crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
-        crt.sizeDelta = new Vector2(600f, 590f);
+        crt.sizeDelta = new Vector2(600f, 680f);
         crt.anchoredPosition = Vector2.zero;
         var cardImage = card.AddComponent<Image>();
         UITheme.ApplyPanel(cardImage, new Color(0.07f, 0.08f, 0.14f, 1f));
@@ -499,16 +499,25 @@ public class GameUI : MonoBehaviour
         // ── 계속하기 버튼
         var resumeBtn = MakeButton(card.transform, "ResumeBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 105f), new Vector2(420f, 80f),
+            new Vector2(0f, 135f), new Vector2(420f, 76f),
             new Color(0.15f, 0.55f, 0.95f));
         resumeBtn.GetComponentInChildren<Text>().text = "계속하기";
         resumeBtn.GetComponentInChildren<Text>().fontSize = 29;
         resumeBtn.onClick.AddListener(CloseMenu);
 
+        // ── 게임 방법 버튼
+        var guideBtn = MakeButton(card.transform, "HowToPlayBtn",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 45f), new Vector2(420f, 76f),
+            new Color(0.20f, 0.42f, 0.54f));
+        guideBtn.GetComponentInChildren<Text>().text = "게임 방법";
+        guideBtn.GetComponentInChildren<Text>().fontSize = 27;
+        guideBtn.onClick.AddListener(() => HowToPlayPanel.Instance?.Show());
+
         // ── 화면/사운드 설정 버튼
         var settingsBtn = MakeButton(card.transform, "SettingsBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 15f), new Vector2(420f, 80f),
+            new Vector2(0f, -45f), new Vector2(420f, 76f),
             new Color(0.24f, 0.48f, 0.56f));
         settingsBtn.GetComponentInChildren<Text>().text = "화면과 사운드";
         settingsBtn.GetComponentInChildren<Text>().fontSize = 27;
@@ -517,7 +526,7 @@ public class GameUI : MonoBehaviour
         // ── 스테이지 선택 버튼
         var selectBtn = MakeButton(card.transform, "SelectBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -75f), new Vector2(420f, 80f),
+            new Vector2(0f, -135f), new Vector2(420f, 76f),
             new Color(0.22f, 0.28f, 0.40f));
         selectBtn.GetComponentInChildren<Text>().text = "스테이지 선택";
         selectBtn.GetComponentInChildren<Text>().fontSize = 27;
@@ -526,14 +535,14 @@ public class GameUI : MonoBehaviour
         // ── 타이틀로 버튼
         var titleBtn = MakeButton(card.transform, "TitleBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -165f), new Vector2(420f, 80f),
+            new Vector2(0f, -225f), new Vector2(420f, 76f),
             new Color(0.32f, 0.25f, 0.34f));
         titleBtn.GetComponentInChildren<Text>().text = "타이틀로 돌아가기";
         titleBtn.GetComponentInChildren<Text>().fontSize = 27;
         titleBtn.onClick.AddListener(GoTitle);
 
         MakeText(card.transform, "MenuHint",
-            new Vector2(0.1f, 0.02f), new Vector2(0.9f, 0.11f),
+            new Vector2(0.1f, 0.01f), new Vector2(0.9f, 0.08f),
             Vector2.zero, Vector2.zero,
             "Esc 키로 게임에 돌아갈 수 있습니다", 21, UITheme.MutedText, TextAnchor.MiddleCenter);
 

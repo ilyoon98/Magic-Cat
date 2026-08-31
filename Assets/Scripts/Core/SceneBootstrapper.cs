@@ -152,6 +152,9 @@ public class SceneBootstrapper : MonoBehaviour
         // 설정 패널 — TitleScreen보다 나중에 추가해야 위에 렌더링됨
         canvasGo.AddComponent<SettingsPanel>().Build(canvas.transform);
 
+        // 게임 방법 — 제목 화면과 인게임 메뉴 양쪽에서 여는 공용 전술 교본
+        canvasGo.AddComponent<HowToPlayPanel>().Build(canvas.transform);
+
         // 특별씬 컨트롤러 (페이드 + 게임오버/클리어 이미지 + 풍경 패닝)
         // → 반드시 TitleScreen 다음에 빌드해야 캔버스 최상단에 렌더링됨
         canvasGo.AddComponent<SpecialSceneController>().Build(canvas.transform);
