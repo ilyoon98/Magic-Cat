@@ -62,8 +62,22 @@ public abstract class Unit : MonoBehaviour
 
     private IEnumerator SmoothMoveAndCheck(Vector3 target, Vector2Int gridPos)
     {
-        float duration = 0.15f;
         Vector3 start = transform.position;
+        float duration = 0.15f;
+        float arcHeight = 0.075f;
+        EnemyUnit movingEnemy = this as EnemyUnit;
+        EffectManager.EnemyAttackVisual moveVisual = EffectManager.EnemyAttackVisual.Generic;
+        if (movingEnemy != null)
+        {
+            moveVisual = EffectManager.ResolveEnemyVisual(movingEnemy);
+            if (movingEnemy is GoblinUnit) { duration = 0.12f; arcHeight = 0.13f; }
+            else if (movingEnemy is ShadowHandUnit) { duration = 0.10f; arcHeight = 0.01f; }
+            else if (movingEnemy is StarMothUnit) { duration = 0.11f; arcHeight = 0.17f; }
+            else if (movingEnemy is GolemUnit) { duration = 0.22f; arcHeight = 0.025f; }
+            if (!(movingEnemy is GolemUnit))
+                EffectManager.Instance?.PlayEnemyMoveVisual(moveVisual, start, target);
+        }
+
         float elapsed = 0f;
         while (elapsed < duration)
         {
@@ -71,12 +85,14 @@ public abstract class Unit : MonoBehaviour
             if (this == null || !gameObject.activeInHierarchy) yield break;
             float t = Mathf.Clamp01(elapsed / duration);
             float eased = t * t * (3f - 2f * t);
-            Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.075f);
+            Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * arcHeight);
             transform.position = Vector3.Lerp(start, target, eased) + arc;
             elapsed += Time.deltaTime;
             yield return null;
         }
         transform.position = target;
+        if (movingEnemy is GolemUnit)
+            EffectManager.Instance?.PlayEnemyMoveVisual(moveVisual, start, target);
         // 이동 완료 후 바닥 오브젝트 발동
         FloorObjectManager.Instance?.OnUnitEnterTile(this, gridPos);
     }
@@ -88,10 +104,31 @@ public abstract class Unit : MonoBehaviour
 
         Vector3 finalScale = transform.localScale;
         Color finalColor = sr.color;
-        transform.localScale = finalScale * 0.56f;
+        Vector3 finalPosition = transform.position;
+        Quaternion finalRotation = transform.rotation;
+        float startScale = 0.56f;
+        float duration = 0.26f;
+        float verticalOffset = 0f;
+        float startTilt = 0f;
+
+        if (this is EnemyUnit enemy)
+        {
+            EffectManager.EnemyAttackVisual visual = EffectManager.ResolveEnemyVisual(enemy);
+            EffectManager.Instance?.PlayEnemySpawnVisual(visual, finalPosition);
+            if (enemy is GoblinUnit) { startScale = 0.42f; duration = 0.24f; verticalOffset = 0.18f; startTilt = -8f; }
+            else if (enemy is ShadowHandUnit) { startScale = 0.68f; duration = 0.30f; verticalOffset = -0.22f; }
+            else if (enemy is StarMothUnit) { startScale = 0.72f; duration = 0.34f; verticalOffset = 0.34f; startTilt = 10f; }
+            else if (enemy is DoppelgangerUnit) { startScale = 0.34f; duration = 0.36f; verticalOffset = -0.08f; }
+            else if (enemy is GolemUnit) { startScale = 1.18f; duration = 0.38f; verticalOffset = 0.30f; }
+            else if (enemy is CentaurusUnit) { startScale = 0.50f; duration = 0.34f; verticalOffset = 0.18f; startTilt = -6f; }
+            else if (enemy is ArchmageUnit) { startScale = 0.62f; duration = 0.48f; verticalOffset = 0.12f; startTilt = 14f; }
+        }
+
+        transform.localScale = finalScale * startScale;
+        transform.position = finalPosition + Vector3.up * verticalOffset;
+        transform.rotation = finalRotation * Quaternion.Euler(0f, 0f, startTilt);
         sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, 0f);
 
-        const float duration = 0.26f;
         float elapsed = 0f;
         while (elapsed < duration)
         {
@@ -100,12 +137,28 @@ public abstract class Unit : MonoBehaviour
             float t = Mathf.Clamp01(elapsed / duration);
             float p = t - 1f;
             float back = 1f + 2.70158f * p * p * p + 1.70158f * p * p;
-            transform.localScale = finalScale * Mathf.LerpUnclamped(0.56f, 1f, back);
+            float settle = Mathf.LerpUnclamped(startScale, 1f, back);
+            if (this is DoppelgangerUnit)
+            {
+                float squash = Mathf.Sin(t * Mathf.PI * 2f) * (1f - t) * 0.24f;
+                transform.localScale = new Vector3(
+                    finalScale.x * (settle + squash),
+                    finalScale.y * (settle - squash * 0.65f), finalScale.z);
+            }
+            else
+            {
+                transform.localScale = finalScale * settle;
+            }
+            transform.position = Vector3.Lerp(finalPosition + Vector3.up * verticalOffset, finalPosition, back);
+            transform.rotation = Quaternion.Lerp(
+                finalRotation * Quaternion.Euler(0f, 0f, startTilt), finalRotation, t);
             sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, Mathf.Clamp01(t * 1.8f));
             yield return null;
         }
 
         transform.localScale = finalScale;
+        transform.position = finalPosition;
+        transform.rotation = finalRotation;
         sr.color = finalColor;
     }
 

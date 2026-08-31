@@ -96,12 +96,17 @@ public class StarMothUnit : EnemyUnit
 
             Vector3 from = transform.position;
             Vector3 to   = BoardManager.Instance.GridToWorld(pos);
+            EffectManager.Instance?.PlayEnemyMoveVisual(
+                EffectManager.EnemyAttackVisual.StarMothPrism, from, to);
 
             float elapsed = 0f;
             while (elapsed < stepDuration)
             {
                 if (this == null || !gameObject.activeInHierarchy) yield break;
-                transform.position = Vector3.Lerp(from, to, elapsed / stepDuration);
+                float t = Mathf.Clamp01(elapsed / stepDuration);
+                float eased = 1f - Mathf.Pow(1f - t, 2f);
+                transform.position = Vector3.Lerp(from, to, eased)
+                    + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.16f);
                 elapsed += Time.deltaTime;
                 yield return null;
             }

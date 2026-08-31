@@ -111,12 +111,17 @@ public class GoblinUnit : EnemyUnit
 
             Vector3 startPos  = transform.position;
             Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
+            EffectManager.Instance?.PlayEnemyMoveVisual(
+                EffectManager.EnemyAttackVisual.GoblinSlash, startPos, targetPos);
 
             float elapsed = 0f;
             while (elapsed < stepDuration)
             {
                 if (this == null || !gameObject.activeInHierarchy) yield break;
-                transform.position = Vector3.Lerp(startPos, targetPos, elapsed / stepDuration);
+                float t = Mathf.Clamp01(elapsed / stepDuration);
+                float eased = t * t * (3f - 2f * t);
+                transform.position = Vector3.Lerp(startPos, targetPos, eased)
+                    + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.12f);
                 elapsed += Time.deltaTime;
                 yield return null;
             }

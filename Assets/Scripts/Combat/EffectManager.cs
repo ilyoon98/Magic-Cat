@@ -18,7 +18,8 @@ public class EffectManager : MonoBehaviour
         StarMothPrism,
         DoppelgangerBeam,
         GolemQuake,
-        CentaurusCharge
+        CentaurusCharge,
+        ArchmageRitual
     }
 
     private enum FallbackFxStyle
@@ -203,6 +204,84 @@ public class EffectManager : MonoBehaviour
                 break;
             default:
                 StartCoroutine(AnimateAttackStreak(from, to, new Color(1f, 0.42f, 0.18f, 0.88f), false));
+                break;
+        }
+    }
+
+    public static EnemyAttackVisual ResolveEnemyVisual(EnemyUnit enemy)
+    {
+        if (enemy is GoblinUnit) return EnemyAttackVisual.GoblinSlash;
+        if (enemy is ShadowHandUnit) return EnemyAttackVisual.ShadowClaw;
+        if (enemy is StarMothUnit) return EnemyAttackVisual.StarMothPrism;
+        if (enemy is DoppelgangerUnit) return EnemyAttackVisual.DoppelgangerBeam;
+        if (enemy is GolemUnit) return EnemyAttackVisual.GolemQuake;
+        if (enemy is CentaurusUnit) return EnemyAttackVisual.CentaurusCharge;
+        if (enemy is ArchmageUnit) return EnemyAttackVisual.ArchmageRitual;
+        return EnemyAttackVisual.Generic;
+    }
+
+    public void PlayEnemySpawnVisual(EnemyAttackVisual visual, Vector3 pos)
+    {
+        switch (visual)
+        {
+            case EnemyAttackVisual.StarMothPrism:
+                SpawnFallback(pos, FallbackFxStyle.SkillQ);
+                StartCoroutine(AnimateImpactAccent(pos, new Color(0.38f, 1f, 0.88f), 0.96f, false));
+                break;
+            case EnemyAttackVisual.DoppelgangerBeam:
+                SpawnFallback(pos, FallbackFxStyle.DoppelgangerTransform);
+                StartCoroutine(AnimateImpactAccent(pos, new Color(0.72f, 0.28f, 1f), 1.02f, false));
+                break;
+            case EnemyAttackVisual.GolemQuake:
+                SpawnFallback(pos, FallbackFxStyle.Earth);
+                StartCoroutine(AnimateImpactAccent(pos, new Color(0.76f, 0.52f, 0.22f), 1.32f, false));
+                break;
+            case EnemyAttackVisual.CentaurusCharge:
+                SpawnFallback(pos, FallbackFxStyle.Explosion);
+                StartCoroutine(AnimateImpactAccent(pos, new Color(1f, 0.72f, 0.24f), 1.18f, false));
+                break;
+            case EnemyAttackVisual.ArchmageRitual:
+                SpawnFallback(pos, FallbackFxStyle.BossCharge);
+                StartCoroutine(AnimateImpactAccent(pos, new Color(0.84f, 0.58f, 1f), 1.46f, false));
+                break;
+            case EnemyAttackVisual.ShadowClaw:
+                SpawnFallback(pos, FallbackFxStyle.SkillE);
+                break;
+            default:
+                StartCoroutine(AnimateImpactAccent(pos, new Color(1f, 0.68f, 0.28f), 0.78f, false));
+                break;
+        }
+    }
+
+    public void PlayEnemyMoveVisual(EnemyAttackVisual visual, Vector3 from, Vector3 to)
+    {
+        switch (visual)
+        {
+            case EnemyAttackVisual.GoblinSlash:
+                StartCoroutine(AnimateAttackStreak(from, to, new Color(1f, 0.58f, 0.18f, 0.46f), false));
+                break;
+            case EnemyAttackVisual.ShadowClaw:
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, -0.04f),
+                    new Color(0.54f, 0.12f, 0.78f, 0.58f), false, 0f));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, 0.04f),
+                    new Color(0.16f, 0.02f, 0.26f, 0.50f), false, 0.02f));
+                break;
+            case EnemyAttackVisual.StarMothPrism:
+                StartCoroutine(AnimatePrismBeam(from, to));
+                break;
+            case EnemyAttackVisual.DoppelgangerBeam:
+                SpawnFallback(from, FallbackFxStyle.DoppelgangerTransform);
+                SpawnFallback(to, FallbackFxStyle.DoppelgangerTransform);
+                StartCoroutine(AnimateImpactAccent(to, new Color(0.70f, 0.30f, 1f), 0.86f, false));
+                break;
+            case EnemyAttackVisual.GolemQuake:
+                StartCoroutine(AnimateImpactAccent(to, new Color(0.72f, 0.48f, 0.20f), 0.88f, false));
+                break;
+            case EnemyAttackVisual.CentaurusCharge:
+                StartCoroutine(AnimateAttackStreak(from, to, new Color(1f, 0.70f, 0.18f, 0.58f), true));
+                break;
+            default:
+                StartCoroutine(AnimateAttackStreak(from, to, new Color(0.72f, 0.80f, 0.88f, 0.28f), false));
                 break;
         }
     }

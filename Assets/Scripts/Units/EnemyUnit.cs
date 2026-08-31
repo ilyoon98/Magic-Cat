@@ -433,11 +433,7 @@ public class EnemyUnit : Unit
     {
         if (target != null)
         {
-            EffectManager.EnemyAttackVisual visual = EffectManager.EnemyAttackVisual.Generic;
-            if (this is GoblinUnit) visual = EffectManager.EnemyAttackVisual.GoblinSlash;
-            else if (this is ShadowHandUnit) visual = EffectManager.EnemyAttackVisual.ShadowClaw;
-            else if (this is StarMothUnit) visual = EffectManager.EnemyAttackVisual.StarMothPrism;
-            else if (this is DoppelgangerUnit) visual = EffectManager.EnemyAttackVisual.DoppelgangerBeam;
+            EffectManager.EnemyAttackVisual visual = EffectManager.ResolveEnemyVisual(this);
             EffectManager.Instance?.PlayEnemyAttackVisual(visual, transform.position, target.transform.position);
         }
         base.Attack(target);

@@ -26,6 +26,7 @@ public class DoppelgangerUnit : EnemyUnit
     private Sprite originalBlobSprite;
     private Color originalBlobColor;
     private Vector3 originalScale;
+    private bool hasBoardPosition;
 
     protected override void Awake()
     {
@@ -167,7 +168,27 @@ public class DoppelgangerUnit : EnemyUnit
 
     public override void PlaceOnBoard(Vector2Int pos)
     {
-        base.PlaceOnBoard(pos);
+        if (!hasBoardPosition)
+        {
+            base.PlaceOnBoard(pos);
+            hasBoardPosition = true;
+        }
+        else
+        {
+            Vector2Int previous = GridPos;
+            Vector3 from = transform.position;
+            Tile oldTile = BoardManager.Instance.GetTile(previous);
+            if (oldTile != null && oldTile.OccupiedUnit == this) oldTile.ClearUnit();
+
+            GridPos = pos;
+            BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+            UpdateFacing(previous, pos);
+            Vector3 to = BoardManager.Instance.GridToWorld(pos);
+            transform.position = to;
+            EffectManager.Instance?.PlayEnemyMoveVisual(
+                EffectManager.EnemyAttackVisual.DoppelgangerBeam, from, to);
+            FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+        }
 
         Transform shadow = transform.Find("DoppelgangerShadowForm");
         var rootRenderer = GetComponent<SpriteRenderer>();
