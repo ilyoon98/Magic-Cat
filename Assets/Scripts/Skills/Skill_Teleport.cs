@@ -82,4 +82,15 @@ public class Skill_Teleport : SkillBase
 
     // currentCooldown은 항상 0으로 유지 (PortraitPanel 쿨타임 표시 우회)
     public int GetDisplayCharges() => charges;
+
+    /// <summary>
+    /// 새 맵에 진입할 때 충전을 최대치로 되돌린다.
+    /// 같은 스테이지의 다음 맵에서는 플레이어 오브젝트를 재사용하므로 Awake만으로는
+    /// 기획상의 "맵 시작 시 완전 충전"을 보장할 수 없다.
+    /// </summary>
+    public void RefillForNewMap()
+    {
+        charges = maxCharges;
+        turnsSinceLastRecharge = 0;
+    }
 }

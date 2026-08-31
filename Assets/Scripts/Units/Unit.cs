@@ -133,6 +133,18 @@ public abstract class Unit : MonoBehaviour
     }
 
     /// <summary>
+    /// 체력이나 무적 상태와 무관한 기믹 패배용 처리.
+    /// 즉사 기믹도 일반 사망과 같은 HP/UI/보드 정리 경로를 거치게 한다.
+    /// </summary>
+    public void DefeatInstantly()
+    {
+        if (deathStarted) return;
+        currentHp = 0;
+        OnHpChanged();
+        OnDeath();
+    }
+
+    /// <summary>
     /// 체력을 회복하고 실제 회복량을 반환한다.
     /// 최대 체력에서는 불필요한 +0 팝업과 UI 갱신을 만들지 않는다.
     /// </summary>

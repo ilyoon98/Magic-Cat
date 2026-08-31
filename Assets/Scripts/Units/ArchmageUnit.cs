@@ -90,8 +90,9 @@ public class ArchmageUnit : EnemyUnit
 
         if (playerExposed && player.IsAlive)
         {
-            // 파동 인형화는 체력과 무관한 즉시 패배 — FloorObject 함정 사망과 동일한 경로.
+            // 파동 인형화는 체력과 무관한 즉시 패배지만, HP/보드 상태는 일반 사망과 동기화한다.
             GameManager.LastKillerName = gameObject.name.Replace(" ", "");
+            player.DefeatInstantly();
             GameManager.Instance?.OnPlayerDead();
         }
     }

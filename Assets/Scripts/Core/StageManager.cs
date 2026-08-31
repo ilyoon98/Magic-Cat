@@ -137,6 +137,9 @@ public class StageManager : MonoBehaviour
         if (IsBossMap) AudioManager.Instance?.PlaySFX("SFX_BossWarning");
 
         // UI 갱신
+        if (CurrentStage == 3 && player != null && player.skill1 is Skill_Teleport teleport)
+            teleport.RefillForNewMap();
+
         var (charName, portrait, _) = StageCharacters[CurrentStage - 1];
         PortraitPanel.Instance?.SetStage(CurrentStage);
         PortraitPanel.Instance?.SetCharacterInfo(charName, portrait);
@@ -415,7 +418,7 @@ public class StageManager : MonoBehaviour
         (2, 3) => new List<int> { 6, 4, 4, 4, 4, 7, 7 }, // 골렘 보스
         // Stage 3: StarMoth(9) / Doppelganger(10) / Archmage(11)
         // 보스 맵(3,3)은 도플갱어를 제외한다 — 보스전 정보량 과다 방지(기획 문서 4절)
-        (3, 1) => new List<int> { 9, 9, 9, 10 },
+        (3, 1) => new List<int> { 9, 9, 9 },
         (3, 2) => new List<int> { 9, 9, 9, 10, 10 },
         (3, 3) => new List<int> { 11 }, // 대마법사 (보스) — 별나방은 충전 사이클마다 동적 소환
         _      => new List<int> { 4 }

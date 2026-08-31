@@ -10,7 +10,7 @@ using UnityEngine;
 ///   1. 공격 준비 완료 → 공격 실행 (기본 EnemyUnit AI)
 ///   2. 플레이어와 사선이 맞음(IsInAttackRange) → 공격 준비 (기본 EnemyUnit AI)
 ///   3. 사선이 맞지 않음 → moveSpeed(teleportRange) 내에서 플레이어와 사선이 맞는
-///      빈 칸으로 순간이동. 순간이동한 턴에는 공격하지 않는다(예고 없음).
+///      빈 칸으로 순간이동. 순간이동한 턴에는 공격하지 않고 사선을 예고한다.
 ///   4. 순간이동 가능한 칸이 없으면 BFS 1칸 이동으로 대체.
 ///
 /// 사거리 판정과 예고 하이라이트는 Unit.GetAttackableTiles/IsInAttackRange(직선+벽 차단)를
@@ -50,14 +50,14 @@ public class DoppelgangerUnit : EnemyUnit
             return;
         }
 
-        // ③ 사선이 맞지 않음 → 사선이 맞는 위치로 순간이동 (공격 없이 턴 종료)
+        // ③ 사선이 맞지 않음 → 사선이 맞는 위치로 순간이동하고 다음 턴 공격 예고
         Vector2Int? dest = FindTeleportAlignSpot(player);
         if (dest != null)
         {
-            Vector2Int origin = GridPos;
             PlaceOnBoard(dest.Value);
+            willAttackNextTurn = true;
             EffectManager.Instance?.PlayExplosion(BoardManager.Instance.GridToWorld(dest.Value));
-            GameUI.Instance?.ShowNotify($"⚡ {name} 순간이동!", 1.0f);
+            GameUI.Instance?.ShowNotify($"⚡ {name} 순간이동 — 공격 사선 예고!", 1.2f);
             return;
         }
 
