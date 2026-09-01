@@ -31,6 +31,7 @@ public static class ResourceAudit
         "FloorObjects/Generated/Element_Earth",
         "FloorObjects/Generated/Element_Wood",
         "FloorObjects/Generated/Element_Water",
+        "FloorObjects/Generated/HolyGround",
 
         "SkillIcons/Stage1_Q",
         "SkillIcons/Stage1_E",

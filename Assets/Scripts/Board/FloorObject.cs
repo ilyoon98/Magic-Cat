@@ -415,9 +415,12 @@ public class FloorObject : MonoBehaviour
             }
 
             case ObjectType.HolyGround:
-                sr.sprite = MakeDiamondSprite();
-                sr.color  = new Color(1.00f, 0.95f, 0.40f, 0.88f); // 금빛
-                SetVisualScale(1f);
+                sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HolyGround")
+                    ?? MakeDiamondSprite();
+                sr.color = sr.sprite == diamondSprite
+                    ? new Color(1.00f, 0.95f, 0.40f, 0.88f)
+                    : Color.white;
+                SetVisualScale(sr.sprite == diamondSprite ? 1f : 0.88f);
                 break;
 
             case ObjectType.Element:
