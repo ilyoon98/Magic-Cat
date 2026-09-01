@@ -98,14 +98,14 @@ public static class UnitSpriteCache
         int safeHp = Mathf.Clamp(hp, 0, 3);
         string[] paths =
         {
-            stage == 3 ? "Units/Player_Stage3A" : null,
-            $"Units/Player_Stage{stage}",
-            stage == 3 ? $"Portraits/Stage3A_HP{safeHp}" : null,
-            stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}_Status_HP{safeHp}" : null,
+            stage == 3 ? "Units/Stage3/Player_Stage3A" : null,
+            $"Units/Stage{stage}/Player_Stage{stage}",
+            stage == 3 ? $"Portraits/Stage3/Stage3A_HP{safeHp}" : null,
+            stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}/Stage{stage}_Status_HP{safeHp}" : null,
             $"Characters/Stage{stage}_HP{safeHp}",
-            $"Portraits/Stage{stage}_HP{safeHp}",
+            $"Portraits/Stage{stage}/Stage{stage}_HP{safeHp}",
             $"Characters/Stage{stage}_HP3",
-            $"Portraits/Stage{stage}_HP3",
+            $"Portraits/Stage{stage}/Stage{stage}_HP3",
         };
 
         foreach (string path in paths)
@@ -131,7 +131,7 @@ public static class UnitSpriteCache
         // A안의 Stage 3 보드 이미지는 원형 메달 바깥 배경을 런타임에서 투명하게 잘라낸다.
         if (stage == 3)
         {
-            Sprite stage3A = LoadCircularTokenSprite("Units/Player_Stage3A");
+            Sprite stage3A = LoadCircularTokenSprite("Units/Stage3/Player_Stage3A");
             if (stage3A != null)
             {
                 SpriteCache[cacheKey] = stage3A;
@@ -140,7 +140,7 @@ public static class UnitSpriteCache
         }
 
         // 보드 전용 유닛 이미지가 추가되면 별도 크롭 없이 가장 먼저 사용한다.
-        Sprite dedicated = LoadSprite($"Units/Player_Stage{stage}");
+        Sprite dedicated = LoadSprite($"Units/Stage{stage}/Player_Stage{stage}");
         if (dedicated != null)
         {
             SpriteCache[cacheKey] = dedicated;
@@ -149,11 +149,11 @@ public static class UnitSpriteCache
 
         string[] portraitPaths =
         {
-            stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}_Status_HP{safeHp}" : null,
+            stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}/Stage{stage}_Status_HP{safeHp}" : null,
             $"Characters/Stage{stage}_HP{safeHp}",
-            $"Portraits/Stage{stage}_HP{safeHp}",
+            $"Portraits/Stage{stage}/Stage{stage}_HP{safeHp}",
             $"Characters/Stage{stage}_HP3",
-            $"Portraits/Stage{stage}_HP3",
+            $"Portraits/Stage{stage}/Stage{stage}_HP3",
         };
 
         foreach (string path in portraitPaths)

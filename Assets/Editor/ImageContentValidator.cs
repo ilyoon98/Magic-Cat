@@ -84,59 +84,65 @@ public static class ImageContentValidator
     {
         var rules = new List<ImageRule>();
 
-        AddPortraitSet(rules, "Portraits/Stage1_Status", new[] { 0, 1, 2, 3 });
-        AddPortraitSet(rules, "Portraits/Stage2_Status", new[] { 0, 1, 2, 3 });
-        AddPortraitSet(rules, "Portraits/Stage3A", new[] { 0, 1, 2, 3 });
+        AddPortraitSet(rules, "Portraits/Stage1/Stage1_Status", new[] { 0, 1, 2, 3 });
+        AddPortraitSet(rules, "Portraits/Stage2/Stage2_Status", new[] { 0, 1, 2, 3 });
+        AddPortraitSet(rules, "Portraits/Stage3/Stage3A", new[] { 0, 1, 2, 3 });
 
         string[] specialPortraits =
         {
-            "Portraits/Stage1A_HP0_Orc",
-            "Portraits/Stage1B_HP0_Orc",
-            "Portraits/Stage1A_HP0_Goblin",
-            "Portraits/Stage1B_HP0_Goblin",
-            "Portraits/Stage1A_HP0_Centaur",
-            "Portraits/Stage1B_HP0_Centaur",
-            "Portraits/Stage1A_HP0_Trap",
-            "Portraits/Stage1B_HP0_Trap",
-            "Portraits/Stage2A_HP0_Slime",
-            "Portraits/Stage2B_HP0_Slime",
-            "Portraits/Stage2A_HP0_Eyeball",
-            "Portraits/Stage2B_HP0_Eyeball",
-            "Portraits/Stage2A_HP0_ShadowHand",
-            "Portraits/Stage2B_HP0_ShadowHand",
-            "Portraits/Stage2A_HP0_Golem",
-            "Portraits/Stage2B_HP0_Golem",
-            "Portraits/Stage2A_HP0_Trap",
-            "Portraits/Stage2B_HP0_Trap",
-            "Portraits/Stage3A_HP0_ArchmageDoll",
-            "Portraits/Stage3B_HP0_ArchmageDoll",
-            "Portraits/Stage3A_HP0_Trap",
-            "Portraits/Stage3B_HP0_Trap",
-            "Portraits/Stage3A_HP0_StarMoth",
-            "Portraits/Stage3B_HP0_StarMoth",
-            "Portraits/Stage3A_HP0_Doppelganger",
-            "Portraits/Stage3B_HP0_Doppelganger",
+            "Portraits/Stage1/Stage1A_HP0_Orc",
+            "Portraits/Stage1/Stage1B_HP0_Orc",
+            "Portraits/Stage1/Stage1A_HP0_Goblin",
+            "Portraits/Stage1/Stage1B_HP0_Goblin",
+            "Portraits/Stage1/Stage1A_HP0_Centaur",
+            "Portraits/Stage1/Stage1B_HP0_Centaur",
+            "Portraits/Stage1/Stage1B_HP0_BriarHound",
+            "Portraits/Stage1/Stage1A_HP0_Trap",
+            "Portraits/Stage1/Stage1B_HP0_Trap",
+            "Portraits/Stage2/Stage2A_HP0_Slime",
+            "Portraits/Stage2/Stage2B_HP0_Slime",
+            "Portraits/Stage2/Stage2A_HP0_Eyeball",
+            "Portraits/Stage2/Stage2B_HP0_Eyeball",
+            "Portraits/Stage2/Stage2A_HP0_ShadowHand",
+            "Portraits/Stage2/Stage2B_HP0_ShadowHand",
+            "Portraits/Stage2/Stage2A_HP0_Golem",
+            "Portraits/Stage2/Stage2B_HP0_Golem",
+            "Portraits/Stage2/Stage2B_HP0_EclipseMarten",
+            "Portraits/Stage2/Stage2A_HP0_Trap",
+            "Portraits/Stage2/Stage2B_HP0_Trap",
+            "Portraits/Stage3/Stage3A_HP0_ArchmageDoll",
+            "Portraits/Stage3/Stage3B_HP0_ArchmageDoll",
+            "Portraits/Stage3/Stage3A_HP0_Trap",
+            "Portraits/Stage3/Stage3B_HP0_Trap",
+            "Portraits/Stage3/Stage3A_HP0_StarMoth",
+            "Portraits/Stage3/Stage3B_HP0_StarMoth",
+            "Portraits/Stage3/Stage3A_HP0_Doppelganger",
+            "Portraits/Stage3/Stage3B_HP0_Doppelganger",
+            "Portraits/Stage3/Stage3B_HP0_ChronoOwl",
         };
         foreach (string path in specialPortraits)
             rules.Add(Portrait(path));
 
         string[] defeatScreens =
         {
-            "Defeat/GameOver_Stage1A_Orc",
-            "Defeat/GameOver_Stage1A_Goblin",
-            "Defeat/GameOver_Stage1A_Centaur",
-            "Defeat/GameOver_Stage1A_Trap",
-            "Defeat/GameOver_Stage2A_Slime",
-            "Defeat/GameOver_Stage2A_Eyeball",
-            "Defeat/GameOver_Stage2A_ShadowHand",
-            "Defeat/GameOver_Stage2A_Golem",
-            "Defeat/GameOver_Stage2A_Trap",
-            "Defeat/GameOver_Stage3A_StarMoth",
-            "Defeat/GameOver_Stage3A_Doppelganger",
-            "Defeat/GameOver_Stage3A_Archmage",
-            "Defeat/GameOver_Stage3A_Trap",
-            "Stage/Landscape_Character_3A",
-            "Stage/StageClear_Character_3A",
+            "Defeat/Stage1/GameOver_Stage1A_Orc",
+            "Defeat/Stage1/GameOver_Stage1A_Goblin",
+            "Defeat/Stage1/GameOver_Stage1A_Centaur",
+            "Defeat/Stage1/GameOver_Stage1A_BriarHound",
+            "Defeat/Stage1/GameOver_Stage1A_Trap",
+            "Defeat/Stage2/GameOver_Stage2A_Slime",
+            "Defeat/Stage2/GameOver_Stage2A_Eyeball",
+            "Defeat/Stage2/GameOver_Stage2A_ShadowHand",
+            "Defeat/Stage2/GameOver_Stage2A_Golem",
+            "Defeat/Stage2/GameOver_Stage2A_EclipseMarten",
+            "Defeat/Stage2/GameOver_Stage2A_Trap",
+            "Defeat/Stage3/GameOver_Stage3A_StarMoth",
+            "Defeat/Stage3/GameOver_Stage3A_Doppelganger",
+            "Defeat/Stage3/GameOver_Stage3A_Archmage",
+            "Defeat/Stage3/GameOver_Stage3A_ChronoOwl",
+            "Defeat/Stage3/GameOver_Stage3A_Trap",
+            "Stage/Stage3/Landscape_Character_3A",
+            "Stage/Stage3/StageClear_Character_3A",
         };
         foreach (string path in defeatScreens)
             rules.Add(Widescreen(path));

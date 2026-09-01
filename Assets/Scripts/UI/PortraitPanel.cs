@@ -138,7 +138,7 @@ public class PortraitPanel : MonoBehaviour
             new Vector2(0.02f, 0f), new Vector2(0.25f, 1f),
             "HP", 20, UITheme.MutedText);
 
-        Sprite heartSprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HeartPickup");
+        Sprite heartSprite = UnitSpriteCache.LoadSprite("FloorObjects/Shared/HeartPickup");
         for (int i = 0; i < hpHearts.Length; i++)
         {
             var heartGo = new GameObject($"Heart{i + 1}");
@@ -459,12 +459,12 @@ public class PortraitPanel : MonoBehaviour
         {
             string[] paths =
             {
-                stage == 3 ? $"Portraits/Stage3A_HP{i}" : null,
-                stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}_Status_HP{i}" : null,
+                stage == 3 ? $"Portraits/Stage3/Stage3A_HP{i}" : null,
+                stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}/Stage{stage}_Status_HP{i}" : null,
                 $"Characters/Stage{stage}_HP{i}",   // 인게임 전용 경로 우선
-                $"Portraits/Stage{stage}_HP{i}",    // 갤러리 경로 폴백
+                $"Portraits/Stage{stage}/Stage{stage}_HP{i}",    // 갤러리 경로 폴백
                 $"Characters/Stage{stage}_HP3",     // HP별 파일이 없을 때 풀피 이미지 유지
-                $"Portraits/Stage{stage}_HP3",
+                $"Portraits/Stage{stage}/Stage{stage}_HP3",
             };
             Sprite sp = null;
             foreach (var path in paths)
@@ -478,18 +478,24 @@ public class PortraitPanel : MonoBehaviour
         killerHp0Sprites.Clear();
         if (stage == 1)
         {
-            LoadKillerHp0("Orc", "Portraits/Stage1B_HP0_Orc", "Portraits/Stage1A_HP0_Orc");
-            LoadKillerHp0("Goblin", "Portraits/Stage1B_HP0_Goblin", "Portraits/Stage1A_HP0_Goblin", "Portraits/Stage1_HP0_Goblin");
-            LoadKillerHp0("Centaur", "Portraits/Stage1B_HP0_Centaur", "Portraits/Stage1A_HP0_Centaur");
-            LoadKillerHp0("Trap", "Portraits/Stage1B_HP0_Trap", "Portraits/Stage1A_HP0_Trap");
+            LoadKillerHp0("Orc", "Portraits/Stage1/Stage1B_HP0_Orc", "Portraits/Stage1/Stage1A_HP0_Orc");
+            LoadKillerHp0("Goblin", "Portraits/Stage1/Stage1B_HP0_Goblin", "Portraits/Stage1/Stage1A_HP0_Goblin", "Portraits/Stage1/Stage1_HP0_Goblin");
+            LoadKillerHp0("Centaur", "Portraits/Stage1/Stage1B_HP0_Centaur", "Portraits/Stage1/Stage1A_HP0_Centaur");
+            LoadKillerHp0("BriarHound", "Portraits/Stage1/Stage1B_HP0_BriarHound");
+            LoadKillerHp0("Trap", "Portraits/Stage1/Stage1B_HP0_Trap", "Portraits/Stage1/Stage1A_HP0_Trap");
         }
         else if (stage == 2)
         {
-            LoadKillerHp0("Slime", "Portraits/Stage2B_HP0_Slime", "Portraits/Stage2A_HP0_Slime");
-            LoadKillerHp0("Eyeball", "Portraits/Stage2B_HP0_Eyeball", "Portraits/Stage2A_HP0_Eyeball");
-            LoadKillerHp0("ShadowHand", "Portraits/Stage2B_HP0_ShadowHand", "Portraits/Stage2A_HP0_ShadowHand");
-            LoadKillerHp0("Golem", "Portraits/Stage2B_HP0_Golem", "Portraits/Stage2A_HP0_Golem");
-            LoadKillerHp0("Trap", "Portraits/Stage2B_HP0_Trap", "Portraits/Stage2A_HP0_Trap");
+            LoadKillerHp0("Slime", "Portraits/Stage2/Stage2B_HP0_Slime", "Portraits/Stage2/Stage2A_HP0_Slime");
+            LoadKillerHp0("Eyeball", "Portraits/Stage2/Stage2B_HP0_Eyeball", "Portraits/Stage2/Stage2A_HP0_Eyeball");
+            LoadKillerHp0("ShadowHand", "Portraits/Stage2/Stage2B_HP0_ShadowHand", "Portraits/Stage2/Stage2A_HP0_ShadowHand");
+            LoadKillerHp0("Golem", "Portraits/Stage2/Stage2B_HP0_Golem", "Portraits/Stage2/Stage2A_HP0_Golem");
+            LoadKillerHp0("EclipseMarten", "Portraits/Stage2/Stage2B_HP0_EclipseMarten");
+            LoadKillerHp0("Trap", "Portraits/Stage2/Stage2B_HP0_Trap", "Portraits/Stage2/Stage2A_HP0_Trap");
+        }
+        else if (stage == 3)
+        {
+            LoadKillerHp0("ChronoOwl", "Portraits/Stage3/Stage3B_HP0_ChronoOwl");
         }
 
         goblinHp0Sprite = stage == 1 && killerHp0Sprites.TryGetValue("Goblin", out Sprite goblin)
@@ -497,18 +503,18 @@ public class PortraitPanel : MonoBehaviour
             : null;
         // 대마법사 인형화는 HP0이 된 뒤 변신이 완성되는 순간에만 별도로 표시한다.
         archmageDollHp0Sprite = stage == 3
-            ? LoadSprite("Portraits/Stage3B_HP0_ArchmageDoll")
-              ?? LoadSprite("Portraits/Stage3A_HP0_ArchmageDoll")
-              ?? LoadSprite("Portraits/Stage3_HP0_ArchmageDoll")
+            ? LoadSprite("Portraits/Stage3/Stage3B_HP0_ArchmageDoll")
+              ?? LoadSprite("Portraits/Stage3/Stage3A_HP0_ArchmageDoll")
+              ?? LoadSprite("Portraits/Stage3/Stage3_HP0_ArchmageDoll")
             : null;
         trapHp0Sprite = stage == 3
-            ? LoadSprite("Portraits/Stage3B_HP0_Trap") ?? LoadSprite("Portraits/Stage3A_HP0_Trap") ?? LoadSprite("Portraits/Stage3_HP0_Trap")
+            ? LoadSprite("Portraits/Stage3/Stage3B_HP0_Trap") ?? LoadSprite("Portraits/Stage3/Stage3A_HP0_Trap") ?? LoadSprite("Portraits/Stage3/Stage3_HP0_Trap")
             : null;
         starMothHp0Sprite = stage == 3
-            ? LoadSprite("Portraits/Stage3B_HP0_StarMoth") ?? LoadSprite("Portraits/Stage3A_HP0_StarMoth") ?? LoadSprite("Portraits/Stage3_HP0_StarMoth")
+            ? LoadSprite("Portraits/Stage3/Stage3B_HP0_StarMoth") ?? LoadSprite("Portraits/Stage3/Stage3A_HP0_StarMoth") ?? LoadSprite("Portraits/Stage3/Stage3_HP0_StarMoth")
             : null;
         doppelgangerHp0Sprite = stage == 3
-            ? LoadSprite("Portraits/Stage3B_HP0_Doppelganger") ?? LoadSprite("Portraits/Stage3A_HP0_Doppelganger") ?? LoadSprite("Portraits/Stage3_HP0_Doppelganger")
+            ? LoadSprite("Portraits/Stage3/Stage3B_HP0_Doppelganger") ?? LoadSprite("Portraits/Stage3/Stage3A_HP0_Doppelganger") ?? LoadSprite("Portraits/Stage3/Stage3_HP0_Doppelganger")
             : null;
     }
 
@@ -530,7 +536,7 @@ public class PortraitPanel : MonoBehaviour
         for (int i = 0; i < 2; i++)
         {
             // 기본 아이콘
-            string path = $"SkillIcons/Stage{stage}_{keys[i]}";
+            string path = $"SkillIcons/Stage{stage}/Stage{stage}_{keys[i]}";
             Sprite sp = LoadSprite(path);
             skillIconBaseSprites[i] = sp;
             if (skillIconImgs[i] != null)
@@ -540,7 +546,7 @@ public class PortraitPanel : MonoBehaviour
             }
 
             // 강화 아이콘 (없으면 null — 링 색상으로만 표현)
-            string empPath = $"SkillIcons/Stage{stage}_{keys[i]}_Empowered";
+            string empPath = $"SkillIcons/Stage{stage}/Stage{stage}_{keys[i]}_Empowered";
             skillIconEmpoweredSprites[i] = LoadSprite(empPath);
         }
     }

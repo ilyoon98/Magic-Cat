@@ -6,25 +6,28 @@
 
 - Stage 3 A안 캐릭터를 스테이지 1·2 계열의 선명한 셀 채색 방향으로 정리했다.
 - Stage 3 우측 UI용 HP3·2·1·0 초상화와 대마법사 인형화, 함정, 별나방, 도플갱어 전용 HP0 초상화를 모두 2:3 전신 구도로 제작했다.
-- Stage 3 보드 표시말, 인형 표시말, 스테이지 선택, 인트로, 클리어, 패배 결과 화면 4종을 A안으로 연결했다.
-- Stage 1과 Stage 2의 HP3·2·1·0 전신 상태 초상화 8종을 새 `Portraits/Stage*_Status_HP*` 경로로 제작하고 연결했다.
-- Stage 1 패배 결과 화면 4종과 Stage 2 패배 결과 화면 5종을 새 `Defeat/GameOver_Stage1A_*`, `Stage2A_*` 경로로 제작하고 연결했다.
-- Stage 1·2의 몬스터 및 함정별 HP0 전신 초상화 9종을 `Portraits/Stage1A_HP0_*`, `Stage2A_HP0_*` 경로로 제작하고 사망 원인에 따라 자동 교체되도록 연결했다.
+- Stage 3 보드 표시말, 인형 표시말, 스테이지 선택, 인트로, 클리어, 패배 결과 화면 5종을 A안으로 연결했다.
+- Stage 1과 Stage 2의 HP3·2·1·0 전신 상태 초상화 8종을 `Portraits/Stage*/Stage*_Status_HP*` 경로로 제작하고 연결했다.
+- Stage 1 패배 결과 화면 5종과 Stage 2 패배 결과 화면 6종을 `Defeat/Stage*/GameOver_Stage*A_*` 경로로 연결했다.
+- Stage 1·2의 몬스터 및 함정별 HP0 전신 초상화를 `Portraits/Stage*/Stage*A_HP0_*` 경로로 연결하고 사망 원인에 따라 자동 교체되도록 했다.
+- Stage 2에 빠른 근접형 신규 몬스터 `EclipseMarten`(월식 담비)을 추가하고 본체, 실제 알파 패배 초상화, 16:9 패배 장면을 제작했다.
+- Stage 1에 덩굴 구속형 `BriarHound`(가시 사냥개), Stage 3에 원거리 시간 정지형 `ChronoOwl`(시계 부엉이)을 추가하고 각 본체, 실제 알파 패배 초상화, 16:9 패배 장면을 제작했다.
+- 게임 자산을 `Portraits`, `Defeat`, `Units`, `Stage`, `SkillIcons`, `FloorObjects`, `UI` 아래의 스테이지별 하위 폴더로 정리하고 모든 런타임·검증 경로를 갱신했다.
 - 보스 우선 작업으로 Stage 1 켄타우로스의 돌진 붕괴와 Stage 2 골렘의 지면 충격 붕괴 표시말 동작을 전용 HP0 초상화 전환과 연결했다.
 - 켄타우로스 패배 초상화는 배를 감싸고 한쪽 무릎을 꿇은 직후 자세, 복부 높이의 후퇴하는 발굽과 충격선만 남긴 실제 투명 배경 `Stage1B_HP0_Centaur`로 교체했다.
 - 골렘 패배 초상화는 작은 Stage 2 주인공을 몸통째 들어 올린 거대한 돌손 하나만 보이는 실제 투명 배경 `Stage2B_HP0_Golem`으로 교체했다.
-- 나머지 몬스터·함정별 패배 초상화 11종도 실제 알파 투명 `Stage1B_HP0_*`, `Stage2B_HP0_*`, `Stage3B_HP0_*`로 재제작했다. 이제 특수 HP0 초상화 13종 모두 무배경 B 버전을 우선 사용하고 기존 A 버전은 폴백으로 보존한다.
+- 나머지 몬스터·함정별 패배 초상화와 신규 몬스터 2종도 실제 알파 투명 `Stage1B_HP0_*`, `Stage2B_HP0_*`, `Stage3B_HP0_*` 규격으로 통일했다. 이제 특수 HP0 초상화 16종 모두 무배경 B 버전을 우선 사용하고 기존 A 버전은 폴백으로 보존한다.
 - 패배 흐름을 `보드 표시말 연출 → HP0 전용 초상화 → 패배 결과 화면`으로 통일했다. 켄타우로스·골렘·대마법사는 전용 보스 연출을 유지하고 일반 몬스터는 충격·포획·최면·구속 경량 연출을 재사용한다.
 - Stage 3 A안의 턴어라운드와 표정·상태 기준 시트를 제작했다.
-- `QA/Validate Image Content` 정적 검사 메뉴를 추가해 초상화 36종과 16:9 화면 15종을 한 번에 검사할 수 있게 했다.
+- `QA/Validate Image Content` 정적 검사 메뉴를 추가해 초상화 41종과 16:9 화면 18종을 한 번에 검사할 수 있게 했다.
 
 ## 정적 검증 결과
 
 - C# 빌드: 경고 0개, 오류 0개.
-- 전신 초상화: 36개 모두 1000×1500 이상, 2:3 화면비, PNG·메타 페어 검사 대상으로 등록.
-- 화면 이미지: 패배 13종과 Stage 3 인트로·클리어 2종을 16:9 검사 목록에 등록.
-- Unity 핵심 리소스: `ResourceAudit` 103개 경로를 검사하도록 등록.
-- Unity 메타: Assets 전체 3,742개 GUID 중 중복 없음.
+- 전신 초상화: 41개 모두 1000×1500 이상, 2:3 화면비, PNG·메타 페어 검사 대상으로 등록.
+- 화면 이미지: 패배 16종과 Stage 3 인트로·클리어 2종을 16:9 검사 목록에 등록.
+- Unity 핵심 리소스: `ResourceAudit`에 신규 몬스터와 새 폴더 경로를 포함했다.
+- Unity 메타: 자산·메타 페어 누락 0개, GUID 중복 0개.
 - Computer Use 플레이 QA는 사용자 요청에 따라 이번 작업에서 제외했으며 아래 P0에 유지한다.
 
 ## 현재 이미지 규격
@@ -50,18 +53,18 @@
 
 - 보스: Stage 1 켄타우로스 돌진, Stage 2 골렘 압도, Stage 3 대마법사 인형화 전용 연출.
 - 일반 충격: Stage 1 오크.
-- 일반 포획: Stage 2 슬라임.
-- 일반 최면: Stage 2 아이볼, Stage 3 별나방.
-- 일반 구속: Stage 1 식물 함정, Stage 2 그림자 손·촉수 함정, Stage 3 마력 줄 함정.
+- 일반 포획: Stage 2 슬라임, 월식 담비.
+- 일반 최면·시간 정지: Stage 2 아이볼, Stage 3 별나방·시계 부엉이.
+- 일반 구속: Stage 1 식물 함정·가시 사냥개, Stage 2 그림자 손·촉수 함정, Stage 3 마력 줄 함정.
 - 특수 일반몹: 고블린 운반과 도플갱어 교체는 기존 짧은 시그니처 연출을 유지한다.
 - 모든 분기에서 보드 동작이 끝난 뒤 전용 초상화를 공개하고, 짧은 확인 시간을 둔 다음 패배 결과 화면으로 넘어간다.
 
 ### P2 · 화풍 및 UI 마감
 
-1. 무배경 특수 HP0 초상화 13종이 우측 HUD의 기존 패널 색 위에서 충분히 분리되는지 확인하고, 필요하면 공통 외곽광만 조정한다.
+1. 무배경 특수 HP0 초상화 16종이 우측 HUD의 기존 패널 색 위에서 충분히 분리되는지 확인하고, 필요하면 공통 외곽광만 조정한다.
 2. Stage 3 A안의 선 밀도와 재질 묘사를 Stage 1보다 약간 높은 현재 수준으로 유지할지 최종 확정한다.
 3. Stage 1·2 선택 화면과 Stage 3 선택 화면의 외곽광 세기·캐릭터 크기를 동일 비율로 조정한다.
-4. 패배 결과 화면 13종의 공통 어둡기, UI용 음영 영역, 주인공 크기를 실제 화면 기준으로 보정한다.
+4. 패배 결과 화면 16종의 공통 어둡기, UI용 음영 영역, 주인공 크기를 실제 화면 기준으로 보정한다.
 5. 큰 PNG의 Unity 플랫폼별 압축 설정과 메모리 사용량을 프로파일링한다.
 
 ### P3 · 향후 제작 기준
@@ -74,10 +77,10 @@
 
 ## 기준 이미지
 
-- `Assets/Art/Concepts/Stage3A_Character_Turnaround.png`
-- `Assets/Art/Concepts/Stage3A_Expression_State_Sheet.png`
-- `Assets/Art/Concepts/StyleDirection_A_Stage3_to_Stage1.png`
-- `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v8_NoBust.png`
+- `Assets/Art/Concepts/Stage3/Stage3A_Character_Turnaround.png`
+- `Assets/Art/Concepts/Stage3/Stage3A_Expression_State_Sheet.png`
+- `Assets/Art/Concepts/StyleGuides/StyleDirection_A_Stage3_to_Stage1.png`
+- `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v8_NoBust.png`
 
 ## 제작 기록
 

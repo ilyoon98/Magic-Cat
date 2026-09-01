@@ -473,6 +473,9 @@ public class GameUI : MonoBehaviour
         9 => "별나방",
         10 => "도플갱어",
         11 => "대마법사",
+        12 => "월식 담비",
+        13 => "가시 사냥개",
+        14 => "시계 부엉이",
         _ => string.IsNullOrWhiteSpace(fallback) ? "알 수 없는 위협" : fallback,
     };
 
@@ -1182,7 +1185,7 @@ public class UIButtonFeedback : MonoBehaviour,
 
 /// <summary>
 /// 런타임으로 생성되는 uGUI에 공통 원화와 가독성 설정을 적용한다.
-/// Resources/UI/Generated의 이미지를 사용하며, 없으면 기존 단색 UI로 폴백한다.
+/// Resources/UI/Frames의 공통 규격을 따르며, 런타임 도형 폴백도 유지한다.
 /// </summary>
 public static class UITheme
 {

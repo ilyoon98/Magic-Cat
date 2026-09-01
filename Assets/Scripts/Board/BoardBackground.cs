@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 보드 뒤에 배치되는 배경 이미지
-/// Resources/Stage/Background_{stage} 를 로드해 보드 전체를 덮도록 크기 조정
+/// Resources/Stage/Stage{stage}/Background_{stage} 를 로드해 보드 전체를 덮도록 크기 조정
 /// 이미지가 없으면 투명 (단색 카메라 배경이 보임)
 /// </summary>
 public class BoardBackground : MonoBehaviour
@@ -35,7 +35,7 @@ public class BoardBackground : MonoBehaviour
             return;
         }
 
-        Sprite sp = LoadSprite($"Stage/Background_{stage}");
+        Sprite sp = LoadSprite($"Stage/Stage{stage}/Background_{stage}");
         if (sp == null)
         {
             // Stage 이미지가 로컬 작업 환경에서 빠져 있어도 보드가 허공에 뜨지 않도록

@@ -130,26 +130,19 @@ public static class EnemySpawnTable
     //     1   |   2   |     1      |   2     (Goblin ×2)
     //     1   |   2   |     2      |   1     (Orc ×1)
     //     1   |   3   |     3      |   1     (Centaurus ×1)
-    //     2   |   1   |     4      |   3     (Slime ×3)
-    //     2   |   2   |     4      |   4     (Slime ×4)
-    //     2   |   3   |     5      |   1     (BigSlime ×1)
-    //     2   |   3   |     4      |   1     (Slime ×1)
-    //     3   |   1   |     4      |   4     (Slime ×4)
-    //     3   |   2   |     4      |   5     (Slime ×5)
-    //     3   |   3   |     5      |   1     (BigSlime ×1)
-    //     3   |   3   |     4      |   2     (Slime ×2)
+    // 최신 편성은 Resources/Table/EnemySpawn.csv와 동일하게 유지한다.
 
     private static void LoadFallback()
     {
-        Add(1, 1, 1, 2);
-        Add(1, 2, 1, 2); Add(1, 2, 2, 1);
-        Add(1, 3, 3, 1);
-        Add(2, 1, 4, 3);
-        Add(2, 2, 4, 4);
-        Add(2, 3, 5, 1); Add(2, 3, 4, 1);
-        Add(3, 1, 4, 4);
-        Add(3, 2, 4, 5);
-        Add(3, 3, 5, 1); Add(3, 3, 4, 2);
+        Add(1, 1, 1, 1); Add(1, 1, 2, 1); Add(1, 1, 13, 1);
+        Add(1, 2, 1, 2); Add(1, 2, 2, 1); Add(1, 2, 13, 1);
+        Add(1, 3, 3, 1); Add(1, 3, 2, 2);
+        Add(2, 1, 4, 2); Add(2, 1, 8, 1); Add(2, 1, 12, 1);
+        Add(2, 2, 4, 2); Add(2, 2, 7, 2); Add(2, 2, 8, 1); Add(2, 2, 12, 1);
+        Add(2, 3, 6, 1); Add(2, 3, 4, 4); Add(2, 3, 7, 2);
+        Add(3, 1, 9, 2); Add(3, 1, 14, 1);
+        Add(3, 2, 9, 2); Add(3, 2, 10, 2); Add(3, 2, 14, 1);
+        Add(3, 3, 11, 1);
     }
 
     private static void Add(int stage, int round, int enemyIndex, int count)

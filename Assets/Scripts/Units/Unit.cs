@@ -73,6 +73,9 @@ public abstract class Unit : MonoBehaviour
         if (stage == 1
             && string.Equals(normalizedKiller, "Trap", System.StringComparison.OrdinalIgnoreCase))
             return PlayerDefeatPresentation.LightBinding;
+        if (stage == 1
+            && string.Equals(normalizedKiller, "BriarHound", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightBinding;
         if (stage == 2
             && string.Equals(normalizedKiller, "Slime", System.StringComparison.OrdinalIgnoreCase))
             return PlayerDefeatPresentation.LightCapture;
@@ -86,6 +89,9 @@ public abstract class Unit : MonoBehaviour
             && string.Equals(normalizedKiller, "Golem", System.StringComparison.OrdinalIgnoreCase))
             return PlayerDefeatPresentation.GolemCrush;
         if (stage == 2
+            && string.Equals(normalizedKiller, "EclipseMarten", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightCapture;
+        if (stage == 2
             && string.Equals(normalizedKiller, "Trap", System.StringComparison.OrdinalIgnoreCase))
             return PlayerDefeatPresentation.LightBinding;
         if (stage != 3) return PlayerDefeatPresentation.Collapse;
@@ -98,6 +104,8 @@ public abstract class Unit : MonoBehaviour
             return PlayerDefeatPresentation.StarMothHypnosis;
         if (string.Equals(normalizedKiller, "Doppelganger", System.StringComparison.OrdinalIgnoreCase))
             return PlayerDefeatPresentation.DoppelgangerReplacement;
+        if (string.Equals(normalizedKiller, "ChronoOwl", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightHypnosis;
         return PlayerDefeatPresentation.Collapse;
     }
 
@@ -416,8 +424,8 @@ public abstract class Unit : MonoBehaviour
         }
         if (presentation == PlayerDefeatPresentation.ArchmageDoll)
         {
-            Sprite dollSprite = UnitSpriteCache.LoadCircularTokenSprite("Units/Player_Stage3A_Doll")
-                             ?? UnitSpriteCache.LoadSprite("Units/Player_Stage3_Doll");
+            Sprite dollSprite = UnitSpriteCache.LoadCircularTokenSprite("Units/Stage3/Player_Stage3A_Doll")
+                             ?? UnitSpriteCache.LoadSprite("Units/Stage3/Player_Stage3_Doll");
             if (dollSprite != null)
             {
                 yield return PlayArchmageDollTransformation(sr, dollSprite);
@@ -726,8 +734,8 @@ public abstract class Unit : MonoBehaviour
 
     private SpriteRenderer[] CreateGoblinVictoryCrowd(int playerSortingOrder)
     {
-        Sprite goblinSprite = UnitSpriteCache.LoadSprite("Units/Generated/Goblin_Stage1")
-            ?? UnitSpriteCache.LoadSprite("Units/Goblin");
+        Sprite goblinSprite = UnitSpriteCache.LoadSprite("Units/Stage1/Goblin_Stage1")
+            ?? UnitSpriteCache.LoadSprite("Units/Stage1/Goblin");
         if (goblinSprite == null) return new SpriteRenderer[0];
 
         var result = new SpriteRenderer[3];

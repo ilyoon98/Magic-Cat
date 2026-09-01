@@ -63,7 +63,43 @@ public static class GameplayQAEditorMenu
         return CanTriggerDefeat(1);
     }
 
-    [MenuItem("QA/Trigger Stage 3 Archmage Defeat", false, 35)]
+    [MenuItem("QA/Trigger Stage 1 BriarHound Defeat", false, 35)]
+    private static void TriggerStage1BriarHoundDefeat()
+    {
+        TriggerDefeat(1, "BriarHound", "가시 사냥개 덩굴 포획");
+    }
+
+    [MenuItem("QA/Trigger Stage 1 BriarHound Defeat", true)]
+    private static bool CanTriggerStage1BriarHoundDefeat()
+    {
+        return CanTriggerDefeat(1);
+    }
+
+    [MenuItem("QA/Trigger Stage 2 EclipseMarten Defeat", false, 36)]
+    private static void TriggerStage2EclipseMartenDefeat()
+    {
+        TriggerDefeat(2, "EclipseMarten", "월식 담비 마력 강탈");
+    }
+
+    [MenuItem("QA/Trigger Stage 2 EclipseMarten Defeat", true)]
+    private static bool CanTriggerStage2EclipseMartenDefeat()
+    {
+        return CanTriggerDefeat(2);
+    }
+
+    [MenuItem("QA/Trigger Stage 3 ChronoOwl Defeat", false, 37)]
+    private static void TriggerStage3ChronoOwlDefeat()
+    {
+        TriggerDefeat(3, "ChronoOwl", "시계 부엉이 시간 정지");
+    }
+
+    [MenuItem("QA/Trigger Stage 3 ChronoOwl Defeat", true)]
+    private static bool CanTriggerStage3ChronoOwlDefeat()
+    {
+        return CanTriggerDefeat(3);
+    }
+
+    [MenuItem("QA/Trigger Stage 3 Archmage Defeat", false, 38)]
     private static void TriggerStage3ArchmageDefeat()
     {
         TriggerDefeat(3, "Archmage", "대마법사 인형화");
@@ -75,7 +111,7 @@ public static class GameplayQAEditorMenu
         return CanTriggerDefeat(3);
     }
 
-    [MenuItem("QA/Trigger Stage 3 Trap Defeat", false, 36)]
+    [MenuItem("QA/Trigger Stage 3 Trap Defeat", false, 39)]
     private static void TriggerStage3TrapDefeat()
     {
         TriggerDefeat(3, "Trap", "함정 포획");
@@ -87,7 +123,7 @@ public static class GameplayQAEditorMenu
         return CanTriggerDefeat(3);
     }
 
-    [MenuItem("QA/Trigger Stage 3 StarMoth Defeat", false, 37)]
+    [MenuItem("QA/Trigger Stage 3 StarMoth Defeat", false, 40)]
     private static void TriggerStage3StarMothDefeat()
     {
         TriggerDefeat(3, "StarMoth", "별나방 최면");
@@ -99,7 +135,7 @@ public static class GameplayQAEditorMenu
         return CanTriggerDefeat(3);
     }
 
-    [MenuItem("QA/Trigger Stage 3 Doppelganger Defeat", false, 38)]
+    [MenuItem("QA/Trigger Stage 3 Doppelganger Defeat", false, 41)]
     private static void TriggerStage3DoppelgangerDefeat()
     {
         TriggerDefeat(3, "Doppelganger", "도플갱어 대체");

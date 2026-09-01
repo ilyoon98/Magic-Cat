@@ -56,7 +56,7 @@
 - 공격 범위는 근접 1칸을 기준으로 한다.
 - 세부 체력, 이동거리, 공격 피해는 테이블에서 정한다.
 - 패배 콘셉트는 별나방의 프리즘 빛에 최면당해 몽롱한 상태로 굳어 버리는 것이다.
-- 인게임에서는 표시말이 보랏빛으로 물들어 좌우로 흔들리고 최면 나선이 나타난다. 동작이 끝난 뒤 HP0 우측 전신 초상화는 `Portraits/Stage3B_HP0_StarMoth`를 우선 사용하고 A 버전을 폴백으로 사용한다.
+- 인게임에서는 표시말이 보랏빛으로 물들어 좌우로 흔들리고 최면 나선이 나타난다. 동작이 끝난 뒤 HP0 우측 전신 초상화는 `Portraits/Stage3/Stage3B_HP0_StarMoth`를 우선 사용하고 A 버전을 폴백으로 사용한다.
 
 ### 몬스터 2: 도플갱어
 
@@ -66,7 +66,7 @@
 - 순간이동한 턴에는 공격하지 않고, 공격 사선을 예고한 뒤 다음 턴 발사한다.
 - 세부 체력, 순간이동 거리와 주기, 공격 피해는 테이블에서 정한다.
 - 패배 콘셉트는 원본 주인공이 죽고 도플갱어가 그 자리를 대신해 주인공의 모습으로 떠나는 것이다.
-- 인게임에서는 원본 표시말이 희미해지는 동안 처치한 도플갱어가 보라색 잔상까지 지우고 플레이어 외형으로 완전히 정착한다. 동작이 끝난 뒤 HP0 우측 전신 초상화는 `Portraits/Stage3B_HP0_Doppelganger`를 우선 사용하고 A 버전을 폴백으로 사용한다.
+- 인게임에서는 원본 표시말이 희미해지는 동안 처치한 도플갱어가 보라색 잔상까지 지우고 플레이어 외형으로 완전히 정착한다. 동작이 끝난 뒤 HP0 우측 전신 초상화는 `Portraits/Stage3/Stage3B_HP0_Doppelganger`를 우선 사용하고 A 버전을 폴백으로 사용한다.
 
 ## 5. 트랩
 
@@ -76,7 +76,7 @@
 - 피해량은 테이블에서 정한다.
 - 별도의 복잡한 봉인 또는 누적 효과는 사용하지 않는다.
 - 트랩으로 패배하면 여러 겹의 마력 줄에 엉킨 채 타일 위 공중에 고정된다.
-- 2스테이지 촉수의 물리적 구속과 달리 빛나는 보라색 마력 줄과 룬 매듭으로 차별화한다. HP0 우측 전신 초상화는 `Portraits/Stage3A_HP0_Trap`을 사용한다.
+- 2스테이지 촉수의 물리적 구속과 달리 빛나는 보라색 마력 줄과 룬 매듭으로 차별화한다. HP0 우측 전신 초상화는 `Portraits/Stage3/Stage3A_HP0_Trap`을 사용한다.
 
 ## 6. 보스: 대마법사
 
@@ -111,8 +111,8 @@
 ### 승리 및 패배
 
 - 보스를 포함해 전장에 남은 모든 적을 처치하면 승리한다.
-- 인형화 파동에 맞으면 `PoofExplosionDark`가 플레이어를 가린 동안 보드 표시말을 `Units/Player_Stage3A_Doll`로 교체하고, 인형을 잠시 보여 준 뒤 인형화 패배 장면으로 전환한다.
-- 인형 표시말의 공개 동작이 끝난 뒤 우측 캐릭터 초상화를 `Portraits/Stage3B_HP0_ArchmageDoll` 전신 이미지로 교체한다. 이 전용 초상화는 HP0이면서 대마법사 인형화 패배일 때만 사용하며 A 버전은 폴백으로 보존한다.
+- 인형화 파동에 맞으면 `PoofExplosionDark`가 플레이어를 가린 동안 보드 표시말을 `Units/Stage3/Player_Stage3A_Doll`로 교체하고, 인형을 잠시 보여 준 뒤 인형화 패배 장면으로 전환한다.
+- 인형 표시말의 공개 동작이 끝난 뒤 우측 캐릭터 초상화를 `Portraits/Stage3/Stage3B_HP0_ArchmageDoll` 전신 이미지로 교체한다. 이 전용 초상화는 HP0이면서 대마법사 인형화 패배일 때만 사용하며 A 버전은 폴백으로 보존한다.
 
 ## 7. 맵별 역할
 
@@ -212,26 +212,26 @@
 - 도플갱어는 특정 임시 초상화를 사용하지 않는 점액형 기본 상태로 시작한다. 처음 공격 사선을 잡거나 순간이동할 때 현재 플레이어의 최종 인게임 Sprite를 복제하며, 보라색 틴트와 원래 점액 실루엣을 남겨 플레이어와 구분한다.
 - 대마법사의 현재 후드·양뿔·천체 고리 디자인과 **대마법사** 표시명을 유지한다.
 - 스테이지 3 환경은 저대비 청회색 천문대 타일, 마법 서고형 보드 배경, 나비 표본 포획진을 사용한다.
-- 양 모티프 비전 학자 플레이어 1차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept.png`에 보관한다.
-- 의상 수정 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v2.png`다. 긴 로브와 긴 바지를 제거하고 허리 길이 학자 조끼, 기능성 바이크 쇼츠, 기존 털 장식 롱부츠를 사용한다.
-- 플레이어 성별은 남성으로 확정했다. 남성 체형과 얼굴을 처음 반영한 3차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v3_Male.png`다.
+- 양 모티프 비전 학자 플레이어 1차 가안은 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept.png`에 보관한다.
+- 의상 수정 가안은 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v2.png`다. 긴 로브와 긴 바지를 제거하고 허리 길이 학자 조끼, 기능성 바이크 쇼츠, 기존 털 장식 롱부츠를 사용한다.
+- 플레이어 성별은 남성으로 확정했다. 남성 체형과 얼굴을 처음 반영한 3차 가안은 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v3_Male.png`다.
 - 플레이어는 완성된 성인 학자가 아니라 16~17세 정도의 천재 소년이다. 천문대에 틀어박혀 책과 별 관찰에 몰두해 수면 부족이며, 피폐하고 어리버리한 집돌이 성격으로 잡는다.
-- 4차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v4_Prodigy.png`다. 조금 긴 헝클어진 머리, 비뚤어진 안경, 눈 밑 그늘, 헐렁한 실내용 니트, 바이크 쇼츠와 기존 롱부츠를 사용한다.
+- 4차 가안은 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v4_Prodigy.png`다. 조금 긴 헝클어진 머리, 비뚤어진 안경, 눈 밑 그늘, 헐렁한 실내용 니트, 바이크 쇼츠와 기존 롱부츠를 사용한다.
 - 작은 마법봉은 변신 마법소년 인상을 주고 1스테이지의 스태프와도 역할이 겹치므로 사용하지 않는다. 마법 매개체는 떠 있는 천문 마법서, 손끝, 공간 고리로 한정한다.
-- 마법봉을 제거한 5차 가안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v5_Wandless.png`다. 빈손에는 별자리 관측 메모를 들며 무기형 장비는 사용하지 않는다.
-- 캐릭터 선택과 기본 캐릭터 시트에는 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v6_Standing.png`의 양발이 바닥에 닿은 직립 전신을 기준으로 사용한다. 피곤하고 어리버리한 성격은 살짝 구부정한 자세로 표현한다.
-- 사용자 제공 양 학자 디자인에서 망토와 지팡이를 제거하고, 크림색 니트 소매와 황동 링·체인·별/책 참으로 뿔을 장식한 수정안은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v7_HornOrnaments.png`에 보관한다.
-- 우측 상단 보조 흉상을 제거한 Stage 3 정리본은 `Assets/Art/Concepts/Stage3_ArcaneScholar_Concept_v8_NoBust.png`에 보관한다.
-- 스타일 통일 A안은 새 Stage 3 디자인을 Stage 1의 선명한 선화·단순 셀 채색으로 낮춘 `Assets/Art/Concepts/StyleDirection_A_Stage3_to_Stage1.png`이다.
-- 스타일 통일 B안은 Stage 1·2 캐릭터를 새 Stage 3의 고밀도 명암·재질 묘사로 올린 `Assets/Art/Concepts/StyleDirection_B_Stage12_to_Stage3.png`이다.
+- 마법봉을 제거한 5차 가안은 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v5_Wandless.png`다. 빈손에는 별자리 관측 메모를 들며 무기형 장비는 사용하지 않는다.
+- 캐릭터 선택과 기본 캐릭터 시트에는 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v6_Standing.png`의 양발이 바닥에 닿은 직립 전신을 기준으로 사용한다. 피곤하고 어리버리한 성격은 살짝 구부정한 자세로 표현한다.
+- 사용자 제공 양 학자 디자인에서 망토와 지팡이를 제거하고, 크림색 니트 소매와 황동 링·체인·별/책 참으로 뿔을 장식한 수정안은 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v7_HornOrnaments.png`에 보관한다.
+- 우측 상단 보조 흉상을 제거한 Stage 3 정리본은 `Assets/Art/Concepts/Stage3/Stage3_ArcaneScholar_Concept_v8_NoBust.png`에 보관한다.
+- 스타일 통일 A안은 새 Stage 3 디자인을 Stage 1의 선명한 선화·단순 셀 채색으로 낮춘 `Assets/Art/Concepts/StyleGuides/StyleDirection_A_Stage3_to_Stage1.png`이다.
+- 스타일 통일 B안은 Stage 1·2 캐릭터를 새 Stage 3의 고밀도 명암·재질 묘사로 올린 `Assets/Art/Concepts/StyleGuides/StyleDirection_B_Stage12_to_Stage3.png`이다.
 - 와리자 자세의 별도 일러스트는 제작하지 않는다.
-- A안 확정 디자인은 원본을 보존한 채 `UI/Generated/StageSelect_Stage3A`, `Units/Player_Stage3A`, `Portraits/Stage3A_HP0~3`에 적용한다. HP 3·2·1·0 초상화는 모두 뿔 끝부터 부츠 밑창까지 들어오는 세로 전신 구도로 통일하고 정상, 경상, 중상, 기절 상태를 구분한다.
-- 인트로는 `Stage/Landscape_Character_3A`, 클리어는 `Stage/StageClear_Character_3A`, 전체 엔딩은 `Stage/AllClear`를 사용한다.
-- 스테이지 3 갤러리 패배 이미지는 `Defeat/GameOver_Stage3A_StarMoth`, `Doppelganger`, `Archmage`, `Trap` 경로로 연결한다. 인게임의 몬스터별 HP 0 초상화 역시 `Portraits/Stage3A_HP0_*` 전신 이미지로 교체한다.
+- A안 확정 디자인은 원본을 보존한 채 `UI/StageSelect/StageSelect_Stage3A`, `Units/Stage3/Player_Stage3A`, `Portraits/Stage3/Stage3A_HP0~3`에 적용한다. HP 3·2·1·0 초상화는 모두 뿔 끝부터 부츠 밑창까지 들어오는 세로 전신 구도로 통일하고 정상, 경상, 중상, 기절 상태를 구분한다.
+- 인트로는 `Stage/Stage3/Landscape_Character_3A`, 클리어는 `Stage/Stage3/StageClear_Character_3A`, 전체 엔딩은 `Stage/Shared/AllClear`를 사용한다.
+- 스테이지 3 갤러리 패배 이미지는 `Defeat/Stage3/GameOver_Stage3A_StarMoth`, `Doppelganger`, `Archmage`, `Trap` 경로로 연결한다. 인게임의 몬스터별 HP 0 초상화 역시 `Portraits/Stage3/Stage3A_HP0_*` 전신 이미지로 교체한다.
 - 패배 이미지는 유혈이나 신체 훼손 없이 패배 원인을 구분한다. 별나방은 마력 흡수, 도플갱어는 주인공의 외형과 의상을 완전히 복제한 보라색 피부의 인간형 승리자, 대마법사는 완전히 변한 손바닥 크기 양 인형을 한 손에 든 모습, 트랩은 천체 장치의 마력 고리에 붙잡혀 공중에 매달린 모습으로 표현한다.
 - 결과 화면 문구도 별나방 `마력 고갈`, 도플갱어 `거울 속 패배`, 대마법사 `파동에 굴복`, 트랩 `표본 포획`으로 분리한다.
 - 최종 원화는 스테이지 1·2의 가독성을 기준으로 굵은 외곽선, 넓은 셀 채색 면과 제한 색상을 사용한다. 남색, 은백색, 저채도 보라색, 따뜻한 금색을 중심으로 두고 미세 니트 질감, 화면 전반의 입자 노이즈와 불필요한 배경 소품은 사용하지 않는다.
-- 이후 Stage 3 원화의 체형·뿔 장식·의상 기준은 `Assets/Art/Concepts/Stage3A_Character_Turnaround.png`, 표정과 패배 상태 기준은 `Assets/Art/Concepts/Stage3A_Expression_State_Sheet.png`를 사용한다.
+- 이후 Stage 3 원화의 체형·뿔 장식·의상 기준은 `Assets/Art/Concepts/Stage3/Stage3A_Character_Turnaround.png`, 표정과 패배 상태 기준은 `Assets/Art/Concepts/Stage3/Stage3A_Expression_State_Sheet.png`를 사용한다.
 - 화면의 시각 우선순위는 `캐릭터 > 패배 원인 또는 핵심 천문 장치 > 단순 저대비 배경`으로 고정한다.
 - 스테이지 1·2 인게임 플레이어도 선택 화면 원화를 그대로 축소하지 않고 약 3등신 SD 전신, 굵은 외곽선, 넓은 셀 채색 면과 투명 배경을 사용하는 전용 Sprite로 통일한다.
 

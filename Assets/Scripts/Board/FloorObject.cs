@@ -387,7 +387,7 @@ public class FloorObject : MonoBehaviour
         switch (Type)
         {
             case ObjectType.Heart:
-                sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HeartPickup")
+                sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Shared/HeartPickup")
                     ?? MakeHeartSprite();
                 sr.color  = Color.white;
                 SetVisualScale(0.92f);
@@ -397,8 +397,8 @@ public class FloorObject : MonoBehaviour
             {
                 // 새 바닥 오브젝트 전용 이미지 우선, 예전 Units 이미지는 호환 폴백으로 유지한다.
                 int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
-                Sprite trapSp = UnitSpriteCache.LoadSprite($"FloorObjects/Generated/Trap_Stage{stage}")
-                    ?? UnitSpriteCache.LoadSprite($"Units/Stage{stage}_Trap");
+                Sprite trapSp = UnitSpriteCache.LoadSprite($"FloorObjects/Stage{stage}/Trap_Stage{stage}")
+                    ?? UnitSpriteCache.LoadSprite($"Units/Stage{stage}/Stage{stage}_Trap");
                 if (trapSp != null)
                 {
                     sr.sprite = trapSp;
@@ -420,7 +420,7 @@ public class FloorObject : MonoBehaviour
             }
 
             case ObjectType.HolyGround:
-                sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Generated/HolyGround")
+                sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Shared/HolyGround")
                     ?? MakeDiamondSprite();
                 sr.color = sr.sprite == diamondSprite
                     ? new Color(1.00f, 0.95f, 0.40f, 0.88f)
@@ -431,7 +431,7 @@ public class FloorObject : MonoBehaviour
             case ObjectType.Element:
             {
                 Sprite elementSprite = UnitSpriteCache.LoadSprite(
-                    $"FloorObjects/Generated/Element_{Element}");
+                    $"FloorObjects/Shared/Element_{Element}");
                 if (elementSprite != null)
                 {
                     sr.sprite = elementSprite;

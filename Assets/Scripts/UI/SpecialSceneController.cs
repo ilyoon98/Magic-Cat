@@ -214,10 +214,10 @@ public class SpecialSceneController : MonoBehaviour
 
         // 우선순위: Stage+Killer → Stage → 공통  (Defeat/ 폴더)
         Sprite sp = (stage >= 1 && stage <= 3
-                    ? LoadImage("Defeat", $"GameOver_Stage{stage}A_{killerName}")
+                    ? LoadImage($"Defeat/Stage{stage}", $"GameOver_Stage{stage}A_{killerName}")
                     : null)
-                 ?? LoadImage("Defeat", $"GameOver_Stage{stage}_{killerName}")
-                 ?? LoadImage("Defeat", $"GameOver_Stage{stage}")
+                 ?? LoadImage($"Defeat/Stage{stage}", $"GameOver_Stage{stage}_{killerName}")
+                 ?? LoadImage($"Defeat/Stage{stage}", $"GameOver_Stage{stage}")
                  ?? LoadImage("Defeat", "GameOver");
 
         ResolveDefeatCopy(stage, killerName, out string defeatTitle,
@@ -250,6 +250,30 @@ public class SpecialSceneController : MonoBehaviour
             title = "고블린의 전리품";
             subtitle = "고블린 무리에게 둘러싸여 장비를 빼앗겼습니다";
             mark = "CAPTURED";
+            return;
+        }
+
+        if (stage == 1 && killerName == "BriarHound")
+        {
+            title = "가시덤불의 포획";
+            subtitle = "살아 있는 덩굴이 지팡이와 몸을 단단히 붙잡았습니다";
+            mark = "ENTANGLED";
+            return;
+        }
+
+        if (stage == 2 && killerName == "EclipseMarten")
+        {
+            title = "월식에 빼앗긴 불꽃";
+            subtitle = "월식 담비가 두 속성 불꽃을 보석에 가두었습니다";
+            mark = "DRAINED";
+            return;
+        }
+
+        if (stage == 3 && killerName == "ChronoOwl")
+        {
+            title = "멈춰 버린 관측 시간";
+            subtitle = "시계 부엉이가 주문과 움직임을 시간 고리에 봉인했습니다";
+            mark = "TIME LOCKED";
             return;
         }
 
@@ -290,10 +314,10 @@ public class SpecialSceneController : MonoBehaviour
 
         // 캐릭터 포함 클리어 이미지를 우선 사용하고, 없는 스테이지는 기존 이미지로 폴백한다.
         Sprite clearSp = (stage == 3
-                         ? LoadImage("Stage", "StageClear_Character_3A")
+                         ? LoadImage("Stage/Stage3", "StageClear_Character_3A")
                          : null)
-                      ?? LoadImage("Stage", $"StageClear_Character_{stage}")
-                      ?? LoadImage("Stage", $"StageClear_{stage}");
+                      ?? LoadImage($"Stage/Stage{stage}", $"StageClear_Character_{stage}")
+                      ?? LoadImage($"Stage/Stage{stage}", $"StageClear_{stage}");
         SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f),
             $"STAGE {stage:00} COMPLETE", "새로운 전장이 열렸습니다", $"{stage:00}");
 
@@ -313,7 +337,7 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(PlayClearEffect("ALL  CLEAR !"));
         yield return StartCoroutine(FadeToBlack(0.55f));
 
-        SetupScene(LoadImage("Stage", "AllClear"), new Color(0.05f, 0.02f, 0.12f),
+        SetupScene(LoadImage("Stage/Shared", "AllClear"), new Color(0.05f, 0.02f, 0.12f),
             "모든 전장 정복", "세 명의 고양이 마법사가 모든 시련을 돌파했습니다", "ALL CLEAR");
 
         SetBtn(btn1, "처음부터",  new Color(0.50f, 0.12f, 0.88f), GoRestart);
@@ -337,9 +361,9 @@ public class SpecialSceneController : MonoBehaviour
         // ShowSensitiveImages=false 일 때 이미지 표시 안 함
         bool showImg = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         Sprite landSp = showImg
-            ? (stage == 3 ? LoadImage("Stage", "Landscape_Character_3A") : null)
-              ?? LoadImage("Stage", $"Landscape_Character_{stage}")
-              ?? LoadImage("Stage", $"Landscape_{stage}")
+            ? (stage == 3 ? LoadImage("Stage/Stage3", "Landscape_Character_3A") : null)
+              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_Character_{stage}")
+              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_{stage}")
             : null;
         if (landSp != null)
         {
@@ -402,9 +426,9 @@ public class SpecialSceneController : MonoBehaviour
         // 풍경 이미지 설정 (ShowSensitiveImages=false 일 때 이미지 표시 안 함)
         bool showImg2 = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         Sprite landSp = showImg2
-            ? (stage == 3 ? LoadImage("Stage", "Landscape_Character_3A") : null)
-              ?? LoadImage("Stage", $"Landscape_Character_{stage}")
-              ?? LoadImage("Stage", $"Landscape_{stage}")
+            ? (stage == 3 ? LoadImage("Stage/Stage3", "Landscape_Character_3A") : null)
+              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_Character_{stage}")
+              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_{stage}")
             : null;
         if (landSp != null)
         {

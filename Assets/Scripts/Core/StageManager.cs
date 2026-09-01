@@ -409,18 +409,18 @@ public class StageManager : MonoBehaviour
     // ── 스테이지/맵별 적 종류 정의 — EnemySpawnManager 미로드 시 폴백 ─────
     private static List<int> GetEnemyTypesFallback(int stage, int map) => (stage, map) switch
     {
-        // Stage 1: Goblin(1) / Orc(2) / Centaurus(3)
-        (1, 1) => new List<int> { 1, 1, 2 },          // 고블린 2 + 오크 1
-        (1, 2) => new List<int> { 1, 1, 1, 2 },       // 고블린 3 + 오크 1
+        // Stage 1: Goblin(1) / Orc(2) / Centaurus(3) / BriarHound(13)
+        (1, 1) => new List<int> { 1, 2, 13 },          // 고블린 1 + 오크 1 + 가시 사냥개 1
+        (1, 2) => new List<int> { 1, 1, 2, 13 },       // 고블린 2 + 오크 1 + 가시 사냥개 1
         (1, 3) => new List<int> { 3, 2, 2 },          // 켄타우로스 1 + 오크 2
-        // Stage 2: Slime(4) / Golem(6) / Eyeball(7) / ShadowHand(8)
-        (2, 1) => new List<int> { 4, 4, 4, 8 },
-        (2, 2) => new List<int> { 4, 4, 4, 7, 7, 8 },
+        // Stage 2: Slime(4) / Golem(6) / Eyeball(7) / ShadowHand(8) / EclipseMarten(12)
+        (2, 1) => new List<int> { 4, 4, 8, 12 },
+        (2, 2) => new List<int> { 4, 4, 7, 7, 8, 12 },
         (2, 3) => new List<int> { 6, 4, 4, 4, 4, 7, 7 }, // 골렘 보스
-        // Stage 3: StarMoth(9) / Doppelganger(10) / Archmage(11)
+        // Stage 3: StarMoth(9) / Doppelganger(10) / Archmage(11) / ChronoOwl(14)
         // 보스 맵(3,3)은 도플갱어를 제외한다 — 보스전 정보량 과다 방지(기획 문서 4절)
-        (3, 1) => new List<int> { 9, 9, 9 },
-        (3, 2) => new List<int> { 9, 9, 9, 10, 10 },
+        (3, 1) => new List<int> { 9, 9, 14 },
+        (3, 2) => new List<int> { 9, 9, 10, 10, 14 },
         (3, 3) => new List<int> { 11 }, // 대마법사 (보스) — 별나방은 충전 사이클마다 동적 소환
         _      => new List<int> { 4 }
     };

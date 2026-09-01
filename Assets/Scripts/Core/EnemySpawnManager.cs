@@ -240,11 +240,11 @@ public class EnemySpawnManager : MonoBehaviour
             ? null
             : UnitSpriteCache.LoadSprite(generatedPath);
 
-        // 스프라이트 경로: Assets/Resources/Units/{EnemyName(공백제거)}.png
+        // 스프라이트 경로: Assets/Resources/Units/Stage{N}/{EnemyName(공백제거)}.png
         // ① CSV 이름 그대로 시도 (영어 파일명이면 바로 로드)
         // ② 없으면 INDEX 기반 GetEnglishSpriteName() 영어 폴백
         string spriteName = data.Name.Replace(" ", "");
-        string spritePath = $"Units/{spriteName}";
+        string spritePath = $"Units/Stage{currentStage}/{spriteName}";
         if (sp == null)
             sp = UnitSpriteCache.LoadSprite(spritePath);
 
@@ -302,6 +302,9 @@ public class EnemySpawnManager : MonoBehaviour
         9 => new Color(0.20f, 0.85f, 1.00f),  // 별나방      — 청록
         10 => new Color(0.42f, 0.24f, 0.72f), // 도플갱어    — 보라
         11 => new Color(0.12f, 0.04f, 0.25f), // 대마법사    — 심연 보라 (보스)
+        12 => new Color(0.18f, 0.12f, 0.32f), // 월식 담비   — 월식 남보라
+        13 => new Color(0.18f, 0.42f, 0.20f), // 가시 사냥개 — 숲 이끼 초록
+        14 => new Color(0.15f, 0.35f, 0.72f), // 시계 부엉이 — 시간 청색
         _ => new Color(1.00f, 0.45f, 0.45f),  // 기타        — 분홍
     };
 
@@ -311,7 +314,7 @@ public class EnemySpawnManager : MonoBehaviour
     /// <summary>
     /// CSV EnemyName이 한글이어서 영어 파일명과 불일치할 때,
     /// enemyIndex를 키로 영어 파일명을 반환한다.
-    /// Resources/Units/에 영어 파일명 PNG(Goblin.png 등)가 있으면 정상 로드.
+    /// Resources/Units/Stage{N}/에 영어 파일명 PNG(Goblin.png 등)가 있으면 정상 로드.
     ///
     /// INDEX 9~11은 스테이지 3 전용 원화를 사용한다.
     /// GetGeneratedSpritePath와 동일한 이름을 유지해 CSV 이름이 바뀌어도
@@ -319,17 +322,20 @@ public class EnemySpawnManager : MonoBehaviour
     /// </summary>
     public static string GetEnglishSpriteName(int enemyIndex) => enemyIndex switch
     {
-        1 => "Goblin",
-        2 => "Orc",
-        3 => "Centaurus",
-        4 => "Slime",
-        5 => "SmallSlime",
-        6 => "Golem",
-        7 => "Eyeball",
-        8 => "ShadowHand",
+        1 => "Stage1/Goblin",
+        2 => "Stage1/Orc",
+        3 => "Stage1/Centaurus",
+        4 => "Stage2/Slime",
+        5 => "Stage2/SmallSlime",
+        6 => "Stage2/Golem",
+        7 => "Stage2/Eyeball",
+        8 => "Stage2/ShadowHand",
         9 => "Stage3/StarMoth",
         10 => "Stage3/Doppelganger",
         11 => "Stage3/Archmage",
+        12 => "Stage2/EclipseMarten",
+        13 => "Stage1/BriarHound",
+        14 => "Stage3/ChronoOwl",
         _ => null,
     };
 
@@ -347,7 +353,7 @@ public class EnemySpawnManager : MonoBehaviour
         if (sprite == null && EnemyDataTable.Contains(enemyIndex))
         {
             string dataName = EnemyDataTable.Get(enemyIndex).Name.Replace(" ", "");
-            sprite = UnitSpriteCache.LoadSprite($"Units/{dataName}");
+            sprite = UnitSpriteCache.LoadSprite($"Units/Stage{stage}/{dataName}");
         }
 
         if (sprite == null)
@@ -366,9 +372,10 @@ public class EnemySpawnManager : MonoBehaviour
         {
             return enemyIndex switch
             {
-                1 => "Units/Generated/Goblin_Stage1",
-                2 => "Units/Generated/Orc_Stage1",
-                3 => "Units/Generated/Centaurus_Stage1",
+                1 => "Units/Stage1/Goblin_Stage1",
+                2 => "Units/Stage1/Orc_Stage1",
+                3 => "Units/Stage1/Centaurus_Stage1",
+                13 => "Units/Stage1/BriarHound",
                 _ => null,
             };
         }
@@ -377,11 +384,12 @@ public class EnemySpawnManager : MonoBehaviour
         {
             return enemyIndex switch
             {
-                4 => "Units/Generated/Slime_Stage2",
-                5 => "Units/Generated/SmallSlime_Stage2",
-                6 => "Units/Generated/Golem_Stage2",
-                7 => "Units/Generated/Eyeball_Stage2",
-                8 => "Units/Generated/ShadowHand_Stage2",
+                4 => "Units/Stage2/Slime_Stage2",
+                5 => "Units/Stage2/SmallSlime_Stage2",
+                6 => "Units/Stage2/Golem_Stage2",
+                7 => "Units/Stage2/Eyeball_Stage2",
+                8 => "Units/Stage2/ShadowHand_Stage2",
+                12 => "Units/Stage2/EclipseMarten",
                 _ => null,
             };
         }
@@ -393,6 +401,7 @@ public class EnemySpawnManager : MonoBehaviour
                 9 => "Units/Stage3/StarMoth",
                 10 => "Units/Stage3/Doppelganger",
                 11 => "Units/Stage3/Archmage",
+                14 => "Units/Stage3/ChronoOwl",
                 _ => null,
             };
         }
@@ -409,6 +418,7 @@ public class EnemySpawnManager : MonoBehaviour
                 1 => 1.18f,
                 2 => 1.28f,
                 3 => 1.48f,
+                13 => 1.12f,
                 _ => 0f,
             };
         }
@@ -422,6 +432,7 @@ public class EnemySpawnManager : MonoBehaviour
                 6 => 1.42f,
                 7 => 1.08f,
                 8 => 1.10f,
+                12 => 1.08f,
                 _ => 0f,
             };
         }
@@ -433,6 +444,7 @@ public class EnemySpawnManager : MonoBehaviour
                 9 => 1.04f,
                 10 => 1.14f,
                 11 => 1.42f,
+                14 => 1.06f,
                 _ => 0f,
             };
         }

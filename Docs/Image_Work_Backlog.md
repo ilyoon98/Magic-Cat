@@ -17,14 +17,14 @@
 
 | 항목 | 적용 경로 | 상태 |
 |---|---|---|
-| 불 원소 바닥 | `FloorObjects/Generated/Element_Fire` | 전용 이미지 우선, 절차적 도형 폴백 유지 |
-| 땅 원소 벽 | `FloorObjects/Generated/Element_Earth` | 이동 차단이 읽히는 큰 바위 실루엣 |
-| 나무 원소 바닥 | `FloorObjects/Generated/Element_Wood` | 잎과 덩굴로 전도 효과 표현 |
-| 물 원소 바닥 | `FloorObjects/Generated/Element_Water` | 방향성 있는 소용돌이로 밀쳐내기 표현 |
-| 신성 지역 | `FloorObjects/Generated/HolyGround` | 흰빛 중심과 금빛 고리, 기존 마름모 폴백 유지 |
-| Stage 2 Q 강화 | `SkillIcons/Stage2_Q_Empowered` | 중앙과 좌우 3줄 관통 공격 표현 |
-| Stage 2 E 강화 | `SkillIcons/Stage2_E_Empowered` | 중심과 주변 8개 노드로 9칸 범위 표현 |
-| Stage 3 Q/E | `SkillIcons/Stage3_Q`, `Stage3_E` | 공간문·잔상과 본체·잔상 마나탄 구분 |
+| 불 원소 바닥 | `FloorObjects/Shared/Element_Fire` | 전용 이미지 우선, 절차적 도형 폴백 유지 |
+| 땅 원소 벽 | `FloorObjects/Shared/Element_Earth` | 이동 차단이 읽히는 큰 바위 실루엣 |
+| 나무 원소 바닥 | `FloorObjects/Shared/Element_Wood` | 잎과 덩굴로 전도 효과 표현 |
+| 물 원소 바닥 | `FloorObjects/Shared/Element_Water` | 방향성 있는 소용돌이로 밀쳐내기 표현 |
+| 신성 지역 | `FloorObjects/Shared/HolyGround` | 흰빛 중심과 금빛 고리, 기존 마름모 폴백 유지 |
+| Stage 2 Q 강화 | `SkillIcons/Stage2/Stage2_Q_Empowered` | 중앙과 좌우 3줄 관통 공격 표현 |
+| Stage 2 E 강화 | `SkillIcons/Stage2/Stage2_E_Empowered` | 중심과 주변 8개 노드로 9칸 범위 표현 |
+| Stage 3 Q/E | `SkillIcons/Stage3/Stage3_Q`, `Stage3_E` | 공간문·잔상과 본체·잔상 마나탄 구분 |
 
 ## 다음 작업 우선순위
 
@@ -40,7 +40,7 @@
 ### P1: 스타일 선택 후 적용할 작업
 
 1. `Docs/ArtReferences`의 SD/LD 픽셀 캐릭터 중 런타임 대체 스타일을 하나 선택한다.
-2. 선택 전에는 현재 `Units/Player_Stage1~3A`를 덮지 않고 픽셀 이미지를 참고 자료로만 유지한다.
+2. 선택 전에는 현재 `Units/Stage1~3/Player_*`를 덮지 않고 픽셀 이미지를 참고 자료로만 유지한다.
 3. 스테이지 선택 카드의 캐릭터 크기와 배경 밀도를 통일한다. Stage 1은 스태프 포함, Stage 2는 긴 귀 포함, Stage 3은 뿔 포함 전신 안전 영역을 별도로 잡는다.
 4. Stage 1·2 HP3·2·1·0 상태 초상화와 몬스터별 HP0 초상화는 `Portraits/Stage*_Status_HP*`, `Portraits/Stage*B_HP0_*` 우선·`Stage*A` 폴백 규칙으로 제작·연결·감사 목록 등록을 완료했다.
 
@@ -53,7 +53,7 @@
 
 ### P3: 정리 보류
 
-- `Units/Goblin`, `Orc`, `Centaurus`, `Slime` 등 저해상도 파일은 현재 `Units/Generated` 실패 시 사용하는 호환 폴백이므로 삭제하지 않는다.
+- `Units/Stage1`, `Units/Stage2` 안의 저해상도 원본은 같은 폴더의 `_Stage*` 적용본 실패 시 사용하는 호환 폴백이므로 삭제하지 않는다.
 - Stage 3와 Stage 3A의 중복 원화는 갤러리·인트로·패배 분기 검증이 끝날 때까지 유지한다.
 - `Portraits`와 `Defeat` 원본의 Git 보존 상태를 바꾸는 커밋은 만들지 않는다.
 

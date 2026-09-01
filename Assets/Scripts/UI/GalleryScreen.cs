@@ -15,18 +15,19 @@ public class GalleryScreen : MonoBehaviour
 
     private static readonly string[] StageNames  = { "원소마법사", "흑백마법사", "비전마법사" };
 
-    private const int COLS = 8;
+    private const int COLS = 9;
     private const int ROWS = 2;
+    private const int MAX_DEFEAT_CELLS = 6;
 
     // Row 0: 세로 초상화 (4칸)
     // 125% UI 배율에서도 제목과 두 번째 행 사이에 들어오는 3:4 초상화 셀.
     private const float CW0 = 315f, CH0 = 420f, CY0 = -25f;
     private static readonly float[] CX0 = { -560f, -187f, 187f, 560f };
 
-    // 전장 기록 3칸과 패배 기록 최대 5칸은 탭을 분리해 더 큰 비율로 보여준다.
+    // 전장 기록 3칸과 패배 기록 최대 6칸은 탭을 분리해 더 큰 비율로 보여준다.
     private const float CWB = 400f, CHB = 270f, CYB = -25f;
     private static readonly float[] CXB = { -450f, 0f, 450f };
-    private const float CWD = 270f, CHD = 190f, CYD = -25f, DEFEAT_GAP = 28f;
+    private const float CWD = 245f, CHD = 170f, CYD = -25f, DEFEAT_GAP = 18f;
 
     // ── UI 참조 ───────────────────────────────────────────────────────────
     private GameObject stageSelectPanel;
@@ -55,9 +56,9 @@ public class GalleryScreen : MonoBehaviour
     private readonly Button[] categoryButtons = new Button[3];
     private int currentCategory;
 
-    // 패배 이미지 슬롯 (최대 5개, 스테이지별 활성/비활성)
-    private readonly GameObject[] defeatCellGOs  = new GameObject[5];
-    private readonly Text[]       defeatHdrTexts = new Text[5];
+    // 패배 이미지 슬롯 (최대 6개, 스테이지별 활성/비활성)
+    private readonly GameObject[] defeatCellGOs  = new GameObject[MAX_DEFEAT_CELLS];
+    private readonly Text[]       defeatHdrTexts = new Text[MAX_DEFEAT_CELLS];
 
     private int currentStage = 0;
 
@@ -167,9 +168,9 @@ public class GalleryScreen : MonoBehaviour
             var bgImg = bgGo.AddComponent<Image>();
             bgImg.preserveAspect = true;
             bgImg.color = Color.clear; // Show()의 RefreshCardBgImages()에서 결정
-            Sprite bgSp = (stage == 3 ? LoadSprite("Stage/Landscape_Character_3A") : null)
-                       ?? LoadSprite($"Stage/Landscape_Character_{stage}")
-                       ?? LoadSprite($"Stage/Landscape_{stage}");
+            Sprite bgSp = (stage == 3 ? LoadSprite("Stage/Stage3/Landscape_Character_3A") : null)
+                       ?? LoadSprite($"Stage/Stage{stage}/Landscape_Character_{stage}")
+                       ?? LoadSprite($"Stage/Stage{stage}/Landscape_{stage}");
             if (bgSp != null) bgImg.sprite = bgSp;
             cardBgImgs[i]    = bgImg;
             cardBgSprites[i] = bgSp;
@@ -185,9 +186,9 @@ public class GalleryScreen : MonoBehaviour
             UITheme.ApplyPanel(portraitFrame.AddComponent<Image>(),
                 new Color(0.018f, 0.032f, 0.052f, 0.96f));
 
-            Sprite portraitSprite = (stage == 3 ? LoadSprite("UI/Generated/StageSelect_Stage3A") : null)
-                                 ?? LoadSprite($"UI/Generated/StageSelect_Stage{stage}")
-                                 ?? LoadSprite($"Portraits/Stage{stage}_HP3");
+            Sprite portraitSprite = (stage == 3 ? LoadSprite("UI/StageSelect/StageSelect_Stage3A") : null)
+                                 ?? LoadSprite($"UI/StageSelect/StageSelect_Stage{stage}")
+                                 ?? LoadSprite($"Portraits/Stage{stage}/Stage{stage}_HP3");
             if (portraitSprite != null)
             {
                 var portraitGo = new GameObject("Portrait");
@@ -376,9 +377,9 @@ public class GalleryScreen : MonoBehaviour
             "패배한 순간도 다음 전투를 위한 기록이 됩니다", 24,
             new Color(1f, 0.72f, 0.55f), TextAnchor.MiddleCenter);
 
-        for (int k = 0; k < 5; k++)
+        for (int k = 0; k < MAX_DEFEAT_CELLS; k++)
         {
-            float x = (k - 2) * (CWD + DEFEAT_GAP);
+            float x = (k - (MAX_DEFEAT_CELLS - 1) * 0.5f) * (CWD + DEFEAT_GAP);
             var hdr = MakeText(defeatCategoryRoot.transform, $"Row1DefeatHdr{k}",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(x, CYD + CHD * 0.5f + 28f), new Vector2(CWD, 30f),
@@ -570,7 +571,7 @@ public class GalleryScreen : MonoBehaviour
                 for (int c = 0; c < 3; c++) fullViewOrder.Add((1, c));
                 break;
             case 2:
-                for (int k = 0; k < 5; k++)
+                for (int k = 0; k < MAX_DEFEAT_CELLS; k++)
                     if (defeatCellGOs[k] != null && defeatCellGOs[k].activeSelf)
                         fullViewOrder.Add((1, 3 + k));
                 break;
@@ -753,10 +754,10 @@ public class GalleryScreen : MonoBehaviour
                          && ProgressManager.IsGalleryUnlocked(s, hp);
             SetCellMetadata(0, c, hpTitles[c], hpHints[c]);
             Sprite hpSprite = s == 3
-                ? LoadSprite($"Portraits/Stage3A_HP{hp}")
-                  ?? LoadSprite($"Portraits/Stage3_HP{hp}")
-                : LoadSprite($"Portraits/Stage{s}_Status_HP{hp}")
-                  ?? LoadSprite($"Portraits/Stage{s}_HP{hp}");
+                ? LoadSprite($"Portraits/Stage3/Stage3A_HP{hp}")
+                  ?? LoadSprite($"Portraits/Stage3/Stage3_HP{hp}")
+                : LoadSprite($"Portraits/Stage{s}/Stage{s}_Status_HP{hp}")
+                  ?? LoadSprite($"Portraits/Stage{s}/Stage{s}_HP{hp}");
             SetCell(0, c, unlocked,
                 unlocked ? hpSprite : null);
         }
@@ -767,9 +768,9 @@ public class GalleryScreen : MonoBehaviour
             SetCellMetadata(1, 0, "스테이지 입장", "스테이지가 열리면 해금됩니다");
             SetCell(1, 0, unlocked,
                 unlocked
-                    ? (s == 3 ? LoadSprite("Stage/Landscape_Character_3A") : null)
-                      ?? LoadSprite($"Stage/Landscape_Character_{s}")
-                      ?? LoadSprite($"Stage/Landscape_{s}")
+                    ? (s == 3 ? LoadSprite("Stage/Stage3/Landscape_Character_3A") : null)
+                      ?? LoadSprite($"Stage/Stage{s}/Landscape_Character_{s}")
+                      ?? LoadSprite($"Stage/Stage{s}/Landscape_{s}")
                     : null);
         }
         // ── Row 1 col 1: 배경 ────────────────────────────────────────────
@@ -777,7 +778,7 @@ public class GalleryScreen : MonoBehaviour
             bool unlocked = ProgressManager.IsBackgroundUnlocked(s);
             SetCellMetadata(1, 1, "전장의 풍경", "해당 스테이지에 처음 진입하면 해금됩니다");
             SetCell(1, 1, unlocked,
-                unlocked ? LoadSprite($"Stage/Background_{s}") : null);
+                unlocked ? LoadSprite($"Stage/Stage{s}/Background_{s}") : null);
         }
         // ── Row 1 col 2: 클리어 ──────────────────────────────────────────
         {
@@ -785,17 +786,16 @@ public class GalleryScreen : MonoBehaviour
             SetCellMetadata(1, 2, "승리의 기록", "보스를 처치하면 해금됩니다");
             SetCell(1, 2, unlocked,
                 unlocked
-                    ? (s == 3 ? LoadSprite("Stage/StageClear_Character_3A") : null)
-                      ?? LoadSprite($"Stage/StageClear_Character_{s}")
-                      ?? LoadSprite($"Stage/StageClear_{s}")
+                    ? (s == 3 ? LoadSprite("Stage/Stage3/StageClear_Character_3A") : null)
+                      ?? LoadSprite($"Stage/Stage{s}/StageClear_Character_{s}")
+                      ?? LoadSprite($"Stage/Stage{s}/StageClear_{s}")
                     : null);
         }
-        // ── Row 1 col 3~7: 패배 이미지 (스테이지별 활성/비활성) ─────────
-        // 위치는 BuildDetailPanel()에서 CX1[3~7]로 고정 — 여기서 재배치하지 않음
+        // ── Row 1 col 3~8: 패배 이미지 (스테이지별 활성/비활성) ─────────
         var killerKeys  = GetStageKillerKeys(s);
-        int activeCount = Mathf.Min(killerKeys.Count, 5);
+        int activeCount = Mathf.Min(killerKeys.Count, MAX_DEFEAT_CELLS);
 
-        for (int k = 0; k < 5; k++)
+        for (int k = 0; k < MAX_DEFEAT_CELLS; k++)
         {
             if (defeatCellGOs[k] == null) continue;
 
@@ -812,9 +812,9 @@ public class GalleryScreen : MonoBehaviour
                 : $"{KoreanLabel(killerKeys[k].key)}에게 패배하면 해금됩니다";
             SetCellMetadata(1, 3 + k, killerKeys[k].displayLabel, defeatHint);
             Sprite defeatSprite = (s >= 1 && s <= 3
-                                   ? LoadSprite($"Defeat/GameOver_Stage{s}A_{killerKeys[k].key}")
+                                   ? LoadSprite($"Defeat/Stage{s}/GameOver_Stage{s}A_{killerKeys[k].key}")
                                    : null)
-                                ?? LoadSprite($"Defeat/GameOver_Stage{s}_{killerKeys[k].key}");
+                                ?? LoadSprite($"Defeat/Stage{s}/GameOver_Stage{s}_{killerKeys[k].key}");
             SetCell(1, 3 + k, unlocked, unlocked ? defeatSprite : null);
         }
 
@@ -877,9 +877,9 @@ public class GalleryScreen : MonoBehaviour
     {
         string[] keys = stage switch
         {
-            1 => new[] { "Orc", "Goblin", "Centaur" },
-            2 => new[] { "Slime", "Eyeball", "ShadowHand", "Golem" },
-            3 => new[] { "StarMoth", "Doppelganger", "Archmage" },
+            1 => new[] { "Orc", "Goblin", "Centaur", "BriarHound" },
+            2 => new[] { "Slime", "Eyeball", "ShadowHand", "Golem", "EclipseMarten" },
+            3 => new[] { "StarMoth", "Doppelganger", "ChronoOwl", "Archmage" },
             _ => new string[0]
         };
 
@@ -896,13 +896,16 @@ public class GalleryScreen : MonoBehaviour
         "Orc"        => "오크",
         "Goblin"     => "고블린",
         "Centaur"    => "켄타우로스",
+        "BriarHound" => "가시 사냥개",
         "Slime"      => "슬라임",
         "Eyeball"    => "아이볼",
         "ShadowHand" => "그림자 손",
         "Golem"      => "골렘",
+        "EclipseMarten" => "월식 담비",
         "StarMoth"     => "별나방",
         "Doppelganger" => "도플갱어",
         "Archmage"     => "대마법사",
+        "ChronoOwl"    => "시계 부엉이",
         _            => key   // 미등록 키는 영문 그대로
     };
 

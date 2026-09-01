@@ -12,34 +12,37 @@ public static class Stage3ContentValidator
     private static readonly string[] RequiredSpritePaths =
     {
         "Tiles/Stage3/Floor_QuietObservatory",
-        "FloorObjects/Generated/Trap_Stage3",
-        "SkillIcons/Stage3_Q",
-        "SkillIcons/Stage3_E",
+        "FloorObjects/Stage3/Trap_Stage3",
+        "SkillIcons/Stage3/Stage3_Q",
+        "SkillIcons/Stage3/Stage3_E",
 
-        "UI/Generated/StageSelect_Stage3A",
-        "Units/Player_Stage3A",
-        "Units/Player_Stage3A_Doll",
-        "Portraits/Stage3A_HP0",
-        "Portraits/Stage3A_HP0_ArchmageDoll",
-        "Portraits/Stage3A_HP0_Trap",
-        "Portraits/Stage3A_HP0_StarMoth",
-        "Portraits/Stage3A_HP0_Doppelganger",
-        "Portraits/Stage3A_HP1",
-        "Portraits/Stage3A_HP2",
-        "Portraits/Stage3A_HP3",
+        "UI/StageSelect/StageSelect_Stage3A",
+        "Units/Stage3/Player_Stage3A",
+        "Units/Stage3/Player_Stage3A_Doll",
+        "Portraits/Stage3/Stage3A_HP0",
+        "Portraits/Stage3/Stage3A_HP0_ArchmageDoll",
+        "Portraits/Stage3/Stage3A_HP0_Trap",
+        "Portraits/Stage3/Stage3A_HP0_StarMoth",
+        "Portraits/Stage3/Stage3A_HP0_Doppelganger",
+        "Portraits/Stage3/Stage3B_HP0_ChronoOwl",
+        "Portraits/Stage3/Stage3A_HP1",
+        "Portraits/Stage3/Stage3A_HP2",
+        "Portraits/Stage3/Stage3A_HP3",
 
         "Units/Stage3/StarMoth",
         "Units/Stage3/Doppelganger",
         "Units/Stage3/Archmage",
+        "Units/Stage3/ChronoOwl",
 
-        "Stage/Landscape_Character_3A",
-        "Stage/StageClear_Character_3A",
-        "Stage/AllClear",
+        "Stage/Stage3/Landscape_Character_3A",
+        "Stage/Stage3/StageClear_Character_3A",
+        "Stage/Shared/AllClear",
 
-        "Defeat/GameOver_Stage3A_StarMoth",
-        "Defeat/GameOver_Stage3A_Doppelganger",
-        "Defeat/GameOver_Stage3A_Archmage",
-        "Defeat/GameOver_Stage3A_Trap",
+        "Defeat/Stage3/GameOver_Stage3A_StarMoth",
+        "Defeat/Stage3/GameOver_Stage3A_Doppelganger",
+        "Defeat/Stage3/GameOver_Stage3A_Archmage",
+        "Defeat/Stage3/GameOver_Stage3A_ChronoOwl",
+        "Defeat/Stage3/GameOver_Stage3A_Trap",
     };
 
     // UnitSpriteCache 또는 전용 타일 로더가 Texture2D를 런타임 Sprite로 변환하는 경로.
@@ -47,19 +50,21 @@ public static class Stage3ContentValidator
     private static readonly HashSet<string> TextureFallbackPaths = new HashSet<string>
     {
         "Tiles/Stage3/Floor_QuietObservatory",
-        "FloorObjects/Generated/Trap_Stage3",
-        "Units/Player_Stage3A_Doll",
+        "FloorObjects/Stage3/Trap_Stage3",
+        "Units/Stage3/Player_Stage3A_Doll",
         "Units/Stage3/StarMoth",
         "Units/Stage3/Doppelganger",
         "Units/Stage3/Archmage",
+        "Units/Stage3/ChronoOwl",
     };
 
     private static readonly string[] DefeatArtPaths =
     {
-        "Defeat/GameOver_Stage3A_StarMoth",
-        "Defeat/GameOver_Stage3A_Doppelganger",
-        "Defeat/GameOver_Stage3A_Archmage",
-        "Defeat/GameOver_Stage3A_Trap",
+        "Defeat/Stage3/GameOver_Stage3A_StarMoth",
+        "Defeat/Stage3/GameOver_Stage3A_Doppelganger",
+        "Defeat/Stage3/GameOver_Stage3A_Archmage",
+        "Defeat/Stage3/GameOver_Stage3A_ChronoOwl",
+        "Defeat/Stage3/GameOver_Stage3A_Trap",
     };
 
     [MenuItem("QA/Validate Stage 3 Content", false, 50)]
