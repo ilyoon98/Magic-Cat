@@ -1008,7 +1008,10 @@ public static class UITheme
     {
         if (loaded) return;
         loaded = true;
-        roundedSurfaceSprite = CreateRoundedRectSprite();
+        // 런타임 Texture2D로 만든 Sprite는 플레이 모드 재진입이나 리소스 정리 뒤에
+        // Unity의 fake-null 상태가 되어 모든 공용 UI 면이 한꺼번에 사라질 수 있다.
+        // 엔진에 포함된 영구 9-slice Sprite를 사용하고, 없으면 단색 면으로 안전하게 폴백한다.
+        roundedSurfaceSprite = Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
         bodyFont        = Resources.Load<Font>("Fonts/NanumGothic-Regular");
         strongFont      = Resources.Load<Font>("Fonts/NanumGothic-Bold");
         displayFont     = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -1019,11 +1022,10 @@ public static class UITheme
     public static void ApplyPanel(Image image, Color fallbackColor)
     {
         if (image == null) return;
-        EnsureLoaded();
-        image.sprite = roundedSurfaceSprite;
-        image.type = Image.Type.Sliced;
-        image.pixelsPerUnitMultiplier = 1f;
-        image.color = fallbackColor;
+        Color fill = Color.Lerp(Ink, fallbackColor, 0.72f);
+        fill.a = Mathf.Max(0.94f, fallbackColor.a);
+        ConfigureSurface(image, fill,
+            new Color(RuneCyan.r, RuneCyan.g, RuneCyan.b, 0.56f), 1.5f);
     }
 
     public static void ApplyScreen(Image image, Color? tint = null)
@@ -1037,11 +1039,10 @@ public static class UITheme
     public static void ApplyCard(Image image, Color? tint = null)
     {
         if (image == null) return;
-        EnsureLoaded();
-        image.sprite = roundedSurfaceSprite;
-        image.type = Image.Type.Sliced;
-        image.pixelsPerUnitMultiplier = 1f;
-        image.color = tint ?? Card;
+        Color fill = tint ?? Card;
+        fill.a = Mathf.Max(0.92f, fill.a);
+        ConfigureSurface(image, fill,
+            new Color(RuneCyan.r, RuneCyan.g, RuneCyan.b, 0.34f), 1f);
     }
 
     public static void PrepareButton(Button button, Color accent)
@@ -1064,69 +1065,48 @@ public static class UITheme
     public static void ApplyButton(Image image, Color accent)
     {
         if (image == null) return;
-        EnsureLoaded();
-        image.sprite = roundedSurfaceSprite;
-        image.type = Image.Type.Sliced;
-        image.pixelsPerUnitMultiplier = 1f;
         SetButtonAccent(image, accent);
     }
 
     /// <summary>
-    /// 외부 장식 프레임을 억지로 늘이지 않고 모든 해상도에서 같은 곡률을 유지하는
-    /// 9-slice 둥근 면을 만든다. 큰 카드와 작은 버튼이 한 계열로 보이게 하는 공통 토큰이다.
+    /// 금장 프레임처럼 콘텐츠 안전 영역을 잠식하지 않는 얇은 관측판 스타일의 공용 면이다.
+    /// 테두리는 UI Effect로 면 바깥에 그리므로 텍스트와 이미지가 쓸 수 있는 공간이 줄지 않는다.
     /// </summary>
-    private static Sprite CreateRoundedRectSprite()
+    private static void ConfigureSurface(Image image, Color fill, Color border, float borderWidth)
     {
-        const int size = 64;
-        const float radius = 15f;
-        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-        {
-            name = "RuntimeRoundedUISurface",
-            filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp
-        };
-        var pixels = new Color[size * size];
-        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
-        Vector2 inner = new Vector2(center.x - radius, center.y - radius);
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
-        {
-            Vector2 q = new Vector2(
-                Mathf.Max(Mathf.Abs(x - center.x) - inner.x, 0f),
-                Mathf.Max(Mathf.Abs(y - center.y) - inner.y, 0f));
-            float distance = q.magnitude;
-            float alpha = 1f - Mathf.SmoothStep(radius - 1.25f, radius + 0.75f, distance);
-            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
-        }
-        texture.SetPixels(pixels);
-        texture.Apply();
+        EnsureLoaded();
+        image.sprite = roundedSurfaceSprite;
+        image.type = roundedSurfaceSprite != null ? Image.Type.Sliced : Image.Type.Simple;
+        image.pixelsPerUnitMultiplier = 1f;
+        image.preserveAspect = false;
+        image.color = fill;
 
-        const float border = 18f;
-        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size),
-            new Vector2(0.5f, 0.5f), size, 0u, SpriteMeshType.FullRect,
-            new Vector4(border, border, border, border));
-        sprite.name = "RuntimeRoundedUISurfaceSprite";
-        return sprite;
+        var outline = image.GetComponent<Outline>();
+        if (outline == null) outline = image.gameObject.AddComponent<Outline>();
+        outline.effectColor = border;
+        outline.effectDistance = new Vector2(borderWidth, -borderWidth);
+        outline.useGraphicAlpha = true;
     }
 
     public static void SetButtonAccent(Image image, Color accent)
     {
         if (image == null) return;
-        EnsureLoaded();
-        Color tint = Color.Lerp(CardSoft, new Color(accent.r, accent.g, accent.b, 1f), 0.42f);
-        tint.a = Mathf.Max(0.84f, accent.a);
-        image.color = tint;
+        Color fill = Color.Lerp(
+            new Color(0.035f, 0.075f, 0.11f, 0.97f),
+            new Color(accent.r, accent.g, accent.b, 1f), 0.18f);
+        fill.a = 0.97f;
+
+        Color border = Color.Lerp(accent, FrostText, 0.10f);
+        border.a = 0.78f;
+        ConfigureSurface(image, fill, border, 1.5f);
     }
 
     public static void ApplySkillSlot(Image image)
     {
         if (image == null) return;
-        EnsureLoaded();
-        image.sprite = roundedSurfaceSprite;
-        image.type = Image.Type.Sliced;
-        image.pixelsPerUnitMultiplier = 1f;
-        image.preserveAspect = false;
-        image.color = new Color(0.07f, 0.12f, 0.19f, 0.94f);
+        ConfigureSurface(image,
+            new Color(0.045f, 0.085f, 0.135f, 0.96f),
+            new Color(RuneCyan.r, RuneCyan.g, RuneCyan.b, 0.42f), 1f);
     }
 
     public static void StyleText(Text text, bool strong = false)
