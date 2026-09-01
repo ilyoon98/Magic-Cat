@@ -37,6 +37,8 @@ public static class ResourceAudit
         "SkillIcons/Stage1_E",
         "SkillIcons/Stage2_Q",
         "SkillIcons/Stage2_E",
+        "SkillIcons/Stage2_Q_Empowered",
+        "SkillIcons/Stage2_E_Empowered",
         "SkillIcons/Stage3_Q",
         "SkillIcons/Stage3_E",
 
