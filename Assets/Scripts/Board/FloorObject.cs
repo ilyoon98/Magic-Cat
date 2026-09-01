@@ -421,19 +421,30 @@ public class FloorObject : MonoBehaviour
                 break;
 
             case ObjectType.Element:
-                SetVisualScale(1f);
-                if (Element == ElementType.Earth)
+            {
+                Sprite elementSprite = UnitSpriteCache.LoadSprite(
+                    $"FloorObjects/Generated/Element_{Element}");
+                if (elementSprite != null)
                 {
-                    // 땅 벽 — 큰 사각형으로 타일 전체를 덮는 느낌
+                    sr.sprite = elementSprite;
+                    sr.color = Color.white;
+                    SetVisualScale(Element == ElementType.Earth ? 0.94f : 0.86f);
+                }
+                else if (Element == ElementType.Earth)
+                {
+                    // 전용 이미지가 없으면 기존 절차적 도형으로 안전하게 폴백한다.
                     sr.sprite = MakeSquareSprite();
                     sr.color  = new Color(0.55f, 0.40f, 0.20f, 0.90f);
+                    SetVisualScale(1f);
                 }
                 else
                 {
                     sr.sprite = MakeDiamondSprite();
                     sr.color  = GetElementColor();
+                    SetVisualScale(1f);
                 }
                 break;
+            }
         }
     }
 

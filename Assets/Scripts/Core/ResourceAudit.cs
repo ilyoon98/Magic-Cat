@@ -27,6 +27,10 @@ public static class ResourceAudit
         "FloorObjects/Generated/Trap_Stage1",
         "FloorObjects/Generated/Trap_Stage2",
         "FloorObjects/Generated/Trap_Stage3",
+        "FloorObjects/Generated/Element_Fire",
+        "FloorObjects/Generated/Element_Earth",
+        "FloorObjects/Generated/Element_Wood",
+        "FloorObjects/Generated/Element_Water",
 
         "SkillIcons/Stage1_Q",
         "SkillIcons/Stage1_E",
