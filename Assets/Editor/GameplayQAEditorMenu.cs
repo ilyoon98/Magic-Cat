@@ -51,6 +51,101 @@ public static class GameplayQAEditorMenu
             && GameManager.Instance.CurrentState == GameManager.GameState.PlayerTurn;
     }
 
+    [MenuItem("QA/Trigger Stage 1 Goblin Defeat", false, 34)]
+    private static void TriggerStage1GoblinDefeat()
+    {
+        TriggerDefeat(1, "Goblin", "고블린 전리품");
+    }
+
+    [MenuItem("QA/Trigger Stage 1 Goblin Defeat", true)]
+    private static bool CanTriggerStage1GoblinDefeat()
+    {
+        return CanTriggerDefeat(1);
+    }
+
+    [MenuItem("QA/Trigger Stage 3 Archmage Defeat", false, 35)]
+    private static void TriggerStage3ArchmageDefeat()
+    {
+        TriggerDefeat(3, "Archmage", "대마법사 인형화");
+    }
+
+    [MenuItem("QA/Trigger Stage 3 Archmage Defeat", true)]
+    private static bool CanTriggerStage3ArchmageDefeat()
+    {
+        return CanTriggerDefeat(3);
+    }
+
+    [MenuItem("QA/Trigger Stage 3 Trap Defeat", false, 36)]
+    private static void TriggerStage3TrapDefeat()
+    {
+        TriggerDefeat(3, "Trap", "함정 포획");
+    }
+
+    [MenuItem("QA/Trigger Stage 3 Trap Defeat", true)]
+    private static bool CanTriggerStage3TrapDefeat()
+    {
+        return CanTriggerDefeat(3);
+    }
+
+    [MenuItem("QA/Trigger Stage 3 StarMoth Defeat", false, 37)]
+    private static void TriggerStage3StarMothDefeat()
+    {
+        TriggerDefeat(3, "StarMoth", "별나방 최면");
+    }
+
+    [MenuItem("QA/Trigger Stage 3 StarMoth Defeat", true)]
+    private static bool CanTriggerStage3StarMothDefeat()
+    {
+        return CanTriggerDefeat(3);
+    }
+
+    [MenuItem("QA/Trigger Stage 3 Doppelganger Defeat", false, 38)]
+    private static void TriggerStage3DoppelgangerDefeat()
+    {
+        TriggerDefeat(3, "Doppelganger", "도플갱어 대체");
+    }
+
+    [MenuItem("QA/Trigger Stage 3 Doppelganger Defeat", true)]
+    private static bool CanTriggerStage3DoppelgangerDefeat()
+    {
+        return CanTriggerDefeat(3);
+    }
+
+    private static void TriggerDefeat(int stage, string killerKey, string label)
+    {
+        PlayerUnit player = TurnManager.Instance?.GetPlayer();
+        if (player == null) return;
+
+        GameManager.LastKillerName = killerKey;
+        GameManager.LastKillerUnit = null;
+        if (killerKey == "Doppelganger" && EnemyManager.Instance != null)
+        {
+            foreach (EnemyUnit enemy in EnemyManager.Instance.GetActiveEnemies())
+            {
+                if (enemy is DoppelgangerUnit)
+                {
+                    GameManager.LastKillerUnit = enemy;
+                    break;
+                }
+            }
+        }
+        player.DefeatInstantly();
+        GameManager.Instance?.OnPlayerDead();
+        Debug.Log($"[QA] 스테이지 {stage} {label} 패배 요청");
+    }
+
+    private static bool CanTriggerDefeat(int stage)
+    {
+        PlayerUnit player = TurnManager.Instance?.GetPlayer();
+        return Application.isPlaying
+            && StageManager.Instance != null
+            && StageManager.Instance.CurrentStage == stage
+            && GameManager.Instance != null
+            && GameManager.Instance.CurrentState != GameManager.GameState.GameOver
+            && player != null
+            && player.IsAlive;
+    }
+
     [MenuItem("QA/Show All Clear Result", false, 40)]
     private static void ShowAllClearResult()
     {

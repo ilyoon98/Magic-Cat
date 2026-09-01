@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 /// <summary>
 /// 인게임 캐릭터 정보 UI
@@ -40,6 +41,12 @@ public class PortraitPanel : MonoBehaviour
 
     // ── HP 기반 초상화 ────────────────────────────────────────────────────
     private Sprite[] currentHpSprites = new Sprite[4];
+    private Sprite   goblinHp0Sprite;
+    private Sprite   archmageDollHp0Sprite;
+    private Sprite   trapHp0Sprite;
+    private Sprite   starMothHp0Sprite;
+    private Sprite   doppelgangerHp0Sprite;
+    private readonly Dictionary<string, Sprite> killerHp0Sprites = new Dictionary<string, Sprite>();
     private int      lowestHpReached  = 3;
     private int      currentStage     = 1;
 
@@ -452,6 +459,8 @@ public class PortraitPanel : MonoBehaviour
         {
             string[] paths =
             {
+                stage == 3 ? $"Portraits/Stage3A_HP{i}" : null,
+                stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}_Status_HP{i}" : null,
                 $"Characters/Stage{stage}_HP{i}",   // 인게임 전용 경로 우선
                 $"Portraits/Stage{stage}_HP{i}",    // 갤러리 경로 폴백
                 $"Characters/Stage{stage}_HP3",     // HP별 파일이 없을 때 풀피 이미지 유지
@@ -464,6 +473,53 @@ public class PortraitPanel : MonoBehaviour
                 if (sp != null) break;
             }
             currentHpSprites[i] = sp;
+        }
+
+        killerHp0Sprites.Clear();
+        if (stage == 1)
+        {
+            LoadKillerHp0("Orc", "Portraits/Stage1B_HP0_Orc", "Portraits/Stage1A_HP0_Orc");
+            LoadKillerHp0("Goblin", "Portraits/Stage1B_HP0_Goblin", "Portraits/Stage1A_HP0_Goblin", "Portraits/Stage1_HP0_Goblin");
+            LoadKillerHp0("Centaur", "Portraits/Stage1B_HP0_Centaur", "Portraits/Stage1A_HP0_Centaur");
+            LoadKillerHp0("Trap", "Portraits/Stage1B_HP0_Trap", "Portraits/Stage1A_HP0_Trap");
+        }
+        else if (stage == 2)
+        {
+            LoadKillerHp0("Slime", "Portraits/Stage2B_HP0_Slime", "Portraits/Stage2A_HP0_Slime");
+            LoadKillerHp0("Eyeball", "Portraits/Stage2B_HP0_Eyeball", "Portraits/Stage2A_HP0_Eyeball");
+            LoadKillerHp0("ShadowHand", "Portraits/Stage2B_HP0_ShadowHand", "Portraits/Stage2A_HP0_ShadowHand");
+            LoadKillerHp0("Golem", "Portraits/Stage2B_HP0_Golem", "Portraits/Stage2A_HP0_Golem");
+            LoadKillerHp0("Trap", "Portraits/Stage2B_HP0_Trap", "Portraits/Stage2A_HP0_Trap");
+        }
+
+        goblinHp0Sprite = stage == 1 && killerHp0Sprites.TryGetValue("Goblin", out Sprite goblin)
+            ? goblin
+            : null;
+        // 대마법사 인형화는 HP0이 된 뒤 변신이 완성되는 순간에만 별도로 표시한다.
+        archmageDollHp0Sprite = stage == 3
+            ? LoadSprite("Portraits/Stage3B_HP0_ArchmageDoll")
+              ?? LoadSprite("Portraits/Stage3A_HP0_ArchmageDoll")
+              ?? LoadSprite("Portraits/Stage3_HP0_ArchmageDoll")
+            : null;
+        trapHp0Sprite = stage == 3
+            ? LoadSprite("Portraits/Stage3B_HP0_Trap") ?? LoadSprite("Portraits/Stage3A_HP0_Trap") ?? LoadSprite("Portraits/Stage3_HP0_Trap")
+            : null;
+        starMothHp0Sprite = stage == 3
+            ? LoadSprite("Portraits/Stage3B_HP0_StarMoth") ?? LoadSprite("Portraits/Stage3A_HP0_StarMoth") ?? LoadSprite("Portraits/Stage3_HP0_StarMoth")
+            : null;
+        doppelgangerHp0Sprite = stage == 3
+            ? LoadSprite("Portraits/Stage3B_HP0_Doppelganger") ?? LoadSprite("Portraits/Stage3A_HP0_Doppelganger") ?? LoadSprite("Portraits/Stage3_HP0_Doppelganger")
+            : null;
+    }
+
+    private void LoadKillerHp0(string killerKey, params string[] paths)
+    {
+        foreach (string path in paths)
+        {
+            Sprite sprite = LoadSprite(path);
+            if (sprite == null) continue;
+            killerHp0Sprites[killerKey] = sprite;
+            return;
         }
     }
 
@@ -529,6 +585,36 @@ public class PortraitPanel : MonoBehaviour
     }
 
     public void SetPortraitSprite(Sprite sprite) => ApplyBigPortrait(sprite);
+
+    /// <summary>
+    /// 패배 연출이 보드 표시말을 교체하는 순간 호출한다. HP0이 아니거나 전용 이미지가
+    /// 준비되지 않은 경우 현재 HP 초상화를 그대로 유지한다.
+    /// </summary>
+    public void ShowDefeatPortrait(Unit.PlayerDefeatPresentation presentation, int currentHp)
+    {
+        if (currentHp > 0) return;
+        Sprite defeatSprite = presentation switch
+        {
+            Unit.PlayerDefeatPresentation.GoblinCarry when currentStage == 1 => goblinHp0Sprite,
+            Unit.PlayerDefeatPresentation.ArchmageDoll => archmageDollHp0Sprite,
+            Unit.PlayerDefeatPresentation.TrapBinding => trapHp0Sprite,
+            Unit.PlayerDefeatPresentation.StarMothHypnosis => starMothHp0Sprite,
+            Unit.PlayerDefeatPresentation.DoppelgangerReplacement => doppelgangerHp0Sprite,
+            _ => null
+        };
+        if (defeatSprite != null) ApplyBigPortrait(defeatSprite);
+    }
+
+    /// <summary>
+    /// 일반 몬스터의 경량 보드 연출이 끝난 뒤 사망 원인별 HP0 전신 초상화를 표시한다.
+    /// </summary>
+    public void ShowKillerDefeatPortrait(int stage, string killerName, int currentHp)
+    {
+        if (currentHp > 0 || stage != currentStage) return;
+        string key = Unit.NormalizePlayerKillerKey(killerName);
+        if (killerHp0Sprites.TryGetValue(key, out Sprite sprite) && sprite != null)
+            ApplyBigPortrait(sprite);
+    }
 
     // ── Refresh ───────────────────────────────────────────────────────────
     public void Refresh(PlayerUnit player)

@@ -28,6 +28,21 @@ public class GameUI : MonoBehaviour
     private float  notifyTimer;
     private readonly List<NotifyEntry> notifyHistory = new List<NotifyEntry>();
 
+    // 좌측 전황 기록 — 현재 남은 몬스터를 타입별로 묶고 패배 이미지 수집 여부를 함께 표시한다.
+    private GameObject enemyTrackerPanel;
+    private RectTransform enemyTrackerRect;
+    private Text enemyTrackerTotalText;
+    private Transform enemyTrackerRowsRoot;
+    private readonly List<GameObject> enemyTrackerRows = new List<GameObject>();
+
+    private sealed class EnemyTrackerSummary
+    {
+        public int EnemyIndex;
+        public int Count;
+        public string DisplayName;
+        public string KillerKey;
+    }
+
     private sealed class NotifyEntry
     {
         public string Message;
@@ -207,6 +222,8 @@ public class GameUI : MonoBehaviour
 
         BuildBossCastIndicator(canvas.transform);
 
+        BuildEnemyTracker(canvas.transform);
+
         BuildTurnBanner(canvas.transform);
 
         BuildTileInspector(canvas.transform);
@@ -214,6 +231,250 @@ public class GameUI : MonoBehaviour
         // ━━━ 인게임 메뉴 패널 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         BuildInGameMenu(canvas.transform);
     }
+
+    private void BuildEnemyTracker(Transform canvasRoot)
+    {
+        var panel = MakePanel(canvasRoot, "EnemyTracker",
+            new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(192f, -122f), new Vector2(352f, 150f),
+            new Color(0.018f, 0.045f, 0.072f, 0.93f));
+        enemyTrackerPanel = panel.gameObject;
+        enemyTrackerRect = panel.rectTransform;
+        enemyTrackerRect.pivot = new Vector2(0.5f, 1f);
+        MakeHudAccent(panel.transform, "ThreatAccent", new Color(1f, 0.42f, 0.28f));
+
+        var marker = new GameObject("ThreatMarker");
+        marker.transform.SetParent(panel.transform, false);
+        var markerRt = marker.AddComponent<RectTransform>();
+        markerRt.anchorMin = markerRt.anchorMax = new Vector2(0f, 1f);
+        markerRt.anchoredPosition = new Vector2(28f, -34f);
+        markerRt.sizeDelta = new Vector2(12f, 12f);
+        var markerImage = marker.AddComponent<Image>();
+        markerImage.sprite = UnitSpriteCache.CircleSprite;
+        markerImage.color = new Color(1f, 0.42f, 0.28f);
+        markerImage.raycastTarget = false;
+
+        var title = MakeText(panel.transform, "ThreatTitle",
+            new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(105f, -34f), new Vector2(132f, 42f),
+            "남은 위협", 23, UITheme.FrostText, TextAnchor.MiddleLeft);
+        title.font = UITheme.StrongFont;
+        title.raycastTarget = false;
+
+        enemyTrackerTotalText = MakeText(panel.transform, "ThreatTotal",
+            new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-56f, -34f), new Vector2(88f, 42f),
+            "0마리", 22, new Color(1f, 0.74f, 0.55f), TextAnchor.MiddleRight);
+        enemyTrackerTotalText.raycastTarget = false;
+
+        var divider = new GameObject("HeaderDivider");
+        divider.transform.SetParent(panel.transform, false);
+        var dividerRt = divider.AddComponent<RectTransform>();
+        dividerRt.anchorMin = new Vector2(0f, 1f);
+        dividerRt.anchorMax = new Vector2(1f, 1f);
+        dividerRt.offsetMin = new Vector2(18f, -67f);
+        dividerRt.offsetMax = new Vector2(-18f, -65f);
+        var dividerImage = divider.AddComponent<Image>();
+        dividerImage.color = new Color(0.35f, 0.55f, 0.70f, 0.24f);
+        dividerImage.raycastTarget = false;
+
+        var rows = new GameObject("ThreatRows");
+        rows.transform.SetParent(panel.transform, false);
+        var rowsRt = rows.AddComponent<RectTransform>();
+        rowsRt.anchorMin = Vector2.zero;
+        rowsRt.anchorMax = Vector2.one;
+        rowsRt.offsetMin = Vector2.zero;
+        rowsRt.offsetMax = Vector2.zero;
+        enemyTrackerRowsRoot = rows.transform;
+
+        RefreshEnemyTracker();
+    }
+
+    /// <summary>
+    /// 현재 활성 적을 타입별로 묶어 남은 수와 갤러리 패배 기록 수집 여부를 갱신한다.
+    /// 슬라임 분열·보스 소환처럼 전투 중 편성이 변하는 경우에도 EnemyManager가 호출한다.
+    /// </summary>
+    public void RefreshEnemyTracker()
+    {
+        if (enemyTrackerPanel == null || enemyTrackerRowsRoot == null) return;
+
+        foreach (GameObject row in enemyTrackerRows)
+        {
+            if (row == null) continue;
+            row.SetActive(false);
+            Destroy(row);
+        }
+        enemyTrackerRows.Clear();
+
+        var summaries = new List<EnemyTrackerSummary>();
+        int total = 0;
+        List<EnemyUnit> activeEnemies = EnemyManager.Instance != null
+            ? EnemyManager.Instance.GetActiveEnemies()
+            : new List<EnemyUnit>();
+
+        foreach (EnemyUnit enemy in activeEnemies)
+        {
+            if (enemy == null || !enemy.IsAlive || !enemy.gameObject.activeInHierarchy) continue;
+
+            int enemyIndex = enemy.EnemyIndex > 0
+                ? enemy.EnemyIndex
+                : ResolveEnemyIndex(enemy);
+            EnemyTrackerSummary summary = summaries.Find(item => item.EnemyIndex == enemyIndex);
+            if (summary == null)
+            {
+                string dataName = enemyIndex > 0 && EnemyDataTable.Contains(enemyIndex)
+                    ? EnemyDataTable.Get(enemyIndex).Name
+                    : enemy.gameObject.name;
+                summary = new EnemyTrackerSummary
+                {
+                    EnemyIndex = enemyIndex,
+                    Count = 0,
+                    DisplayName = GetEnemyDisplayName(enemyIndex, dataName),
+                    KillerKey = Unit.NormalizePlayerKillerKey(dataName)
+                };
+                summaries.Add(summary);
+            }
+
+            summary.Count++;
+            total++;
+        }
+
+        enemyTrackerTotalText.text = total == 0 ? "정리 완료" : $"{total}마리";
+        enemyTrackerTotalText.color = total == 0
+            ? new Color(0.48f, 0.88f, 0.76f)
+            : new Color(1f, 0.74f, 0.55f);
+
+        if (summaries.Count == 0)
+            BuildEnemyTrackerEmptyRow();
+        else
+            for (int i = 0; i < summaries.Count; i++)
+                BuildEnemyTrackerRow(summaries[i], i);
+
+        float height = 78f + Mathf.Max(1, summaries.Count) * 76f;
+        enemyTrackerRect.sizeDelta = new Vector2(352f, height);
+    }
+
+    private void BuildEnemyTrackerRow(EnemyTrackerSummary summary, int rowIndex)
+    {
+        const float rowHeight = 68f;
+        var row = MakePanel(enemyTrackerRowsRoot, $"Threat_{summary.EnemyIndex}",
+            new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(176f, -104f - rowIndex * 76f), new Vector2(324f, rowHeight),
+            new Color(0.055f, 0.105f, 0.14f, 0.86f));
+        row.raycastTarget = false;
+        enemyTrackerRows.Add(row.gameObject);
+
+        var iconPlate = new GameObject("MonsterIconPlate");
+        iconPlate.transform.SetParent(row.transform, false);
+        var plateRt = iconPlate.AddComponent<RectTransform>();
+        plateRt.anchorMin = plateRt.anchorMax = new Vector2(0f, 0.5f);
+        plateRt.anchoredPosition = new Vector2(37f, 0f);
+        plateRt.sizeDelta = new Vector2(54f, 54f);
+        var plateImage = iconPlate.AddComponent<Image>();
+        plateImage.sprite = UnitSpriteCache.CircleSprite;
+        plateImage.color = new Color(0.025f, 0.05f, 0.075f, 0.96f);
+        plateImage.raycastTarget = false;
+
+        var iconObject = new GameObject("MonsterIcon");
+        iconObject.transform.SetParent(iconPlate.transform, false);
+        var iconRt = iconObject.AddComponent<RectTransform>();
+        iconRt.anchorMin = Vector2.zero;
+        iconRt.anchorMax = Vector2.one;
+        iconRt.offsetMin = new Vector2(5f, 5f);
+        iconRt.offsetMax = new Vector2(-5f, -5f);
+        var icon = iconObject.AddComponent<Image>();
+        int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
+        Sprite monsterSprite = summary.EnemyIndex > 0
+            ? EnemySpawnManager.LoadEnemySprite(summary.EnemyIndex, stage)
+            : null;
+        icon.sprite = monsterSprite != null ? monsterSprite : UnitSpriteCache.CircleSprite;
+        icon.color = monsterSprite != null
+            ? Color.white
+            : EnemySpawnManager.GetEnemyFallbackColor(summary.EnemyIndex);
+        icon.preserveAspect = true;
+        icon.raycastTarget = false;
+
+        Text name = MakeText(row.transform, "MonsterName",
+            new Vector2(0f, 0.48f), new Vector2(1f, 1f),
+            new Vector2(38f, 0f), new Vector2(-144f, -2f),
+            summary.DisplayName, 21, UITheme.FrostText, TextAnchor.MiddleLeft);
+        name.font = UITheme.StrongFont;
+        name.raycastTarget = false;
+
+        int currentStage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
+        bool collected = !string.IsNullOrEmpty(summary.KillerKey)
+            && ProgressManager.IsDefeatUnlocked(currentStage, summary.KillerKey);
+        Text collection = MakeText(row.transform, "CollectionState",
+            new Vector2(0f, 0f), new Vector2(1f, 0.48f),
+            new Vector2(38f, 1f), new Vector2(-144f, -2f),
+            collected ? "패배 갤러리  ·  수집됨" : "패배 갤러리  ·  미수집",
+            16,
+            collected ? new Color(0.45f, 0.88f, 0.78f) : new Color(0.96f, 0.70f, 0.34f),
+            TextAnchor.MiddleLeft);
+        collection.raycastTarget = false;
+
+        Text count = MakeText(row.transform, "MonsterCount",
+            new Vector2(1f, 0f), new Vector2(1f, 1f),
+            new Vector2(-42f, 0f), new Vector2(68f, -8f),
+            $"×{summary.Count}", 29, Color.white, TextAnchor.MiddleCenter);
+        count.font = UITheme.StrongFont;
+        count.raycastTarget = false;
+    }
+
+    private void BuildEnemyTrackerEmptyRow()
+    {
+        var row = MakePanel(enemyTrackerRowsRoot, "ThreatsCleared",
+            new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(176f, -104f), new Vector2(324f, 68f),
+            new Color(0.035f, 0.105f, 0.105f, 0.72f));
+        row.raycastTarget = false;
+        enemyTrackerRows.Add(row.gameObject);
+
+        Text cleared = MakeText(row.transform, "ClearedText",
+            Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-28f, -8f),
+            "전장의 위협을 모두 정리했습니다", 19,
+            new Color(0.55f, 0.90f, 0.80f), TextAnchor.MiddleCenter);
+        cleared.raycastTarget = false;
+    }
+
+    private static int ResolveEnemyIndex(EnemyUnit enemy)
+    {
+        if (enemy is GoblinUnit) return 1;
+        if (enemy is CentaurusUnit) return 3;
+        if (enemy is SmallSlimeUnit) return 5;
+        if (enemy is SlimeUnit) return 4;
+        if (enemy is GolemUnit) return 6;
+        if (enemy is EyeballUnit) return 7;
+        if (enemy is ShadowHandUnit) return 8;
+        if (enemy is StarMothUnit) return 9;
+        if (enemy is DoppelgangerUnit) return 10;
+        if (enemy is ArchmageUnit) return 11;
+
+        string normalizedName = enemy != null
+            ? enemy.gameObject.name.Replace(" ", string.Empty)
+            : string.Empty;
+        foreach (EnemyDataTable.EnemyData data in EnemyDataTable.All)
+            if (string.Equals(data.Name.Replace(" ", string.Empty), normalizedName,
+                System.StringComparison.OrdinalIgnoreCase))
+                return data.Index;
+        return 0;
+    }
+
+    private static string GetEnemyDisplayName(int enemyIndex, string fallback) => enemyIndex switch
+    {
+        1 => "고블린",
+        2 => "오크",
+        3 => "켄타우로스",
+        4 => "슬라임",
+        5 => "작은 슬라임",
+        6 => "골렘",
+        7 => "아이볼",
+        8 => "그림자 손",
+        9 => "별나방",
+        10 => "도플갱어",
+        11 => "대마법사",
+        _ => string.IsNullOrWhiteSpace(fallback) ? "알 수 없는 위협" : fallback,
+    };
 
     private void BuildTileInspector(Transform canvasRoot)
     {
@@ -663,6 +924,8 @@ public class GameUI : MonoBehaviour
     public void Refresh()
     {
         if (TurnManager.Instance == null) return;
+
+        RefreshEnemyTracker();
 
         bool isPlayerTurn = TurnManager.Instance.CurrentPhase == TurnManager.TurnPhase.PlayerTurn
                          && GameManager.Instance?.CurrentState == GameManager.GameState.PlayerTurn;

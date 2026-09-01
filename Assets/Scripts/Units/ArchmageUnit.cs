@@ -113,6 +113,7 @@ public class ArchmageUnit : EnemyUnit
         {
             // 파동 인형화는 체력과 무관한 즉시 패배지만, HP/보드 상태는 일반 사망과 동기화한다.
             GameManager.LastKillerName = gameObject.name.Replace(" ", "");
+            GameManager.LastKillerUnit = this;
             player.DefeatInstantly();
             GameManager.Instance?.OnPlayerDead();
         }

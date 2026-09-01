@@ -4,6 +4,22 @@ using System.Collections.Generic;
 
 public abstract class Unit : MonoBehaviour
 {
+    public enum PlayerDefeatPresentation
+    {
+        Collapse,
+        LightImpact,
+        LightCapture,
+        LightHypnosis,
+        LightBinding,
+        GoblinCarry,
+        CentaurOverrun,
+        GolemCrush,
+        ArchmageDoll,
+        TrapBinding,
+        StarMothHypnosis,
+        DoppelgangerReplacement
+    }
+
     [Header("Stats")]
     public int maxHp = 3;
     public int currentHp;
@@ -26,6 +42,83 @@ public abstract class Unit : MonoBehaviour
     private static void ResetPendingAttackState() => pendingAttackImpacts = 0;
 
     public static void CancelPendingAttackImpacts() => pendingAttackImpacts = 0;
+
+    /// <summary>
+    /// 패배 원인별 인게임 연출 선택 지점. 이후 보스 전용 연출은 이 매핑만 확장한다.
+    /// </summary>
+    public static string NormalizePlayerKillerKey(string killerName)
+    {
+        string key = string.IsNullOrWhiteSpace(killerName)
+            ? string.Empty
+            : killerName.Replace(" ", string.Empty);
+        if (string.Equals(key, "SmallSlime", System.StringComparison.OrdinalIgnoreCase))
+            return "Slime";
+        if (string.Equals(key, "Centaurus", System.StringComparison.OrdinalIgnoreCase))
+            return "Centaur";
+        return key;
+    }
+
+    public static PlayerDefeatPresentation ResolvePlayerDefeatPresentation(int stage, string killerName)
+    {
+        string normalizedKiller = NormalizePlayerKillerKey(killerName);
+        if (stage == 1
+            && string.Equals(normalizedKiller, "Orc", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightImpact;
+        if (stage == 1
+            && string.Equals(normalizedKiller, "Goblin", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.GoblinCarry;
+        if (stage == 1
+            && string.Equals(normalizedKiller, "Centaur", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.CentaurOverrun;
+        if (stage == 1
+            && string.Equals(normalizedKiller, "Trap", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightBinding;
+        if (stage == 2
+            && string.Equals(normalizedKiller, "Slime", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightCapture;
+        if (stage == 2
+            && string.Equals(normalizedKiller, "Eyeball", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightHypnosis;
+        if (stage == 2
+            && string.Equals(normalizedKiller, "ShadowHand", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightBinding;
+        if (stage == 2
+            && string.Equals(normalizedKiller, "Golem", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.GolemCrush;
+        if (stage == 2
+            && string.Equals(normalizedKiller, "Trap", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.LightBinding;
+        if (stage != 3) return PlayerDefeatPresentation.Collapse;
+
+        if (string.Equals(normalizedKiller, "Archmage", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.ArchmageDoll;
+        if (string.Equals(normalizedKiller, "Trap", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.TrapBinding;
+        if (string.Equals(normalizedKiller, "StarMoth", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.StarMothHypnosis;
+        if (string.Equals(normalizedKiller, "Doppelganger", System.StringComparison.OrdinalIgnoreCase))
+            return PlayerDefeatPresentation.DoppelgangerReplacement;
+        return PlayerDefeatPresentation.Collapse;
+    }
+
+    public static float GetPlayerDefeatPresentationDuration(int stage, string killerName)
+    {
+        return ResolvePlayerDefeatPresentation(stage, killerName) switch
+        {
+            PlayerDefeatPresentation.GoblinCarry => 1.30f,
+            PlayerDefeatPresentation.CentaurOverrun => 1.18f,
+            PlayerDefeatPresentation.GolemCrush => 1.20f,
+            PlayerDefeatPresentation.ArchmageDoll => 1.35f,
+            PlayerDefeatPresentation.TrapBinding => 1.25f,
+            PlayerDefeatPresentation.StarMothHypnosis => 1.30f,
+            PlayerDefeatPresentation.DoppelgangerReplacement => 1.35f,
+            PlayerDefeatPresentation.LightImpact => 0.92f,
+            PlayerDefeatPresentation.LightCapture => 0.92f,
+            PlayerDefeatPresentation.LightHypnosis => 0.92f,
+            PlayerDefeatPresentation.LightBinding => 0.92f,
+            _ => 1.00f
+        };
+    }
 
     protected virtual void Awake()
     {
@@ -293,6 +386,62 @@ public abstract class Unit : MonoBehaviour
             yield break;
         }
 
+        int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
+        PlayerDefeatPresentation presentation =
+            ResolvePlayerDefeatPresentation(stage, GameManager.LastKillerName);
+
+        // 순서는 항상 보드 표시말 동작 → 전용 HP0 초상화 → 패배 결과 화면이다.
+        // 일반 몬스터는 아래 네 가지 경량 상태 연출을 재사용하고, 보스만 전용 연출을 쓴다.
+        if (IsLightweightDefeatPresentation(presentation))
+        {
+            yield return PlayLightweightDefeat(
+                sr, presentation, stage, GameManager.LastKillerName);
+            yield break;
+        }
+
+        if (presentation == PlayerDefeatPresentation.GoblinCarry)
+        {
+            yield return PlayGoblinCarryDefeat(sr);
+            yield break;
+        }
+        if (presentation == PlayerDefeatPresentation.CentaurOverrun)
+        {
+            yield return PlayCentaurOverrunDefeat(sr, stage);
+            yield break;
+        }
+        if (presentation == PlayerDefeatPresentation.GolemCrush)
+        {
+            yield return PlayGolemCrushDefeat(sr, stage);
+            yield break;
+        }
+        if (presentation == PlayerDefeatPresentation.ArchmageDoll)
+        {
+            Sprite dollSprite = UnitSpriteCache.LoadCircularTokenSprite("Units/Player_Stage3A_Doll")
+                             ?? UnitSpriteCache.LoadSprite("Units/Player_Stage3_Doll");
+            if (dollSprite != null)
+            {
+                yield return PlayArchmageDollTransformation(sr, dollSprite);
+                yield break;
+            }
+
+            Debug.LogWarning("[Unit] 대마법사 인형화 스프라이트가 없어 일반 패배 연출로 대체합니다.");
+        }
+        else if (presentation == PlayerDefeatPresentation.TrapBinding)
+        {
+            yield return PlayTrapBindingDefeat(sr);
+            yield break;
+        }
+        else if (presentation == PlayerDefeatPresentation.StarMothHypnosis)
+        {
+            yield return PlayStarMothHypnosisDefeat(sr);
+            yield break;
+        }
+        else if (presentation == PlayerDefeatPresentation.DoppelgangerReplacement)
+        {
+            yield return PlayDoppelgangerReplacementDefeat(sr);
+            yield break;
+        }
+
         EffectManager.Instance?.PlayPlayerDefeat(transform.position);
         Color startColor = sr.color;
         Vector3 startScale = transform.localScale;
@@ -334,7 +483,612 @@ public abstract class Unit : MonoBehaviour
             yield return null;
         }
 
+        PortraitPanel.Instance?.ShowKillerDefeatPortrait(
+            stage, GameManager.LastKillerName, currentHp);
+        yield return new WaitForSecondsRealtime(0.28f);
         gameObject.SetActive(false);
+    }
+
+    private static bool IsLightweightDefeatPresentation(PlayerDefeatPresentation presentation)
+    {
+        return presentation == PlayerDefeatPresentation.LightImpact
+            || presentation == PlayerDefeatPresentation.LightCapture
+            || presentation == PlayerDefeatPresentation.LightHypnosis
+            || presentation == PlayerDefeatPresentation.LightBinding;
+    }
+
+    /// <summary>
+    /// 일반 몬스터 패배는 작은 표시말에서도 읽히는 최소 동작만 사용한다.
+    /// 적 원화나 별도 토큰을 만들지 않고 충격·포획·최면·구속 네 종류를 재사용한다.
+    /// </summary>
+    private IEnumerator PlayLightweightDefeat(
+        SpriteRenderer sr,
+        PlayerDefeatPresentation presentation,
+        int stage,
+        string killerName)
+    {
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Quaternion startRotation = transform.rotation;
+        Color startColor = sr.color;
+
+        LineRenderer[] bindings = null;
+        LineRenderer captureRing = null;
+        Transform hypnosisSpiral = null;
+        Color bindStart = stage == 1
+            ? new Color(0.62f, 0.90f, 0.34f, 1f)
+            : new Color(0.82f, 0.48f, 1f, 1f);
+        Color bindEnd = stage == 1
+            ? new Color(0.20f, 0.52f, 0.16f, 1f)
+            : new Color(0.35f, 0.12f, 0.68f, 1f);
+
+        switch (presentation)
+        {
+            case PlayerDefeatPresentation.LightCapture:
+                EffectManager.Instance?.PlayWaterHit(startPosition);
+                captureRing = CreateDefeatRing(sr.sortingOrder + 2);
+                break;
+            case PlayerDefeatPresentation.LightHypnosis:
+                EffectManager.Instance?.PlayDoppelgangerTransform(startPosition);
+                hypnosisSpiral = CreateHypnosisSpiral(sr.sortingOrder + 2);
+                break;
+            case PlayerDefeatPresentation.LightBinding:
+                EffectManager.Instance?.PlayTrap(startPosition);
+                bindings = CreateMagicBindings(sr.sortingOrder + 2);
+                SetLineAlpha(bindings, 0f, bindStart, bindEnd);
+                break;
+            default:
+                EffectManager.Instance?.PlayPlayerDefeat(startPosition);
+                break;
+        }
+
+        const float motionDuration = 0.48f;
+        float elapsed = 0f;
+        while (elapsed < motionDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / motionDuration);
+            float eased = t * t * (3f - 2f * t);
+            float wave = Mathf.Sin(t * Mathf.PI * 5f) * (1f - t);
+
+            switch (presentation)
+            {
+                case PlayerDefeatPresentation.LightCapture:
+                    transform.position = startPosition + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.055f;
+                    transform.rotation = startRotation * Quaternion.Euler(0f, 0f, wave * 4f);
+                    transform.localScale = new Vector3(
+                        startScale.x * Mathf.Lerp(1f, 0.88f, eased),
+                        startScale.y * Mathf.Lerp(1f, 0.82f, eased),
+                        startScale.z);
+                    sr.color = Color.Lerp(startColor, new Color(0.66f, 0.54f, 0.94f, 1f), eased * 0.68f);
+                    if (captureRing != null)
+                    {
+                        captureRing.transform.localScale = Vector3.one * Mathf.Lerp(1.36f, 0.86f, eased);
+                        captureRing.startColor = new Color(0.72f, 0.58f, 1f, eased * 0.88f);
+                        captureRing.endColor = new Color(0.34f, 0.18f, 0.80f, eased * 0.64f);
+                    }
+                    break;
+                case PlayerDefeatPresentation.LightHypnosis:
+                    transform.position = startPosition + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.035f;
+                    transform.rotation = startRotation * Quaternion.Euler(0f, 0f, wave * 7f + eased * 4f);
+                    transform.localScale = startScale * Mathf.Lerp(1f, 0.94f, eased);
+                    sr.color = Color.Lerp(startColor, new Color(0.72f, 0.58f, 1f, 1f), eased * 0.72f);
+                    if (hypnosisSpiral != null)
+                        hypnosisSpiral.localRotation = Quaternion.Euler(0f, 0f, -t * 330f);
+                    break;
+                case PlayerDefeatPresentation.LightBinding:
+                    transform.position = startPosition + Vector3.up * eased * 0.08f
+                        + Vector3.right * wave * 0.018f;
+                    transform.rotation = startRotation * Quaternion.Euler(0f, 0f, wave * 3f);
+                    transform.localScale = startScale * Mathf.Lerp(1f, 0.94f, eased);
+                    sr.color = Color.Lerp(startColor, bindStart, eased * 0.42f);
+                    SetLineAlpha(bindings, eased * 0.90f, bindStart, bindEnd);
+                    break;
+                default:
+                    transform.position = startPosition
+                        + Vector3.right * wave * 0.055f
+                        + Vector3.down * eased * 0.07f;
+                    transform.rotation = startRotation * Quaternion.Euler(0f, 0f, -wave * 7f + eased * -9f);
+                    transform.localScale = new Vector3(
+                        startScale.x * Mathf.Lerp(1f, 1.08f, eased),
+                        startScale.y * Mathf.Lerp(1f, 0.72f, eased),
+                        startScale.z);
+                    sr.color = Color.Lerp(startColor, new Color(0.74f, 0.52f, 0.42f, 1f), eased * 0.58f);
+                    break;
+            }
+            yield return null;
+        }
+
+        // 보드 동작을 먼저 끝낸 뒤 우측 HP0 전용 초상화를 공개한다.
+        PortraitPanel.Instance?.ShowKillerDefeatPortrait(stage, killerName, currentHp);
+        yield return new WaitForSecondsRealtime(0.30f);
+    }
+
+    private IEnumerator PlayArchmageDollTransformation(SpriteRenderer sr, Sprite dollSprite)
+    {
+        Color startColor = sr.color;
+        Vector3 startScale = transform.localScale;
+        Vector3 startPosition = transform.position;
+        Quaternion startRotation = transform.rotation;
+
+        EffectManager.Instance?.PlayPlayerTransformation(startPosition);
+        AudioManager.Instance?.PlaySFX("SFX_Player_DollTransform");
+        GameUI.Instance?.ShowNotify("인형화 파동에 휩쓸려 양 인형이 되었다…", 1.25f);
+
+        const float concealDuration = 0.19f;
+        float elapsed = 0f;
+        while (elapsed < concealDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / concealDuration);
+            float pulse = Mathf.Sin(t * Mathf.PI * 0.5f);
+            transform.position = startPosition
+                + Vector3.up * pulse * 0.06f
+                + (Vector3)(Random.insideUnitCircle * pulse * 0.025f);
+            transform.localScale = startScale * Mathf.Lerp(1f, 0.88f, pulse);
+            sr.color = Color.Lerp(startColor, new Color(0.82f, 0.62f, 1f, startColor.a), pulse);
+            yield return null;
+        }
+
+        // 연기가 가장 짙을 때 보드 표시말과 토큰 받침을 교체한다.
+        SetPlayerTokenBackplatesActive(false);
+        sr.sprite = dollSprite;
+        sr.color = Color.white;
+        transform.position = startPosition + Vector3.up * 0.025f;
+        transform.rotation = startRotation;
+        transform.localScale = startScale * 0.68f;
+
+        const float revealDuration = 0.48f;
+        elapsed = 0f;
+        while (elapsed < revealDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / revealDuration);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            float bounce = Mathf.Sin(t * Mathf.PI) * (1f - t) * 0.12f;
+            transform.localScale = startScale * (Mathf.Lerp(0.68f, 0.88f, eased) + bounce);
+            transform.position = startPosition + Vector3.up * (0.025f + bounce * 0.18f);
+            transform.rotation = startRotation * Quaternion.Euler(0f, 0f, Mathf.Lerp(-5f, 4f, eased));
+            yield return null;
+        }
+
+        transform.localScale = startScale * 0.88f;
+        transform.position = startPosition + Vector3.up * 0.025f;
+        transform.rotation = startRotation * Quaternion.Euler(0f, 0f, 4f);
+        sr.color = Color.white;
+
+        PortraitPanel.Instance?.ShowDefeatPortrait(PlayerDefeatPresentation.ArchmageDoll, currentHp);
+        // 초상화가 바뀐 뒤 결과 원화가 열리기 전까지 변신 결과를 보드에 남긴다.
+        yield return new WaitForSecondsRealtime(0.45f);
+    }
+
+    private void SetPlayerTokenBackplatesActive(bool active)
+    {
+        Transform outline = transform.Find("PlayerTokenOutline");
+        if (outline != null) outline.gameObject.SetActive(active);
+        Transform accent = transform.Find("PlayerTokenAccent");
+        if (accent != null) accent.gameObject.SetActive(active);
+    }
+
+    private IEnumerator PlayGoblinCarryDefeat(SpriteRenderer sr)
+    {
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Quaternion startRotation = transform.rotation;
+        Color startColor = sr.color;
+        SpriteRenderer[] goblins = CreateGoblinVictoryCrowd(sr.sortingOrder);
+        Vector3[] targetOffsets =
+        {
+            new Vector3(-0.38f, -0.07f, 0f),
+            new Vector3(0.38f, -0.07f, 0f),
+            new Vector3(0f, -0.30f, 0f)
+        };
+
+        EffectManager.Instance?.PlayPlayerDefeat(startPosition);
+        AudioManager.Instance?.PlaySFX("SFX_Player_GoblinCarry");
+        GameUI.Instance?.ShowNotify("고블린 무리에게 둘러싸여 전리품 신세가 되었다…", 1.2f);
+
+        const float surroundDuration = 0.72f;
+        float elapsed = 0f;
+        while (elapsed < surroundDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / surroundDuration);
+            float eased = t * t * (3f - 2f * t);
+            float wobble = Mathf.Sin(t * Mathf.PI * 5f) * (1f - t);
+
+            transform.position = startPosition + Vector3.up * eased * 0.10f
+                + Vector3.right * wobble * 0.018f;
+            transform.rotation = startRotation * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -7f, eased));
+            transform.localScale = startScale * Mathf.Lerp(1f, 0.94f, eased);
+            sr.color = Color.Lerp(startColor, new Color(0.82f, 0.72f, 0.58f, 1f), eased * 0.45f);
+
+            for (int i = 0; i < goblins.Length && i < targetOffsets.Length; i++)
+            {
+                SpriteRenderer goblin = goblins[i];
+                if (goblin == null) continue;
+                goblin.transform.localPosition = Vector3.Lerp(targetOffsets[i] * 1.75f, targetOffsets[i], eased);
+                goblin.transform.localScale = Vector3.one * Mathf.Lerp(0.08f, 0.34f, eased);
+                Color color = goblin.color;
+                goblin.color = new Color(color.r, color.g, color.b, eased * 0.96f);
+            }
+
+            yield return null;
+        }
+
+        transform.position = startPosition + Vector3.up * 0.10f;
+        transform.rotation = startRotation * Quaternion.Euler(0f, 0f, -7f);
+        transform.localScale = startScale * 0.94f;
+        SetPlayerTokenBackplatesActive(false);
+        PortraitPanel.Instance?.ShowDefeatPortrait(PlayerDefeatPresentation.GoblinCarry, currentHp);
+        yield return new WaitForSecondsRealtime(0.42f);
+    }
+
+    private SpriteRenderer[] CreateGoblinVictoryCrowd(int playerSortingOrder)
+    {
+        Sprite goblinSprite = UnitSpriteCache.LoadSprite("Units/Generated/Goblin_Stage1")
+            ?? UnitSpriteCache.LoadSprite("Units/Goblin");
+        if (goblinSprite == null) return new SpriteRenderer[0];
+
+        var result = new SpriteRenderer[3];
+        for (int i = 0; i < result.Length; i++)
+        {
+            var goblinObject = new GameObject($"DefeatGoblin{i + 1}");
+            goblinObject.transform.SetParent(transform, false);
+            goblinObject.transform.localScale = Vector3.one * 0.08f;
+            var goblinRenderer = goblinObject.AddComponent<SpriteRenderer>();
+            goblinRenderer.sprite = goblinSprite;
+            goblinRenderer.sortingOrder = i == 2 ? playerSortingOrder - 1 : playerSortingOrder + 1;
+            goblinRenderer.flipX = i == 0;
+            goblinRenderer.color = new Color(1f, 1f, 1f, 0f);
+            result[i] = goblinRenderer;
+        }
+        return result;
+    }
+
+    private IEnumerator PlayCentaurOverrunDefeat(SpriteRenderer sr, int stage)
+    {
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Quaternion startRotation = transform.rotation;
+        Color startColor = sr.color;
+        float direction = GameManager.LastKillerUnit != null
+            ? Mathf.Sign(startPosition.x - GameManager.LastKillerUnit.transform.position.x)
+            : (sr.flipX ? -1f : 1f);
+        if (Mathf.Approximately(direction, 0f)) direction = 1f;
+
+        EffectManager.Instance?.PlayExplosion(startPosition);
+        AudioManager.Instance?.PlaySFX("SFX_HeavyAttack");
+        GameUI.Instance?.ShowNotify("켄타우로스의 돌진에 밀려 전투 자세가 무너졌다…", 1.15f);
+
+        const float overrunDuration = 0.68f;
+        float elapsed = 0f;
+        while (elapsed < overrunDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / overrunDuration);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            float hop = Mathf.Sin(t * Mathf.PI) * 0.10f;
+            float shake = Mathf.Sin(t * Mathf.PI * 8f) * (1f - t) * 0.025f;
+            transform.position = startPosition
+                + Vector3.right * direction * eased * 0.24f
+                + Vector3.up * hop
+                + Vector3.right * shake;
+            transform.rotation = startRotation * Quaternion.Euler(
+                0f, 0f, -direction * Mathf.Lerp(0f, 68f, eased));
+            transform.localScale = new Vector3(
+                startScale.x * Mathf.Lerp(1f, 1.08f, eased),
+                startScale.y * Mathf.Lerp(1f, 0.62f, eased),
+                startScale.z);
+            sr.color = Color.Lerp(startColor, new Color(0.72f, 0.52f, 0.34f, 1f), eased * 0.58f);
+
+            yield return null;
+        }
+
+        transform.position = startPosition + Vector3.right * direction * 0.24f;
+        transform.rotation = startRotation * Quaternion.Euler(0f, 0f, -direction * 68f);
+        transform.localScale = new Vector3(startScale.x * 1.08f, startScale.y * 0.62f, startScale.z);
+        SetPlayerTokenBackplatesActive(false);
+        PortraitPanel.Instance?.ShowKillerDefeatPortrait(
+            stage, GameManager.LastKillerName, currentHp);
+        yield return new WaitForSecondsRealtime(0.42f);
+    }
+
+    private IEnumerator PlayGolemCrushDefeat(SpriteRenderer sr, int stage)
+    {
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Quaternion startRotation = transform.rotation;
+        Color startColor = sr.color;
+
+        AudioManager.Instance?.PlaySFX("SFX_HeavyAttack");
+        GameUI.Instance?.ShowNotify("골렘의 지면 충격에 짓눌려 움직일 수 없게 되었다…", 1.15f);
+
+        const float rumbleDuration = 0.30f;
+        float elapsed = 0f;
+        while (elapsed < rumbleDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / rumbleDuration);
+            float shake = Mathf.Sin(t * Mathf.PI * 12f) * Mathf.Lerp(0.008f, 0.045f, t);
+            float brace = Mathf.Sin(t * Mathf.PI * 2f) * 0.035f;
+            transform.position = startPosition + Vector3.right * shake;
+            transform.localScale = new Vector3(
+                startScale.x * (1f + brace),
+                startScale.y * (1f - brace),
+                startScale.z);
+            sr.color = Color.Lerp(startColor, new Color(0.80f, 0.74f, 0.66f, 1f), t * 0.32f);
+            yield return null;
+        }
+
+        EffectManager.Instance?.PlayExplosion(startPosition);
+
+        const float crushDuration = 0.42f;
+        elapsed = 0f;
+        float tilt = sr.flipX ? 18f : -18f;
+        while (elapsed < crushDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / crushDuration);
+            float eased = t * t * (3f - 2f * t);
+            transform.position = Vector3.Lerp(
+                startPosition, startPosition + Vector3.down * 0.18f, eased);
+            transform.rotation = startRotation * Quaternion.Euler(0f, 0f, tilt * eased);
+            transform.localScale = new Vector3(
+                startScale.x * Mathf.Lerp(1f, 1.24f, eased),
+                startScale.y * Mathf.Lerp(1f, 0.28f, eased),
+                startScale.z);
+            sr.color = Color.Lerp(startColor, new Color(0.42f, 0.40f, 0.46f, 1f), eased * 0.72f);
+            yield return null;
+        }
+
+        transform.position = startPosition + Vector3.down * 0.18f;
+        transform.rotation = startRotation * Quaternion.Euler(0f, 0f, tilt);
+        transform.localScale = new Vector3(startScale.x * 1.24f, startScale.y * 0.28f, startScale.z);
+        SetPlayerTokenBackplatesActive(false);
+        PortraitPanel.Instance?.ShowKillerDefeatPortrait(
+            stage, GameManager.LastKillerName, currentHp);
+        yield return new WaitForSecondsRealtime(0.38f);
+    }
+
+    private IEnumerator PlayTrapBindingDefeat(SpriteRenderer sr)
+    {
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Quaternion startRotation = transform.rotation;
+        Color startColor = sr.color;
+        LineRenderer[] bindings = CreateMagicBindings(sr.sortingOrder + 2);
+
+        AudioManager.Instance?.PlaySFX("SFX_Player_TrapBind");
+        GameUI.Instance?.ShowNotify("마력 줄에 얽혀 공중에 고정되었다…", 1.2f);
+
+        const float bindDuration = 0.62f;
+        float elapsed = 0f;
+        while (elapsed < bindDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / bindDuration);
+            float eased = t * t * (3f - 2f * t);
+            float struggle = Mathf.Sin(t * Mathf.PI * 5f) * (1f - t);
+            transform.position = Vector3.Lerp(startPosition, startPosition + Vector3.up * 0.22f, eased)
+                + Vector3.right * struggle * 0.018f;
+            transform.rotation = startRotation * Quaternion.Euler(0f, 0f, struggle * 3.5f);
+            transform.localScale = startScale * Mathf.Lerp(1f, 0.92f, eased);
+            sr.color = Color.Lerp(startColor, new Color(0.86f, 0.72f, 1f, 1f), eased);
+            SetLineAlpha(bindings, eased * 0.95f);
+
+            yield return null;
+        }
+
+        transform.position = startPosition + Vector3.up * 0.22f;
+        transform.rotation = startRotation;
+        transform.localScale = startScale * 0.92f;
+        sr.color = new Color(0.86f, 0.72f, 1f, 1f);
+        SetLineAlpha(bindings, 0.95f);
+        SetPlayerTokenBackplatesActive(false);
+        PortraitPanel.Instance?.ShowDefeatPortrait(PlayerDefeatPresentation.TrapBinding, currentHp);
+        yield return new WaitForSecondsRealtime(0.43f);
+    }
+
+    private IEnumerator PlayStarMothHypnosisDefeat(SpriteRenderer sr)
+    {
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Quaternion startRotation = transform.rotation;
+        Color startColor = sr.color;
+        Transform spiral = CreateHypnosisSpiral(sr.sortingOrder + 2);
+
+        EffectManager.Instance?.PlayDoppelgangerTransform(startPosition);
+        AudioManager.Instance?.PlaySFX("SFX_Player_Hypnosis");
+        GameUI.Instance?.ShowNotify("별나방의 빛에 사로잡혀 최면에 빠졌다…", 1.2f);
+
+        const float tranceDuration = 0.78f;
+        float elapsed = 0f;
+        while (elapsed < tranceDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / tranceDuration);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            float sway = Mathf.Sin(t * Mathf.PI * 3.5f) * Mathf.Lerp(2f, 7f, eased);
+            transform.position = startPosition + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.045f;
+            transform.rotation = startRotation * Quaternion.Euler(0f, 0f, sway);
+            transform.localScale = startScale * Mathf.Lerp(1f, 0.95f, eased);
+            sr.color = Color.Lerp(startColor, new Color(0.74f, 0.58f, 1f, 1f), eased);
+            if (spiral != null) spiral.localRotation = Quaternion.Euler(0f, 0f, -t * 420f);
+
+            yield return null;
+        }
+
+        transform.position = startPosition;
+        transform.rotation = startRotation * Quaternion.Euler(0f, 0f, 7f);
+        transform.localScale = startScale * 0.95f;
+        sr.color = new Color(0.74f, 0.58f, 1f, 1f);
+        PortraitPanel.Instance?.ShowDefeatPortrait(PlayerDefeatPresentation.StarMothHypnosis, currentHp);
+        yield return new WaitForSecondsRealtime(0.36f);
+    }
+
+    private IEnumerator PlayDoppelgangerReplacementDefeat(SpriteRenderer sr)
+    {
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Color startColor = sr.color;
+        DoppelgangerUnit killer = FindActiveDoppelganger();
+
+        EffectManager.Instance?.PlayDoppelgangerTransform(startPosition);
+        AudioManager.Instance?.PlaySFX("SFX_Doppelganger_Transform");
+        GameUI.Instance?.ShowNotify("도플갱어가 모습을 완전히 빼앗았다…", 1.25f);
+        if (killer != null && this is PlayerUnit defeatedPlayer)
+            killer.CompleteDefeatReplacement(defeatedPlayer);
+
+        const float fadeDuration = 0.58f;
+        float elapsed = 0f;
+        while (elapsed < fadeDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / fadeDuration);
+            float eased = t * t * (3f - 2f * t);
+            transform.position = startPosition + Vector3.down * eased * 0.08f;
+            transform.localScale = startScale * Mathf.Lerp(1f, 0.58f, eased);
+            sr.color = new Color(startColor.r, startColor.g, startColor.b, 1f - eased);
+
+            yield return null;
+        }
+
+        sr.enabled = false;
+        SetPlayerTokenBackplatesActive(false);
+        PortraitPanel.Instance?.ShowDefeatPortrait(
+            PlayerDefeatPresentation.DoppelgangerReplacement, currentHp);
+        yield return new WaitForSecondsRealtime(0.52f);
+    }
+
+    private DoppelgangerUnit FindActiveDoppelganger()
+    {
+        if (GameManager.LastKillerUnit is DoppelgangerUnit actualKiller && actualKiller.IsAlive)
+            return actualKiller;
+        if (EnemyManager.Instance == null) return null;
+        foreach (EnemyUnit enemy in EnemyManager.Instance.GetActiveEnemies())
+            if (enemy is DoppelgangerUnit doppelganger && doppelganger.IsAlive)
+                return doppelganger;
+        return null;
+    }
+
+    private LineRenderer[] CreateMagicBindings(int sortingOrder)
+    {
+        Vector3[][] paths =
+        {
+            new[] { new Vector3(-0.44f, 0.30f), new Vector3(-0.20f, 0.18f), new Vector3(0.04f, 0.10f), new Vector3(0.25f, 0.01f), new Vector3(0.45f, -0.12f) },
+            new[] { new Vector3(-0.45f, -0.10f), new Vector3(-0.20f, -0.17f), new Vector3(0.06f, -0.21f), new Vector3(0.29f, -0.28f), new Vector3(0.44f, -0.35f) },
+            new[] { new Vector3(-0.34f, 0.42f), new Vector3(-0.12f, 0.26f), new Vector3(0.08f, 0.06f), new Vector3(0.27f, -0.15f), new Vector3(0.37f, -0.39f) }
+        };
+
+        var result = new LineRenderer[paths.Length];
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var lineObject = new GameObject($"DefeatBinding{i + 1}");
+            lineObject.transform.SetParent(transform, false);
+            var line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = false;
+            line.positionCount = paths[i].Length;
+            line.SetPositions(paths[i]);
+            line.startWidth = 0.025f;
+            line.endWidth = 0.025f;
+            line.numCornerVertices = 3;
+            line.numCapVertices = 3;
+            line.sortingOrder = sortingOrder;
+            line.sharedMaterial = GetDefeatLineMaterial();
+            result[i] = line;
+        }
+        SetLineAlpha(result, 0f);
+        return result;
+    }
+
+    private Transform CreateHypnosisSpiral(int sortingOrder)
+    {
+        var spiralObject = new GameObject("DefeatHypnosisSpiral");
+        spiralObject.transform.SetParent(transform, false);
+        var line = spiralObject.AddComponent<LineRenderer>();
+        const int pointCount = 40;
+        line.useWorldSpace = false;
+        line.positionCount = pointCount;
+        line.startWidth = 0.018f;
+        line.endWidth = 0.010f;
+        line.numCornerVertices = 3;
+        line.sortingOrder = sortingOrder;
+        line.sharedMaterial = GetDefeatLineMaterial();
+        line.startColor = new Color(0.96f, 0.80f, 1f, 0.95f);
+        line.endColor = new Color(0.42f, 0.20f, 1f, 0.08f);
+        for (int i = 0; i < pointCount; i++)
+        {
+            float t = i / (float)(pointCount - 1);
+            float angle = t * Mathf.PI * 4.5f;
+            float radius = Mathf.Lerp(0.035f, 0.30f, t);
+            line.SetPosition(i, new Vector3(
+                Mathf.Cos(angle) * radius,
+                0.24f + Mathf.Sin(angle) * radius * 0.45f,
+                0f));
+        }
+        return spiralObject.transform;
+    }
+
+    private LineRenderer CreateDefeatRing(int sortingOrder)
+    {
+        var ringObject = new GameObject("DefeatCaptureRing");
+        ringObject.transform.SetParent(transform, false);
+        var line = ringObject.AddComponent<LineRenderer>();
+        const int pointCount = 49;
+        line.useWorldSpace = false;
+        line.loop = true;
+        line.positionCount = pointCount;
+        line.startWidth = 0.030f;
+        line.endWidth = 0.030f;
+        line.numCornerVertices = 4;
+        line.numCapVertices = 4;
+        line.sortingOrder = sortingOrder;
+        line.sharedMaterial = GetDefeatLineMaterial();
+        line.startColor = new Color(0.72f, 0.58f, 1f, 0f);
+        line.endColor = new Color(0.34f, 0.18f, 0.80f, 0f);
+        for (int i = 0; i < pointCount; i++)
+        {
+            float angle = i / (float)(pointCount - 1) * Mathf.PI * 2f;
+            line.SetPosition(i, new Vector3(
+                Mathf.Cos(angle) * 0.38f,
+                Mathf.Sin(angle) * 0.46f,
+                0f));
+        }
+        return line;
+    }
+
+    private static Material defeatLineMaterial;
+
+    private static Material GetDefeatLineMaterial()
+    {
+        if (defeatLineMaterial != null) return defeatLineMaterial;
+        Shader shader = Shader.Find("Sprites/Default");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null) return null;
+        defeatLineMaterial = new Material(shader) { name = "RuntimeDefeatLine" };
+        return defeatLineMaterial;
+    }
+
+    private static void SetLineAlpha(LineRenderer[] lines, float alpha)
+    {
+        SetLineAlpha(
+            lines,
+            alpha,
+            new Color(0.92f, 0.58f, 1f, 1f),
+            new Color(0.44f, 0.16f, 1f, 1f));
+    }
+
+    private static void SetLineAlpha(
+        LineRenderer[] lines, float alpha, Color startColor, Color endColor)
+    {
+        if (lines == null) return;
+        foreach (LineRenderer line in lines)
+        {
+            if (line == null) continue;
+            line.startColor = new Color(startColor.r, startColor.g, startColor.b, alpha);
+            line.endColor = new Color(endColor.r, endColor.g, endColor.b, alpha * 0.82f);
+        }
     }
 
     private IEnumerator DeathAnimation()

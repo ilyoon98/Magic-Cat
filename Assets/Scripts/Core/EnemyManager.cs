@@ -22,13 +22,18 @@ public class EnemyManager : MonoBehaviour
 
     public void RegisterEnemy(EnemyUnit enemy)
     {
-        if (!activeEnemies.Contains(enemy)) activeEnemies.Add(enemy);
+        if (!activeEnemies.Contains(enemy))
+        {
+            activeEnemies.Add(enemy);
+            GameUI.Instance?.RefreshEnemyTracker();
+        }
     }
 
     public void OnEnemyDefeated(EnemyUnit enemy)
     {
         activeEnemies.Remove(enemy);
         Debug.Log($"[EnemyManager] 적 처치. 남은: {activeEnemies.Count}");
+        GameUI.Instance?.RefreshEnemyTracker();
 
         // 1프레임 지연 후 체크 — 슬라임 분열 등 사망 직후 스폰이 완료된 뒤 판정
         if (activeEnemies.Count == 0 && !_mapClearCheckPending)
@@ -129,6 +134,7 @@ public class EnemyManager : MonoBehaviour
         foreach (var e in activeEnemies)
             if (e != null) Destroy(e.gameObject);
         activeEnemies.Clear();
+        GameUI.Instance?.RefreshEnemyTracker();
     }
 
     /// <summary>

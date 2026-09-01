@@ -167,7 +167,8 @@ public class GalleryScreen : MonoBehaviour
             var bgImg = bgGo.AddComponent<Image>();
             bgImg.preserveAspect = true;
             bgImg.color = Color.clear; // Show()의 RefreshCardBgImages()에서 결정
-            Sprite bgSp = LoadSprite($"Stage/Landscape_Character_{stage}")
+            Sprite bgSp = (stage == 3 ? LoadSprite("Stage/Landscape_Character_3A") : null)
+                       ?? LoadSprite($"Stage/Landscape_Character_{stage}")
                        ?? LoadSprite($"Stage/Landscape_{stage}");
             if (bgSp != null) bgImg.sprite = bgSp;
             cardBgImgs[i]    = bgImg;
@@ -184,7 +185,8 @@ public class GalleryScreen : MonoBehaviour
             UITheme.ApplyPanel(portraitFrame.AddComponent<Image>(),
                 new Color(0.018f, 0.032f, 0.052f, 0.96f));
 
-            Sprite portraitSprite = LoadSprite($"UI/Generated/StageSelect_Stage{stage}")
+            Sprite portraitSprite = (stage == 3 ? LoadSprite("UI/Generated/StageSelect_Stage3A") : null)
+                                 ?? LoadSprite($"UI/Generated/StageSelect_Stage{stage}")
                                  ?? LoadSprite($"Portraits/Stage{stage}_HP3");
             if (portraitSprite != null)
             {
@@ -750,8 +752,13 @@ public class GalleryScreen : MonoBehaviour
             bool unlocked = ProgressManager.IsStageUnlocked(s)
                          && ProgressManager.IsGalleryUnlocked(s, hp);
             SetCellMetadata(0, c, hpTitles[c], hpHints[c]);
+            Sprite hpSprite = s == 3
+                ? LoadSprite($"Portraits/Stage3A_HP{hp}")
+                  ?? LoadSprite($"Portraits/Stage3_HP{hp}")
+                : LoadSprite($"Portraits/Stage{s}_Status_HP{hp}")
+                  ?? LoadSprite($"Portraits/Stage{s}_HP{hp}");
             SetCell(0, c, unlocked,
-                unlocked ? LoadSprite($"Portraits/Stage{s}_HP{hp}") : null);
+                unlocked ? hpSprite : null);
         }
 
         // ── Row 1 col 0: 스테이지 입장 (Landscape) ───────────────────────
@@ -760,7 +767,8 @@ public class GalleryScreen : MonoBehaviour
             SetCellMetadata(1, 0, "스테이지 입장", "스테이지가 열리면 해금됩니다");
             SetCell(1, 0, unlocked,
                 unlocked
-                    ? LoadSprite($"Stage/Landscape_Character_{s}")
+                    ? (s == 3 ? LoadSprite("Stage/Landscape_Character_3A") : null)
+                      ?? LoadSprite($"Stage/Landscape_Character_{s}")
                       ?? LoadSprite($"Stage/Landscape_{s}")
                     : null);
         }
@@ -777,7 +785,8 @@ public class GalleryScreen : MonoBehaviour
             SetCellMetadata(1, 2, "승리의 기록", "보스를 처치하면 해금됩니다");
             SetCell(1, 2, unlocked,
                 unlocked
-                    ? LoadSprite($"Stage/StageClear_Character_{s}")
+                    ? (s == 3 ? LoadSprite("Stage/StageClear_Character_3A") : null)
+                      ?? LoadSprite($"Stage/StageClear_Character_{s}")
                       ?? LoadSprite($"Stage/StageClear_{s}")
                     : null);
         }
@@ -802,8 +811,11 @@ public class GalleryScreen : MonoBehaviour
                 ? "함정을 밟아 패배하면 해금됩니다"
                 : $"{KoreanLabel(killerKeys[k].key)}에게 패배하면 해금됩니다";
             SetCellMetadata(1, 3 + k, killerKeys[k].displayLabel, defeatHint);
-            SetCell(1, 3 + k, unlocked,
-                unlocked ? LoadSprite($"Defeat/GameOver_Stage{s}_{killerKeys[k].key}") : null);
+            Sprite defeatSprite = (s >= 1 && s <= 3
+                                   ? LoadSprite($"Defeat/GameOver_Stage{s}A_{killerKeys[k].key}")
+                                   : null)
+                                ?? LoadSprite($"Defeat/GameOver_Stage{s}_{killerKeys[k].key}");
+            SetCell(1, 3 + k, unlocked, unlocked ? defeatSprite : null);
         }
 
         LayoutDefeatCells(activeCount);
@@ -846,6 +858,7 @@ public class GalleryScreen : MonoBehaviour
                 string k = EnemyDataTable.Contains(idx)
                     ? EnemyDataTable.Get(idx).Name.Replace(" ", "")
                     : $"Monster{idx}";
+                k = Unit.NormalizePlayerKillerKey(k);
                 list.Add(new KillerKeyEntry { key = k, displayLabel = KoreanLabel(k) + " 패배" });
             }
             list.Add(new KillerKeyEntry { key = "Trap", displayLabel = "함정 패배" });

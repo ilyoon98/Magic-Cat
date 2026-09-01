@@ -166,6 +166,62 @@ public class DoppelgangerUnit : EnemyUnit
         transform.localScale = startScale;
     }
 
+    /// <summary>
+    /// 플레이어를 쓰러뜨린 뒤에는 보라색 잔상까지 지우고 완전히 같은 모습으로 정착한다.
+    /// 전투 중 예고용 복제와 패배 결과용 완전 대체를 분리한다.
+    /// </summary>
+    public void CompleteDefeatReplacement(PlayerUnit defeatedPlayer)
+    {
+        if (defeatedPlayer == null) return;
+        int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 3;
+        Sprite imitationSprite = UnitSpriteCache.LoadPlayerBoardSprite(stage, defeatedPlayer.maxHp);
+        SpriteRenderer renderer = GetComponent<SpriteRenderer>();
+        if (renderer == null || imitationSprite == null) return;
+
+        hasCopiedPlayer = true;
+        CreateBlobShadow(renderer);
+        Transform hpDisplay = transform.Find("HPDisplay");
+        if (hpDisplay != null) hpDisplay.gameObject.SetActive(false);
+        StartCoroutine(TransitionToPerfectReplacement(
+            renderer, imitationSprite, defeatedPlayer.transform.localScale));
+
+        EffectManager.Instance?.PlayDoppelgangerTransform(transform.position);
+    }
+
+    private IEnumerator TransitionToPerfectReplacement(
+        SpriteRenderer renderer, Sprite imitationSprite, Vector3 targetScale)
+    {
+        const float duration = 0.36f;
+        float elapsed = 0f;
+        bool swapped = false;
+        Vector3 startScale = transform.localScale;
+
+        while (elapsed < duration && renderer != null)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float pulse = Mathf.Sin(t * Mathf.PI) * 0.16f;
+            transform.localScale = Vector3.Lerp(startScale, targetScale, t) * (1f + pulse);
+            renderer.color = Color.Lerp(renderer.color, Color.white, t);
+
+            if (!swapped && t >= 0.45f)
+            {
+                swapped = true;
+                renderer.sprite = imitationSprite;
+                Transform shadow = transform.Find("DoppelgangerShadowForm");
+                if (shadow != null) shadow.gameObject.SetActive(false);
+            }
+            yield return null;
+        }
+
+        if (renderer != null)
+        {
+            renderer.sprite = imitationSprite;
+            renderer.color = Color.white;
+        }
+        transform.localScale = targetScale;
+    }
+
     public override void PlaceOnBoard(Vector2Int pos)
     {
         if (!hasBoardPosition)

@@ -146,6 +146,7 @@ public class SpecialSceneController : MonoBehaviour
     /// <param name="killerName">공격한 적 이름 (공백 제거, 예: "Slime", "BigSlime")</param>
     public void ShowGameOver(int stage, string killerName = "")
     {
+        killerName = Unit.NormalizePlayerKillerKey(killerName);
         AudioManager.Instance?.CrossfadeBGM("BGM_Result_Defeat", 1.0f);
         AudioManager.Instance?.PlaySFX("SFX_Result_Defeat");
         StartCoroutine(GameOverSeq(stage, killerName));
@@ -212,7 +213,10 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(FadeToBlack(0.55f));
 
         // 우선순위: Stage+Killer → Stage → 공통  (Defeat/ 폴더)
-        Sprite sp = LoadImage("Defeat", $"GameOver_Stage{stage}_{killerName}")
+        Sprite sp = (stage >= 1 && stage <= 3
+                    ? LoadImage("Defeat", $"GameOver_Stage{stage}A_{killerName}")
+                    : null)
+                 ?? LoadImage("Defeat", $"GameOver_Stage{stage}_{killerName}")
                  ?? LoadImage("Defeat", $"GameOver_Stage{stage}")
                  ?? LoadImage("Defeat", "GameOver");
 
@@ -231,8 +235,8 @@ public class SpecialSceneController : MonoBehaviour
     }
 
     /// <summary>
-    /// 스테이지 3 패배 원화의 상황이 제목만 읽어도 구분되도록 적별 문구를 제공한다.
-    /// 다른 스테이지와 미등록 적은 기존 공통 문구를 유지한다.
+    /// 원인별 패배 원화의 상황이 제목만 읽어도 구분되도록 적별 문구를 제공한다.
+    /// 미등록 적은 기존 공통 문구를 유지한다.
     /// </summary>
     private static void ResolveDefeatCopy(int stage, string killerName,
         out string title, out string subtitle, out string mark)
@@ -240,6 +244,14 @@ public class SpecialSceneController : MonoBehaviour
         title = "전투 패배";
         subtitle = "전열을 가다듬고 다시 도전하세요";
         mark = "DEFEAT";
+
+        if (stage == 1 && killerName == "Goblin")
+        {
+            title = "고블린의 전리품";
+            subtitle = "고블린 무리에게 둘러싸여 장비를 빼앗겼습니다";
+            mark = "CAPTURED";
+            return;
+        }
 
         if (stage != 3) return;
 
@@ -277,7 +289,10 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(FadeToBlack(0.55f));
 
         // 캐릭터 포함 클리어 이미지를 우선 사용하고, 없는 스테이지는 기존 이미지로 폴백한다.
-        Sprite clearSp = LoadImage("Stage", $"StageClear_Character_{stage}")
+        Sprite clearSp = (stage == 3
+                         ? LoadImage("Stage", "StageClear_Character_3A")
+                         : null)
+                      ?? LoadImage("Stage", $"StageClear_Character_{stage}")
                       ?? LoadImage("Stage", $"StageClear_{stage}");
         SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f),
             $"STAGE {stage:00} COMPLETE", "새로운 전장이 열렸습니다", $"{stage:00}");
@@ -322,7 +337,8 @@ public class SpecialSceneController : MonoBehaviour
         // ShowSensitiveImages=false 일 때 이미지 표시 안 함
         bool showImg = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         Sprite landSp = showImg
-            ? LoadImage("Stage", $"Landscape_Character_{stage}")
+            ? (stage == 3 ? LoadImage("Stage", "Landscape_Character_3A") : null)
+              ?? LoadImage("Stage", $"Landscape_Character_{stage}")
               ?? LoadImage("Stage", $"Landscape_{stage}")
             : null;
         if (landSp != null)
@@ -386,7 +402,8 @@ public class SpecialSceneController : MonoBehaviour
         // 풍경 이미지 설정 (ShowSensitiveImages=false 일 때 이미지 표시 안 함)
         bool showImg2 = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         Sprite landSp = showImg2
-            ? LoadImage("Stage", $"Landscape_Character_{stage}")
+            ? (stage == 3 ? LoadImage("Stage", "Landscape_Character_3A") : null)
+              ?? LoadImage("Stage", $"Landscape_Character_{stage}")
               ?? LoadImage("Stage", $"Landscape_{stage}")
             : null;
         if (landSp != null)

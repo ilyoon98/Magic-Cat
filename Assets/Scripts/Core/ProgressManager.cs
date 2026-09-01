@@ -80,7 +80,8 @@ public static class ProgressManager
                 foreach (int index in enemyIndices)
                 {
                     if (!EnemyDataTable.Contains(index)) continue;
-                    UnlockDefeat(s, EnemyDataTable.Get(index).Name.Replace(" ", ""));
+                    UnlockDefeat(s, Unit.NormalizePlayerKillerKey(
+                        EnemyDataTable.Get(index).Name));
                 }
             }
 
@@ -102,6 +103,7 @@ public static class ProgressManager
         PlayerPrefs.SetInt(key, 1);
         PlayerPrefs.Save();
         Debug.Log($"[Gallery] Defeat S{stage} by {killerKey} 해금!");
+        GameUI.Instance?.RefreshEnemyTracker();
     }
 
     // ── 스테이지 클리어 이미지 ────────────────────────────────────────────

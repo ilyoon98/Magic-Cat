@@ -168,7 +168,10 @@ public class StageSelectScreen : MonoBehaviour
 
         // 선택 화면 전용 파생 초상화를 우선 사용한다. 원본 Portraits는 전투/기록용으로
         // 그대로 보존하며, 파생 이미지가 없는 스테이지는 기존 원본으로 안전하게 폴백한다.
-        Sprite portraitSprite = Resources.Load<Sprite>($"UI/Generated/StageSelect_Stage{stage}")
+        Sprite portraitSprite = (stage == 3
+                                ? Resources.Load<Sprite>("UI/Generated/StageSelect_Stage3A")
+                                : null)
+                             ?? Resources.Load<Sprite>($"UI/Generated/StageSelect_Stage{stage}")
                              ?? Resources.Load<Sprite>($"Portraits/Stage{stage}_HP3");
         if (portraitSprite != null)
         {

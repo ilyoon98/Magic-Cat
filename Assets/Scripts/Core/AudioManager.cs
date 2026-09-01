@@ -237,6 +237,14 @@ public class AudioManager : MonoBehaviour
                 duration = 0.40f; startFrequency = 680f; endFrequency = 210f; noise = 0.08f; gain = 0.25f; break;
             case "SFX_Doppelganger_Transform":
                 duration = 0.54f; startFrequency = 280f; endFrequency = 860f; noise = 0.09f; gain = 0.27f; break;
+            case "SFX_Player_DollTransform":
+                duration = 0.58f; startFrequency = 760f; endFrequency = 145f; noise = 0.14f; gain = 0.29f; break;
+            case "SFX_Player_TrapBind":
+                duration = 0.52f; startFrequency = 390f; endFrequency = 980f; noise = 0.08f; gain = 0.27f; break;
+            case "SFX_Player_Hypnosis":
+                duration = 0.68f; startFrequency = 520f; endFrequency = 610f; noise = 0.035f; gain = 0.25f; break;
+            case "SFX_Player_GoblinCarry":
+                duration = 0.48f; startFrequency = 310f; endFrequency = 190f; noise = 0.18f; gain = 0.26f; break;
             case "SFX_MapClear":
                 duration = 0.46f; startFrequency = 440f; endFrequency = 920f; noise = 0.015f; gain = 0.22f; break;
             case "SFX_Result_Clear":

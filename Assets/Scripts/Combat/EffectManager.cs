@@ -42,6 +42,7 @@ public class EffectManager : MonoBehaviour
     public GameObject fxEarthHit;
     public GameObject fxWoodHit;
     public GameObject fxPlayerHit;   // HeartsPinkExplosion — 플레이어 피격
+    public GameObject fxPlayerTransform; // PoofExplosionDark — 패배 변신
     public GameObject fxBlood;       // Blood — 적 피격
 
     private Coroutine cameraShakeRoutine;
@@ -81,6 +82,8 @@ public class EffectManager : MonoBehaviour
 
     private void LoadEffects()
     {
+        // 패배 변신은 실제 플레이어 빌드에서도 사용하므로 Resources에서 우선 로드한다.
+        fxPlayerTransform = Resources.Load<GameObject>("Effects/PoofExplosionDark");
 #if UNITY_EDITOR
         // 경로 prefix
         const string P = "Assets/ToonFX/Prefabs/";
@@ -95,6 +98,8 @@ public class EffectManager : MonoBehaviour
         // 피격에 하트가 터지면 회복으로 오해하기 쉬우므로 타격 계열을 사용한다.
         fxPlayerHit     = Load(P + "Punches/PunchNormal.prefab");
         fxBlood         = Load(P + "Blood/Blood.prefab");
+        if (fxPlayerTransform == null)
+            fxPlayerTransform = Load(P + "Explosions/PoofExplosionDark.prefab");
 #endif
     }
 
@@ -117,6 +122,8 @@ public class EffectManager : MonoBehaviour
     public void PlayWoodHit(Vector3 pos)    => Spawn(fxWoodHit, pos, FallbackFxStyle.Wood);
     public void PlayPlayerHit(Vector3 pos)  => Spawn(fxPlayerHit, pos, FallbackFxStyle.PlayerHit);
     public void PlayPlayerDefeat(Vector3 pos) => Spawn(null, pos, FallbackFxStyle.PlayerDefeat);
+    public void PlayPlayerTransformation(Vector3 pos) =>
+        Spawn(fxPlayerTransform, pos, FallbackFxStyle.PlayerDefeat);
     public void PlayBlood(Vector3 pos)      => Spawn(fxBlood, pos, FallbackFxStyle.Blood);
     public void PlayTrap(Vector3 pos)       => Spawn(null, pos, FallbackFxStyle.Trap);
     public void PlaySkillCast(Vector3 pos, int skillIndex) =>

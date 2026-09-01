@@ -98,6 +98,12 @@ public sealed class CombatIntentIndicator : MonoBehaviour
 /// </summary>
 public class EnemyUnit : Unit
 {
+    /// <summary>
+    /// Enemy.csv의 INDEX. 런타임 HUD가 프리팹 이름이나 컴포넌트 타입을 추측하지 않고
+    /// 정확한 초상화·갤러리 키를 찾을 수 있도록 스폰 시점에 주입한다.
+    /// </summary>
+    public int EnemyIndex { get; private set; }
+
     [HideInInspector] public int moveSpeed  = 1;
     [HideInInspector] public EnemyDataTable.AttackType attackType = EnemyDataTable.AttackType.Strike;
 
@@ -106,6 +112,11 @@ public class EnemyUnit : Unit
     // ── 보스 전용 ────────────────────────────────────────────────────────
     private int  bossTurnCount = 0;
     private bool bossCharging  = false;
+
+    public void SetEnemyIndex(int enemyIndex)
+    {
+        EnemyIndex = enemyIndex;
+    }
 
     // ── 공격 예고 하이라이트 ──────────────────────────────────────────────
     protected readonly List<Vector2Int> warningTiles = new List<Vector2Int>();
@@ -446,6 +457,7 @@ public class EnemyUnit : Unit
     {
         string killerKey = gameObject.name.Replace(" ", "");
         GameManager.LastKillerName = killerKey == "SmallSlime" ? "Slime" : killerKey;
+        GameManager.LastKillerUnit = this;
     }
 
     public override void Attack(Unit target)

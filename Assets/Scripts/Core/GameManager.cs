@@ -19,6 +19,8 @@ public class GameManager : MonoBehaviour
 
     /// <summary>플레이어를 처치한 적 이름 (게임오버 씬 선택에 사용)</summary>
     public static string LastKillerName = "";
+    /// <summary>마지막 피해를 준 적 인스턴스. 처치자 자체가 참여하는 패배 연출에 사용.</summary>
+    public static EnemyUnit LastKillerUnit;
 
     private void Awake()
     {
@@ -34,6 +36,7 @@ public class GameManager : MonoBehaviour
         CancelPendingGameOver();
         Unit.CancelPendingAttackImpacts();
         LastKillerName = "";
+        LastKillerUnit = null;
         SkillProjectile.CancelAll();
         TurnManager.Instance?.Reset();        // 진행 중인 턴 처리 초기화
         StageManager.Instance?.CancelPendingTransition();
@@ -50,6 +53,8 @@ public class GameManager : MonoBehaviour
         CancelPendingGameOver();
         Unit.CancelPendingAttackImpacts();
         SkillProjectile.CancelAll();
+        LastKillerName = "";
+        LastKillerUnit = null;
         // 이동/피격 애니메이션을 진행하던 플레이어가 메뉴 이탈 후 다시 움직여
         // 숨겨진 보드의 함정·회복 타일을 뒤늦게 발동하지 않도록 먼저 중지한다.
         TurnManager.Instance?.GetPlayer()?.StopAllCoroutines();
@@ -110,7 +115,10 @@ public class GameManager : MonoBehaviour
 
     private System.Collections.IEnumerator ShowGameOverAfterDeath()
     {
-        yield return new WaitForSecondsRealtime(0.72f);
+        int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
+        float presentationDuration =
+            Unit.GetPlayerDefeatPresentationDuration(stage, LastKillerName);
+        yield return new WaitForSecondsRealtime(presentationDuration);
         gameOverRoutine = null;
         gameOverPending = false;
         OnGameOver();
@@ -126,12 +134,13 @@ public class GameManager : MonoBehaviour
     private void OnGameOver()
     {
         int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
-        Debug.Log($"[GameManager] 게임오버 — Stage{stage}, Killer={LastKillerName}");
+        string killerKey = Unit.NormalizePlayerKillerKey(LastKillerName);
+        Debug.Log($"[GameManager] 게임오버 — Stage{stage}, Killer={killerKey}");
 
         // 패배 기록 해금 (갤러리용)
-        if (!string.IsNullOrEmpty(LastKillerName))
-            ProgressManager.UnlockDefeat(stage, LastKillerName);
+        if (!string.IsNullOrEmpty(killerKey))
+            ProgressManager.UnlockDefeat(stage, killerKey);
 
-        SpecialSceneController.Instance?.ShowGameOver(stage, LastKillerName);
+        SpecialSceneController.Instance?.ShowGameOver(stage, killerKey);
     }
 }

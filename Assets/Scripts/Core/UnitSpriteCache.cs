@@ -98,7 +98,10 @@ public static class UnitSpriteCache
         int safeHp = Mathf.Clamp(hp, 0, 3);
         string[] paths =
         {
+            stage == 3 ? "Units/Player_Stage3A" : null,
             $"Units/Player_Stage{stage}",
+            stage == 3 ? $"Portraits/Stage3A_HP{safeHp}" : null,
+            stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}_Status_HP{safeHp}" : null,
             $"Characters/Stage{stage}_HP{safeHp}",
             $"Portraits/Stage{stage}_HP{safeHp}",
             $"Characters/Stage{stage}_HP3",
@@ -125,6 +128,17 @@ public static class UnitSpriteCache
         if (SpriteCache.TryGetValue(cacheKey, out Sprite cached) && cached != null)
             return cached;
 
+        // A안의 Stage 3 보드 이미지는 원형 메달 바깥 배경을 런타임에서 투명하게 잘라낸다.
+        if (stage == 3)
+        {
+            Sprite stage3A = LoadCircularTokenSprite("Units/Player_Stage3A");
+            if (stage3A != null)
+            {
+                SpriteCache[cacheKey] = stage3A;
+                return stage3A;
+            }
+        }
+
         // 보드 전용 유닛 이미지가 추가되면 별도 크롭 없이 가장 먼저 사용한다.
         Sprite dedicated = LoadSprite($"Units/Player_Stage{stage}");
         if (dedicated != null)
@@ -135,6 +149,7 @@ public static class UnitSpriteCache
 
         string[] portraitPaths =
         {
+            stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}_Status_HP{safeHp}" : null,
             $"Characters/Stage{stage}_HP{safeHp}",
             $"Portraits/Stage{stage}_HP{safeHp}",
             $"Characters/Stage{stage}_HP3",
@@ -143,6 +158,7 @@ public static class UnitSpriteCache
 
         foreach (string path in portraitPaths)
         {
+            if (string.IsNullOrWhiteSpace(path)) continue;
             Sprite source = Resources.Load<Sprite>(path);
             if (source == null || source.texture == null) continue;
 
@@ -162,6 +178,71 @@ public static class UnitSpriteCache
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// 사각 이미지의 중앙 원만 남겨 보드 표시말로 사용한다. 읽기 불가 텍스처라면
+    /// 원본 Sprite를 반환하여 리소스 누락 대신 안전한 폴백을 제공한다.
+    /// </summary>
+    public static Sprite LoadCircularTokenSprite(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        string cacheKey = $"CircularToken/{path}";
+        if (SpriteCache.TryGetValue(cacheKey, out Sprite cached) && cached != null)
+            return cached;
+
+        Sprite sourceSprite = Resources.Load<Sprite>(path);
+        Texture2D source = sourceSprite != null
+            ? sourceSprite.texture
+            : Resources.Load<Texture2D>(path);
+        if (source == null) return null;
+
+        Color32[] pixels;
+        try
+        {
+            pixels = source.GetPixels32();
+        }
+        catch (UnityException)
+        {
+            return LoadSprite(path);
+        }
+
+        int width = source.width;
+        int height = source.height;
+        float centerX = (width - 1) * 0.5f;
+        float centerY = (height - 1) * 0.5f;
+        float radius = Mathf.Min(width, height) * 0.495f;
+        float radiusSq = radius * radius;
+
+        for (int y = 0; y < height; y++)
+        {
+            float dy = y - centerY;
+            int row = y * width;
+            for (int x = 0; x < width; x++)
+            {
+                float dx = x - centerX;
+                if (dx * dx + dy * dy <= radiusSq) continue;
+                Color32 pixel = pixels[row + x];
+                pixel.a = 0;
+                pixels[row + x] = pixel;
+            }
+        }
+
+        var maskedTexture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        maskedTexture.name = $"{source.name}_CircularToken";
+        maskedTexture.SetPixels32(pixels);
+        maskedTexture.Apply(false, false);
+
+        Sprite result = Sprite.Create(
+            maskedTexture,
+            new Rect(0, 0, width, height),
+            new Vector2(0.5f, 0.5f),
+            height,
+            0u,
+            SpriteMeshType.FullRect);
+        result.name = $"{source.name}_CircularToken";
+        SpriteCache[cacheKey] = result;
+        return result;
     }
 
     /// <summary>플레이어를 검은 외곽선과 스테이지 색 테두리가 있는 초상 토큰으로 구성한다.</summary>

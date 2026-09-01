@@ -32,7 +32,18 @@
       "Bash(rm -f Assets/Resources/Table/Character.csv Assets/Resources/Table/Character.csv.meta)",
       "Bash(git checkout *)",
       "Bash(git commit *)",
-      "Bash(python -)"
+      "Bash(python -)",
+      "mcp__filesystem__list_directory",
+      "Bash(xargs grep *)",
+      "Bash(python -c ' *)",
+      "Bash(C:\\\\Python311\\\\python.exe -m pip install pypdf --quiet)",
+      "PowerShell(pip install pypdf --quiet 2>&1)",
+      "PowerShell(& 'C:\\\\Python311\\\\python.exe' -m pip install pypdf 2>&1)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(C:\\\\Python311\\\\python.exe -m pip install Pillow -q)",
+      "PowerShell(python --version)",
+      "PowerShell(pip install Pillow -q 2>&1)"
     ]
   }
 }

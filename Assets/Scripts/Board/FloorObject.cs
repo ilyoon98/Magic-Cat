@@ -166,11 +166,16 @@ public class FloorObject : MonoBehaviour
     private bool ActivateTrap(Unit unit)
     {
         if (!IsActive) return false;
+        // 사망 코루틴이 즉시 시작되므로 원인을 피해 적용보다 먼저 기록해야 한다.
+        if (unit is PlayerUnit)
+        {
+            GameManager.LastKillerName = "Trap";
+            GameManager.LastKillerUnit = null;
+        }
         unit.TakeDamage(1);
         EffectManager.Instance?.PlayTrap(unit.transform.position);
         if (!unit.IsAlive && unit is PlayerUnit)
         {
-            GameManager.LastKillerName = "Trap";
             GameManager.Instance?.OnPlayerDead();
         }
         GameUI.Instance?.ShowNotify("함정 발동!  ♥ -1", 0.9f);

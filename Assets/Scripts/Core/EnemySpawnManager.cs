@@ -199,6 +199,7 @@ public class EnemySpawnManager : MonoBehaviour
         enemy.attackRange  = data.AttackRange;
         enemy.moveSpeed    = data.MoveSpeed;
         enemy.attackType   = data.AttackType;
+        enemy.SetEnemyIndex(enemyIndex);
 
         // ── 보조 컴포넌트 ─────────────────────────────────────────────────
         if (go.GetComponent<StatusEffectHandler>() == null)
@@ -288,7 +289,7 @@ public class EnemySpawnManager : MonoBehaviour
     /// 스프라이트가 없을 때 원형 폴백에 적용된다.
     /// Enemy.csv에 새 몬스터를 추가하면 이 표에도 항목을 추가할 수 있다.
     /// </summary>
-    private static Color GetIndexColor(int index) => index switch
+    public static Color GetEnemyFallbackColor(int index) => index switch
     {
         1 => new Color(0.35f, 0.85f, 0.35f),  // 고블린      — 초록
         2 => new Color(0.55f, 0.30f, 0.75f),  // 오크        — 보라
@@ -303,6 +304,8 @@ public class EnemySpawnManager : MonoBehaviour
         11 => new Color(0.12f, 0.04f, 0.25f), // 대마법사    — 심연 보라 (보스)
         _ => new Color(1.00f, 0.45f, 0.45f),  // 기타        — 분홍
     };
+
+    private static Color GetIndexColor(int index) => GetEnemyFallbackColor(index);
 
     // ── 스프라이트 이름 폴백 (INDEX → 영어 파일명) ───────────────────────
     /// <summary>
@@ -329,6 +332,33 @@ public class EnemySpawnManager : MonoBehaviour
         11 => "Stage3/Archmage",
         _ => null,
     };
+
+    /// <summary>
+    /// 월드 유닛과 HUD가 같은 우선순위로 몬스터 이미지를 찾게 하는 공용 로더.
+    /// 스테이지 전용 원화 → CSV 이름 → 영문 폴백 순서로 탐색한다.
+    /// </summary>
+    public static Sprite LoadEnemySprite(int enemyIndex, int stage)
+    {
+        string generatedPath = GetGeneratedSpritePath(enemyIndex, stage);
+        Sprite sprite = string.IsNullOrEmpty(generatedPath)
+            ? null
+            : UnitSpriteCache.LoadSprite(generatedPath);
+
+        if (sprite == null && EnemyDataTable.Contains(enemyIndex))
+        {
+            string dataName = EnemyDataTable.Get(enemyIndex).Name.Replace(" ", "");
+            sprite = UnitSpriteCache.LoadSprite($"Units/{dataName}");
+        }
+
+        if (sprite == null)
+        {
+            string englishName = GetEnglishSpriteName(enemyIndex);
+            if (!string.IsNullOrEmpty(englishName))
+                sprite = UnitSpriteCache.LoadSprite($"Units/{englishName}");
+        }
+
+        return sprite;
+    }
 
     private static string GetGeneratedSpritePath(int enemyIndex, int stage)
     {

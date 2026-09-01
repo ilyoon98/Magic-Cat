@@ -16,25 +16,30 @@ public static class Stage3ContentValidator
         "SkillIcons/Stage3_Q",
         "SkillIcons/Stage3_E",
 
-        "UI/Generated/StageSelect_Stage3",
-        "Units/Player_Stage3",
-        "Portraits/Stage3_HP0",
-        "Portraits/Stage3_HP1",
-        "Portraits/Stage3_HP2",
-        "Portraits/Stage3_HP3",
+        "UI/Generated/StageSelect_Stage3A",
+        "Units/Player_Stage3A",
+        "Units/Player_Stage3A_Doll",
+        "Portraits/Stage3A_HP0",
+        "Portraits/Stage3A_HP0_ArchmageDoll",
+        "Portraits/Stage3A_HP0_Trap",
+        "Portraits/Stage3A_HP0_StarMoth",
+        "Portraits/Stage3A_HP0_Doppelganger",
+        "Portraits/Stage3A_HP1",
+        "Portraits/Stage3A_HP2",
+        "Portraits/Stage3A_HP3",
 
         "Units/Stage3/StarMoth",
         "Units/Stage3/Doppelganger",
         "Units/Stage3/Archmage",
 
-        "Stage/Landscape_Character_3",
-        "Stage/StageClear_Character_3",
+        "Stage/Landscape_Character_3A",
+        "Stage/StageClear_Character_3A",
         "Stage/AllClear",
 
-        "Defeat/GameOver_Stage3_StarMoth",
-        "Defeat/GameOver_Stage3_Doppelganger",
-        "Defeat/GameOver_Stage3_Archmage",
-        "Defeat/GameOver_Stage3_Trap",
+        "Defeat/GameOver_Stage3A_StarMoth",
+        "Defeat/GameOver_Stage3A_Doppelganger",
+        "Defeat/GameOver_Stage3A_Archmage",
+        "Defeat/GameOver_Stage3A_Trap",
     };
 
     // UnitSpriteCache 또는 전용 타일 로더가 Texture2D를 런타임 Sprite로 변환하는 경로.
@@ -43,6 +48,7 @@ public static class Stage3ContentValidator
     {
         "Tiles/Stage3/Floor_QuietObservatory",
         "FloorObjects/Generated/Trap_Stage3",
+        "Units/Player_Stage3A_Doll",
         "Units/Stage3/StarMoth",
         "Units/Stage3/Doppelganger",
         "Units/Stage3/Archmage",
@@ -50,10 +56,10 @@ public static class Stage3ContentValidator
 
     private static readonly string[] DefeatArtPaths =
     {
-        "Defeat/GameOver_Stage3_StarMoth",
-        "Defeat/GameOver_Stage3_Doppelganger",
-        "Defeat/GameOver_Stage3_Archmage",
-        "Defeat/GameOver_Stage3_Trap",
+        "Defeat/GameOver_Stage3A_StarMoth",
+        "Defeat/GameOver_Stage3A_Doppelganger",
+        "Defeat/GameOver_Stage3A_Archmage",
+        "Defeat/GameOver_Stage3A_Trap",
     };
 
     [MenuItem("QA/Validate Stage 3 Content", false, 50)]
