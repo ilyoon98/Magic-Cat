@@ -949,6 +949,19 @@ public static class UITheme
         "아주 크게  ·  125%",
     };
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntimeState()
+    {
+        // 플레이 모드 재진입 시 이전 세션에서 생성한 Sprite가 Unity fake-null로 남지 않게 한다.
+        roundedSurfaceSprite = null;
+        bodyFont = null;
+        strongFont = null;
+        displayFont = null;
+        loaded = false;
+        boundScaler = null;
+        uiScaleLoaded = false;
+    }
+
     public static Font BodyFont
     {
         get { EnsureLoaded(); return bodyFont; }
@@ -1006,12 +1019,12 @@ public static class UITheme
 
     private static void EnsureLoaded()
     {
+        // 런타임 리소스가 씬 전환/플레이 모드 재진입으로 소멸했으면 즉시 다시 만든다.
+        if (roundedSurfaceSprite == null)
+            roundedSurfaceSprite = CreateRoundedRectSprite();
+
         if (loaded) return;
         loaded = true;
-        // 런타임 Texture2D로 만든 Sprite는 플레이 모드 재진입이나 리소스 정리 뒤에
-        // Unity의 fake-null 상태가 되어 모든 공용 UI 면이 한꺼번에 사라질 수 있다.
-        // 엔진에 포함된 영구 9-slice Sprite를 사용하고, 없으면 단색 면으로 안전하게 폴백한다.
-        roundedSurfaceSprite = Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
         bodyFont        = Resources.Load<Font>("Fonts/NanumGothic-Regular");
         strongFont      = Resources.Load<Font>("Fonts/NanumGothic-Bold");
         displayFont     = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -1086,6 +1099,48 @@ public static class UITheme
         outline.effectColor = border;
         outline.effectDistance = new Vector2(borderWidth, -borderWidth);
         outline.useGraphicAlpha = true;
+    }
+
+    /// <summary>
+    /// Unity 버전마다 존재 여부가 다른 UI/Skin 내장 리소스 대신 사용하는 작은 영구 9-slice 마스크.
+    /// 면 색상과 얇은 외곽선은 각 Image에서 따로 적용하므로 이 텍스처는 흰색 알파만 가진다.
+    /// </summary>
+    private static Sprite CreateRoundedRectSprite()
+    {
+        const int size = 64;
+        const float radius = 14f;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "RuntimeRoundedUISurface",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+
+        var pixels = new Color[size * size];
+        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        Vector2 inner = new Vector2(center.x - radius, center.y - radius);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            Vector2 q = new Vector2(
+                Mathf.Max(Mathf.Abs(x - center.x) - inner.x, 0f),
+                Mathf.Max(Mathf.Abs(y - center.y) - inner.y, 0f));
+            float distance = q.magnitude;
+            float alpha = 1f - Mathf.SmoothStep(radius - 1.25f, radius + 0.75f, distance);
+            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+        }
+
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+
+        const float sliceBorder = 17f;
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f), size, 0u, SpriteMeshType.FullRect,
+            new Vector4(sliceBorder, sliceBorder, sliceBorder, sliceBorder));
+        sprite.name = "RuntimeRoundedUISurfaceSprite";
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
     }
 
     public static void SetButtonAccent(Image image, Color accent)
