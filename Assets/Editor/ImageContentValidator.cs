@@ -29,6 +29,20 @@ public static class ImageContentValidator
 
     private static readonly ImageRule[] Rules = BuildRules();
 
+    // 블록 압축(DXT/BC/ASTC)은 가로·세로가 4의 배수여야 한다. 아니면 Unity가 RGBA32로
+    // 남겨 한 장에 5~8MB를 차지하므로, 일정 크기 이상의 Resources 텍스처는 압축 여부를 검사한다.
+    private const int CompressionCheckMinSize = 512;
+    private static readonly HashSet<string> CompressionCheckExempt = new HashSet<string>
+    {
+        // Stage2_Status_HP3가 있어 런타임에 로드되지 않는 원본 폴백 (3328×4864).
+        "Assets/Resources/Portraits/Stage2/Stage2_HP3.png",
+    };
+    private static readonly HashSet<TextureFormat> UncompressedFormats = new HashSet<TextureFormat>
+    {
+        TextureFormat.RGBA32, TextureFormat.ARGB32, TextureFormat.BGRA32,
+        TextureFormat.RGB24, TextureFormat.RGBAHalf, TextureFormat.RGBAFloat,
+    };
+
     [MenuItem("QA/Validate Image Content", false, 51)]
     public static void ValidateFromMenu()
     {
@@ -69,15 +83,37 @@ public static class ImageContentValidator
                 errors.Add($"화면비: Resources/{rule.Path} · {aspect:0.000}:1");
         }
 
+        int compressionChecked = ValidateCompression(errors);
+
         if (errors.Count == 0)
         {
-            report = $"[ImageContentValidator] 이미지 {Rules.Length}개 규격 검증 통과";
+            report = $"[ImageContentValidator] 이미지 {Rules.Length}개 규격 · " +
+                     $"텍스처 {compressionChecked}개 압축 검증 통과";
             return true;
         }
 
         report = $"[ImageContentValidator] 이미지 검증 실패 {errors.Count}건\n - " +
                  string.Join("\n - ", errors);
         return false;
+    }
+
+    private static int ValidateCompression(List<string> errors)
+    {
+        int checkedCount = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (CompressionCheckExempt.Contains(path)) continue;
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture == null || Mathf.Max(texture.width, texture.height) < CompressionCheckMinSize)
+                continue;
+
+            checkedCount++;
+            if (UncompressedFormats.Contains(texture.format))
+                errors.Add($"압축 안 됨: {path} · {texture.width}x{texture.height} {texture.format} " +
+                           "(가로·세로를 4의 배수로 맞추고 최대 크기 축소 후에도 4의 배수인지 확인)");
+        }
+        return checkedCount;
     }
 
     private static ImageRule[] BuildRules()

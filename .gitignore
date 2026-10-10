@@ -35,3 +35,6 @@ Thumbs.db
 #       실질적인 해결은 무시가 아니라 Assets/Resources/ 밖으로 옮기는 것.
 /[Aa]ssets/[Rr]esources/초상화참고자료/
 /[Aa]ssets/[Rr]esources/초상화참고자료.meta
+# 2026-10-10 Assets 밖으로 이동 완료. 빌드에 포함되지 않는 로컬 전용 참고 자료.
+/ArtReferences/초상화참고자료/
+/ArtReferences/초상화참고자료.meta
