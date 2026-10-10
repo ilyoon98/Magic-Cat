@@ -14,6 +14,8 @@ using UnityEngine;
 public static class UnitSpriteCache
 {
     private static Sprite _circleSprite;
+    private static Sprite _softGlowSprite;
+    private static Sprite _bottomShadeSprite;
     private static Sprite _playerTokenSprite;
     private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
 
@@ -23,6 +25,8 @@ public static class UnitSpriteCache
     private static void ResetRuntimeCache()
     {
         _circleSprite = null;
+        _softGlowSprite = null;
+        _bottomShadeSprite = null;
         _playerTokenSprite = null;
         SpriteCache.Clear();
     }
@@ -33,6 +37,26 @@ public static class UnitSpriteCache
         {
             if (_circleSprite == null) _circleSprite = CreateCircle();
             return _circleSprite;
+        }
+    }
+
+    /// <summary>중심이 불투명하고 가장자리로 갈수록 사라지는 원형 광원. 무배경 초상화 뒤 백라이트용.</summary>
+    public static Sprite SoftGlowSprite
+    {
+        get
+        {
+            if (_softGlowSprite == null) _softGlowSprite = CreateSoftGlow();
+            return _softGlowSprite;
+        }
+    }
+
+    /// <summary>아래쪽이 불투명하고 위로 갈수록 사라지는 세로 그라데이션. 전체 화면 원화 위 버튼 음영용.</summary>
+    public static Sprite BottomShadeSprite
+    {
+        get
+        {
+            if (_bottomShadeSprite == null) _bottomShadeSprite = CreateBottomShade();
+            return _bottomShadeSprite;
         }
     }
 
@@ -332,6 +356,49 @@ public static class UnitSpriteCache
         tex.Apply();
         // 원형은 ppu = size → 1 world unit 크기
         return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    private static Sprite CreateSoftGlow()
+    {
+        const int size = 128;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[size * size];
+        float c = (size - 1) / 2f;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - c) / c, dy = (y - c) / c;
+                float falloff = 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                // smoothstep으로 중심부는 넓게, 가장자리는 경계선 없이 사라지게 한다.
+                float a = falloff * falloff * (3f - 2f * falloff);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    private static Sprite CreateBottomShade()
+    {
+        const int height = 64;
+        var tex = new Texture2D(1, height, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[height];
+        for (int y = 0; y < height; y++)
+        {
+            float t = 1f - y / (height - 1f);       // 아래 1 → 위 0
+            pixels[y] = new Color(1f, 1f, 1f, t * t * (3f - 2f * t));
+        }
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, 1, height), new Vector2(0.5f, 0.5f), height);
     }
 
     private static Sprite CreateHexToken()

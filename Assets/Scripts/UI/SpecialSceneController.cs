@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -31,11 +32,20 @@ public class SpecialSceneController : MonoBehaviour
 
     private GameObject sceneRoot;    // 특별 씬 루트
     private Image      sceneImage;   // 메인 일러스트
+    private Image      sceneBottomShade; // 원화 위 버튼 가독성용 하단 음영
     private Button     btn1, btn2;   // 하단 버튼
     private GameObject sceneFallbackRoot;
     private Text       sceneFallbackTitle;
     private Text       sceneFallbackSubtitle;
     private Text       sceneFallbackMark;
+
+    // 패배 원화 16종의 평균 밝기(sRGB 휘도)를 이 값 근처로 맞춘다. 2026-10 측정 기준
+    // Stage 1 숲 장면 0.17~0.19, Stage 2·3 야간 장면 0.11~0.18.
+    private const float DefeatTargetLuminance = 0.155f;
+    private const float DefeatMinExposure     = 0.84f;   // 원화 대비가 무너지지 않도록 최대 16%만 낮춘다
+    private const float BottomShadeHeight     = 230f;
+    private const float BottomShadeAlpha      = 0.72f;
+    private readonly Dictionary<Texture, float> luminanceCache = new Dictionary<Texture, float>();
 
     private GameObject landscapeRoot; // 풍경 씬 루트
     private Image      landscapeImg;
@@ -75,6 +85,16 @@ public class SpecialSceneController : MonoBehaviour
         sceneImage.raycastTarget = false;
 
         BuildSceneFallback(sceneRoot.transform);
+
+        // 원화 하단을 버튼 높이까지만 어둡게 눌러 캐릭터 얼굴·패배 원인은 그대로 둔다.
+        sceneBottomShade = MakeImage(sceneRoot.transform, "SceneBottomShade",
+            Vector2.zero, new Vector2(1f, 0f));
+        var shadeRt = sceneBottomShade.rectTransform;
+        shadeRt.pivot = new Vector2(0.5f, 0f);
+        shadeRt.sizeDelta = new Vector2(0f, BottomShadeHeight);
+        sceneBottomShade.sprite = UnitSpriteCache.BottomShadeSprite;
+        sceneBottomShade.color = new Color(0f, 0f, 0f, BottomShadeAlpha);
+        sceneBottomShade.raycastTarget = false;
 
         // 하단 버튼 영역
         var btnRow = new GameObject("BtnRow");
@@ -224,6 +244,7 @@ public class SpecialSceneController : MonoBehaviour
             out string defeatSubtitle, out string defeatMark);
         SetupScene(sp, new Color(0.12f, 0.02f, 0.02f),
             defeatTitle, defeatSubtitle, defeatMark);
+        if (sp != null) sceneImage.color = ResolveDefeatExposure(sp.texture);
 
         SetBtn(btn1, "같은 스테이지 재도전", new Color(0.75f, 0.18f, 0.18f),
                () => StartCoroutine(RetryStageSeq(stage)));
@@ -497,6 +518,7 @@ public class SpecialSceneController : MonoBehaviour
             sceneImage.sprite = null;
             sceneImage.color = Color.clear;
         }
+        if (sceneBottomShade != null) sceneBottomShade.gameObject.SetActive(hasArt);
 
         if (sceneFallbackRoot != null)
         {
@@ -752,6 +774,56 @@ public class SpecialSceneController : MonoBehaviour
 
     private void GoRestart() =>
         UnityEngine.SceneManagement.SceneManager.LoadScene(0);
+
+    // ── 패배 원화 노출 보정 ───────────────────────────────────────────────
+    /// <summary>
+    /// 원화의 평균 밝기를 측정해 기준보다 밝은 패배 원화만 살짝 어둡게 맞춘다.
+    /// 어두운 원화는 그대로 둔다 (곱셈 틴트로는 밝힐 수 없고, 밝히면 노이즈가 드러난다).
+    /// </summary>
+    private Color ResolveDefeatExposure(Texture tex)
+    {
+        float lum = MeasureLuminance(tex);
+        if (lum <= 0f) return Color.white;
+        float k = Mathf.Clamp(DefeatTargetLuminance / lum, DefeatMinExposure, 1f);
+        return new Color(k, k, k, 1f);
+    }
+
+    /// <summary>
+    /// 텍스처를 sRGB RenderTexture로 축소해 평균 휘도를 구한다. 밉맵이 없는 원화도
+    /// 256×144 표본이면 평균 오차가 1~2% 안쪽이다. 결과는 텍스처별로 캐시한다.
+    /// </summary>
+    private float MeasureLuminance(Texture tex)
+    {
+        if (tex == null) return 0f;
+        if (luminanceCache.TryGetValue(tex, out float cached)) return cached;
+
+        const int w = 256, h = 144;
+        RenderTexture rt = RenderTexture.GetTemporary(w, h, 0,
+            RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        RenderTexture prev = RenderTexture.active;
+        var probe = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        float lum = 0f;
+        try
+        {
+            Graphics.Blit(tex, rt);
+            RenderTexture.active = rt;
+            probe.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
+            probe.Apply(false);
+            Color32[] px = probe.GetPixels32();
+            double sum = 0;
+            foreach (Color32 c in px)
+                sum += 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+            lum = (float)(sum / (px.Length * 255.0));
+        }
+        finally
+        {
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            Destroy(probe);
+        }
+        luminanceCache[tex] = lum;
+        return lum;
+    }
 
     // ── Resources 로드 (Sprite → Texture2D 폴백) ──────────────────────────
     /// <param name="folder">예: "Defeat", "Stage", "Scenes"</param>

@@ -28,6 +28,13 @@ public class PortraitPanel : MonoBehaviour
     // ── 우측 대형 초상화 ──────────────────────────────────────────────────
     private GameObject bigPortraitFrame;
     private Image bigPortraitImage;
+    private Image bigPortraitBacklight;   // 무배경(B) 초상화가 어두운 패널에 묻히지 않게 하는 공통 외곽광
+    private readonly HashSet<Sprite> cutoutPortraits = new HashSet<Sprite>();
+
+    // 2:3 초상화가 프레임 안쪽 폭(330 - 32×2)에 맞춰질 때의 표시 크기보다 약간 크게 깐다.
+    private const float BacklightWidth  = 330f;
+    private const float BacklightHeight = 470f;
+    private const float BacklightAlpha  = 0.40f;
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
     private GameObject gaugeRoot;
@@ -436,6 +443,16 @@ public class PortraitPanel : MonoBehaviour
         var frameImage = frame.AddComponent<Image>();
         UITheme.ApplyPanel(frameImage, new Color(0.04f, 0.05f, 0.08f, 0.92f));
 
+        // 불투명 HP 초상화는 이 광원을 완전히 덮으므로 무배경 초상화일 때만 켠다.
+        bigPortraitBacklight = new GameObject("BigPortraitBacklight").AddComponent<Image>();
+        bigPortraitBacklight.transform.SetParent(frame.transform, false);
+        var brt = bigPortraitBacklight.rectTransform;
+        brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 0.5f);
+        brt.sizeDelta = new Vector2(BacklightWidth, BacklightHeight);
+        bigPortraitBacklight.sprite = UnitSpriteCache.SoftGlowSprite;
+        bigPortraitBacklight.raycastTarget = false;
+        bigPortraitBacklight.gameObject.SetActive(false);
+
         bigPortraitImage = new GameObject("BigPortraitImage").AddComponent<Image>();
         bigPortraitImage.transform.SetParent(frame.transform, false);
         var irt = bigPortraitImage.rectTransform;
@@ -476,6 +493,7 @@ public class PortraitPanel : MonoBehaviour
         }
 
         killerHp0Sprites.Clear();
+        cutoutPortraits.Clear();
         if (stage == 1)
         {
             LoadKillerHp0("Orc", "Portraits/Stage1/Stage1B_HP0_Orc", "Portraits/Stage1/Stage1A_HP0_Orc");
@@ -551,9 +569,12 @@ public class PortraitPanel : MonoBehaviour
         }
     }
 
-    private static Sprite LoadSprite(string path)
+    private Sprite LoadSprite(string path)
     {
-        return UnitSpriteCache.LoadSprite(path);
+        Sprite sprite = UnitSpriteCache.LoadSprite(path);
+        // `B` 접미 HP0 초상화는 실제 알파 무배경 규격이다 (Image_Production_Backlog P3-5).
+        if (sprite != null && path.Contains("B_HP0_")) cutoutPortraits.Add(sprite);
+        return sprite;
     }
 
     private void ApplyHpPortrait(int hp)
@@ -587,6 +608,17 @@ public class PortraitPanel : MonoBehaviour
 
         bigPortraitImage.sprite = sprite;
         bigPortraitImage.gameObject.SetActive(true);
+        if (bigPortraitBacklight != null)
+        {
+            bool cutout = cutoutPortraits.Contains(sprite);
+            bigPortraitBacklight.gameObject.SetActive(cutout);
+            if (cutout)
+            {
+                Color accent = UnitSpriteCache.GetPlayerAccent(currentStage);
+                accent.a = BacklightAlpha;
+                bigPortraitBacklight.color = accent;
+            }
+        }
         bigPortraitFrame.SetActive(true);
     }
 
