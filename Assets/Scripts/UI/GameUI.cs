@@ -20,7 +20,12 @@ public class GameUI : MonoBehaviour
     private Text   actionMoveText;
     private Text   actionSkillText;
     private Button endTurnButton;
-    private Text   actionCountText;   // EndTurnBtn 위쪽 "행동 X/2" 표시
+    private Text   actionCountText;
+    private Text   actionPromptText;
+    private readonly Image[] actionPips = new Image[2];
+    private readonly float[] actionPipFeedback = new float[2];
+    private int displayedRemainingActions = -1;
+    private PlayerUnit actionPanelPlayer;
     private Text   notifyText;
     private GameObject notifyPanel;
     private RectTransform notifyRect;
@@ -89,6 +94,8 @@ public class GameUI : MonoBehaviour
 
     private void Update()
     {
+        AnimateActionPips();
+
         if (bossCastPanel != null && bossCastPanel.activeSelf && bossOrbitRing != null)
         {
             bossOrbitRing.Rotate(0f, 0f, -18f * Time.unscaledDeltaTime);
@@ -145,27 +152,7 @@ public class GameUI : MonoBehaviour
             new Vector2(0.42f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
             "플레이어 턴", 38, Color.white, TextAnchor.MiddleCenter);
 
-        // ━━━ 하단: 행동 현황 패널 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        var actionPanel = MakePanel(canvas.transform, "ActionPanel",
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 66f), new Vector2(460f, 108f),
-            new Color(0.015f, 0.035f, 0.065f, 0.88f));
-        MakeHudAccent(actionPanel.transform, "ActionAccent", UITheme.RuneCyan);
-
-        actionAttackText = MakeText(actionPanel.transform, "AtkText",
-            new Vector2(0f, 0f), new Vector2(0.33f, 1f),
-            Vector2.zero, Vector2.zero,
-            "⚔ 공격\n○", 28, Color.white, TextAnchor.MiddleCenter);
-
-        actionMoveText = MakeText(actionPanel.transform, "MoveText",
-            new Vector2(0.33f, 0f), new Vector2(0.66f, 1f),
-            Vector2.zero, Vector2.zero,
-            "👣 이동\n○", 28, Color.white, TextAnchor.MiddleCenter);
-
-        actionSkillText = MakeText(actionPanel.transform, "SkillText",
-            new Vector2(0.66f, 0f), new Vector2(1f, 1f),
-            Vector2.zero, Vector2.zero,
-            "✦ 스킬\n○", 28, Color.white, TextAnchor.MiddleCenter);
+        BuildActionPanel(canvas.transform);
 
         // ━━━ 좌측 하단: 턴 종료 버튼 (SkillBar 위) ━━━━━━━━━━━━━━━━━━━━━━━━━
         endTurnButton = MakeButton(canvas.transform, "EndTurnBtn",
@@ -175,24 +162,6 @@ public class GameUI : MonoBehaviour
         endTurnButton.GetComponentInChildren<Text>().text = "턴 종료\n[Space]";
         endTurnButton.GetComponentInChildren<Text>().fontSize = 34;
         endTurnButton.onClick.AddListener(() => TurnManager.Instance?.SkipTurn());
-
-        // 버튼 위쪽: 행동 X/2 카운터 텍스트
-        var actGo = new GameObject("ActionCount");
-        actGo.transform.SetParent(endTurnButton.transform, false);
-        var art = actGo.AddComponent<RectTransform>();
-        art.anchorMin        = new Vector2(0f, 1f);
-        art.anchorMax        = new Vector2(1f, 1f);
-        art.pivot            = new Vector2(0.5f, 0f);
-        art.anchoredPosition = new Vector2(0f, 8f);
-        art.sizeDelta        = new Vector2(0f, 40f);
-        actionCountText = actGo.AddComponent<Text>();
-        actionCountText.text      = "행동 0 / 2";
-        actionCountText.fontSize  = 27;
-        actionCountText.color     = new Color(0.75f, 0.85f, 1f);
-        actionCountText.alignment = TextAnchor.MiddleCenter;
-        actionCountText.font      = UITheme.BodyFont;
-        actionCountText.supportRichText = true;
-        UITheme.StyleText(actionCountText);
 
         // ━━━ 우상단: 메뉴 버튼 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var menuBtn = MakeButton(canvas.transform, "MenuBtn",
@@ -232,11 +201,116 @@ public class GameUI : MonoBehaviour
         BuildInGameMenu(canvas.transform);
     }
 
+    private void BuildActionPanel(Transform canvasRoot)
+    {
+        var panel = MakePanel(canvasRoot, "ActionPanel",
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 66f), new Vector2(460f, 108f),
+            new Color(0.015f, 0.035f, 0.065f, 0.92f));
+        panel.raycastTarget = false;
+        MakeHudAccent(panel.transform, "ActionAccent", UITheme.RuneCyan);
+
+        actionCountText = MakeText(panel.transform, "ActionCount",
+            new Vector2(0.045f, 0.58f), new Vector2(0.68f, 0.94f),
+            Vector2.zero, Vector2.zero, "행동 대기", 22, UITheme.MutedText, TextAnchor.MiddleLeft);
+        actionCountText.font = UITheme.StrongFont;
+        actionCountText.raycastTarget = false;
+
+        for (int i = 0; i < actionPips.Length; i++)
+        {
+            var pip = MakePanel(panel.transform, $"ActionSlot{i + 1}",
+                new Vector2(1f, 0.76f), new Vector2(1f, 0.76f),
+                new Vector2(-86f + i * 45f, 0f), new Vector2(35f, 10f), UITheme.CardSoft);
+            pip.raycastTarget = false;
+            actionPips[i] = pip;
+        }
+
+        var divider = MakePanel(panel.transform, "ActionDivider",
+            new Vector2(0.045f, 0.57f), new Vector2(0.955f, 0.57f),
+            Vector2.zero, new Vector2(0f, 1f), new Color(0.47f, 0.64f, 0.76f, 0.28f));
+        divider.raycastTarget = false;
+
+        actionMoveText = BuildActionLabel(panel.transform, "MoveText", 0, "이동");
+        actionAttackText = BuildActionLabel(panel.transform, "AtkText", 1, "공격");
+        actionSkillText = BuildActionLabel(panel.transform, "SkillText", 2, "스킬 행동");
+
+        actionPromptText = MakeText(panel.transform, "ActionPrompt",
+            new Vector2(0.045f, 0.02f), new Vector2(0.955f, 0.56f),
+            Vector2.zero, Vector2.zero, "", 22, UITheme.FrostText, TextAnchor.MiddleCenter);
+        actionPromptText.raycastTarget = false;
+        actionPromptText.resizeTextForBestFit = true;
+        actionPromptText.resizeTextMinSize = 16;
+        actionPromptText.resizeTextMaxSize = 22;
+        actionPromptText.enabled = false;
+    }
+
+    private Text BuildActionLabel(Transform parent, string name, int column, string label)
+    {
+        var text = MakeText(parent, name,
+            new Vector2(column / 3f, 0.02f), new Vector2((column + 1) / 3f, 0.56f),
+            Vector2.zero, Vector2.zero, label, 22, UITheme.MutedText, TextAnchor.MiddleCenter);
+        text.raycastTarget = false;
+        return text;
+    }
+
+    public void SetActionPrompt(string prompt)
+    {
+        if (actionPromptText == null) return;
+        bool aiming = !string.IsNullOrEmpty(prompt);
+        if (aiming == actionPromptText.enabled && (!aiming || actionPromptText.text == prompt)) return;
+
+        actionPromptText.text = prompt ?? "";
+        actionPromptText.enabled = aiming;
+        actionMoveText.enabled = !aiming;
+        actionAttackText.enabled = !aiming;
+        actionSkillText.enabled = !aiming;
+    }
+
+    private void RefreshActionPips(int remaining, bool canAct, bool isEnemyTurn, PlayerUnit player)
+    {
+        int previousRemaining = displayedRemainingActions;
+        bool playerChanged = actionPanelPlayer != player;
+        actionPanelPlayer = player;
+        displayedRemainingActions = remaining;
+
+        for (int i = 0; i < actionPips.Length; i++)
+        {
+            if (playerChanged || previousRemaining < 0 || (!canAct && !isEnemyTurn))
+                actionPipFeedback[i] = 0f;
+            else if ((i < previousRemaining) != (i < remaining))
+                actionPipFeedback[i] = canAct ? 1f : 0f;
+
+            ApplyActionPipVisual(i);
+        }
+    }
+
+    private void AnimateActionPips()
+    {
+        for (int i = 0; i < actionPipFeedback.Length; i++)
+        {
+            if (actionPipFeedback[i] <= 0f) continue;
+            actionPipFeedback[i] = Mathf.MoveTowards(actionPipFeedback[i], 0f, Time.unscaledDeltaTime / 0.18f);
+            ApplyActionPipVisual(i);
+        }
+    }
+
+    private void ApplyActionPipVisual(int index)
+    {
+        var pip = actionPips[index];
+        bool available = index < displayedRemainingActions;
+        float feedback = actionPipFeedback[index];
+        Color restColor = available ? actionCountText.color : UITheme.CardSoft;
+        Color flashColor = available ? UITheme.FrostText : UITheme.SpellGold;
+        pip.color = Color.Lerp(restColor, flashColor, feedback * 0.72f);
+        float scaleY = 1f + (available ? 0.24f : -0.24f) * feedback * CombatPresentationSettings.MotionScale;
+        pip.rectTransform.localScale = new Vector3(1f, scaleY, 1f);
+    }
+
     private void BuildEnemyTracker(Transform canvasRoot)
     {
         var panel = MakePanel(canvasRoot, "EnemyTracker",
             new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(192f, -122f), new Vector2(352f, 150f),
+            new Vector2(182f, -122f), new Vector2(332f, 136f),
             new Color(0.018f, 0.045f, 0.072f, 0.93f));
         enemyTrackerPanel = panel.gameObject;
         enemyTrackerRect = panel.rectTransform;
@@ -247,8 +321,8 @@ public class GameUI : MonoBehaviour
         marker.transform.SetParent(panel.transform, false);
         var markerRt = marker.AddComponent<RectTransform>();
         markerRt.anchorMin = markerRt.anchorMax = new Vector2(0f, 1f);
-        markerRt.anchoredPosition = new Vector2(28f, -34f);
-        markerRt.sizeDelta = new Vector2(12f, 12f);
+        markerRt.anchoredPosition = new Vector2(27f, -31f);
+        markerRt.sizeDelta = new Vector2(10f, 10f);
         var markerImage = marker.AddComponent<Image>();
         markerImage.sprite = UnitSpriteCache.CircleSprite;
         markerImage.color = new Color(1f, 0.42f, 0.28f);
@@ -256,15 +330,15 @@ public class GameUI : MonoBehaviour
 
         var title = MakeText(panel.transform, "ThreatTitle",
             new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(105f, -34f), new Vector2(132f, 42f),
-            "남은 위협", 23, UITheme.FrostText, TextAnchor.MiddleLeft);
+            new Vector2(98f, -31f), new Vector2(126f, 38f),
+            "남은 위협", 22, UITheme.FrostText, TextAnchor.MiddleLeft);
         title.font = UITheme.StrongFont;
         title.raycastTarget = false;
 
         enemyTrackerTotalText = MakeText(panel.transform, "ThreatTotal",
             new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-56f, -34f), new Vector2(88f, 42f),
-            "0마리", 22, new Color(1f, 0.74f, 0.55f), TextAnchor.MiddleRight);
+            new Vector2(-52f, -31f), new Vector2(80f, 36f),
+            "0마리", 20, new Color(1f, 0.74f, 0.55f), TextAnchor.MiddleRight);
         enemyTrackerTotalText.raycastTarget = false;
 
         var divider = new GameObject("HeaderDivider");
@@ -272,8 +346,8 @@ public class GameUI : MonoBehaviour
         var dividerRt = divider.AddComponent<RectTransform>();
         dividerRt.anchorMin = new Vector2(0f, 1f);
         dividerRt.anchorMax = new Vector2(1f, 1f);
-        dividerRt.offsetMin = new Vector2(18f, -67f);
-        dividerRt.offsetMax = new Vector2(-18f, -65f);
+        dividerRt.offsetMin = new Vector2(16f, -61f);
+        dividerRt.offsetMax = new Vector2(-16f, -59f);
         var dividerImage = divider.AddComponent<Image>();
         dividerImage.color = new Color(0.35f, 0.55f, 0.70f, 0.24f);
         dividerImage.raycastTarget = false;
@@ -350,16 +424,18 @@ public class GameUI : MonoBehaviour
             for (int i = 0; i < summaries.Count; i++)
                 BuildEnemyTrackerRow(summaries[i], i);
 
-        float height = 78f + Mathf.Max(1, summaries.Count) * 76f;
-        enemyTrackerRect.sizeDelta = new Vector2(352f, height);
+        // 작은 슬라임까지 별도 종류로 추가되는 2스테이지에서도 보드를 과하게 덮지 않도록
+        // 행 높이를 줄이고 헤더/행 간격을 일정하게 유지한다.
+        float height = 68f + Mathf.Max(1, summaries.Count) * 60f;
+        enemyTrackerRect.sizeDelta = new Vector2(332f, height);
     }
 
     private void BuildEnemyTrackerRow(EnemyTrackerSummary summary, int rowIndex)
     {
-        const float rowHeight = 68f;
+        const float rowHeight = 54f;
         var row = MakePanel(enemyTrackerRowsRoot, $"Threat_{summary.EnemyIndex}",
             new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(176f, -104f - rowIndex * 76f), new Vector2(324f, rowHeight),
+            new Vector2(166f, -91f - rowIndex * 60f), new Vector2(304f, rowHeight),
             new Color(0.055f, 0.105f, 0.14f, 0.86f));
         row.raycastTarget = false;
         enemyTrackerRows.Add(row.gameObject);
@@ -368,8 +444,8 @@ public class GameUI : MonoBehaviour
         iconPlate.transform.SetParent(row.transform, false);
         var plateRt = iconPlate.AddComponent<RectTransform>();
         plateRt.anchorMin = plateRt.anchorMax = new Vector2(0f, 0.5f);
-        plateRt.anchoredPosition = new Vector2(37f, 0f);
-        plateRt.sizeDelta = new Vector2(54f, 54f);
+        plateRt.anchoredPosition = new Vector2(31f, 0f);
+        plateRt.sizeDelta = new Vector2(42f, 42f);
         var plateImage = iconPlate.AddComponent<Image>();
         plateImage.sprite = UnitSpriteCache.CircleSprite;
         plateImage.color = new Color(0.025f, 0.05f, 0.075f, 0.96f);
@@ -380,8 +456,8 @@ public class GameUI : MonoBehaviour
         var iconRt = iconObject.AddComponent<RectTransform>();
         iconRt.anchorMin = Vector2.zero;
         iconRt.anchorMax = Vector2.one;
-        iconRt.offsetMin = new Vector2(5f, 5f);
-        iconRt.offsetMax = new Vector2(-5f, -5f);
+        iconRt.offsetMin = new Vector2(4f, 4f);
+        iconRt.offsetMax = new Vector2(-4f, -4f);
         var icon = iconObject.AddComponent<Image>();
         int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
         Sprite monsterSprite = summary.EnemyIndex > 0
@@ -396,8 +472,8 @@ public class GameUI : MonoBehaviour
 
         Text name = MakeText(row.transform, "MonsterName",
             new Vector2(0f, 0.48f), new Vector2(1f, 1f),
-            new Vector2(38f, 0f), new Vector2(-144f, -2f),
-            summary.DisplayName, 21, UITheme.FrostText, TextAnchor.MiddleLeft);
+            new Vector2(32f, 0f), new Vector2(-126f, -1f),
+            summary.DisplayName, 19, UITheme.FrostText, TextAnchor.MiddleLeft);
         name.font = UITheme.StrongFont;
         name.raycastTarget = false;
 
@@ -406,17 +482,17 @@ public class GameUI : MonoBehaviour
             && ProgressManager.IsDefeatUnlocked(currentStage, summary.KillerKey);
         Text collection = MakeText(row.transform, "CollectionState",
             new Vector2(0f, 0f), new Vector2(1f, 0.48f),
-            new Vector2(38f, 1f), new Vector2(-144f, -2f),
-            collected ? "패배 갤러리  ·  수집됨" : "패배 갤러리  ·  미수집",
-            16,
+            new Vector2(32f, 0f), new Vector2(-126f, -1f),
+            collected ? "기록 수집됨" : "미수집 기록",
+            15,
             collected ? new Color(0.45f, 0.88f, 0.78f) : new Color(0.96f, 0.70f, 0.34f),
             TextAnchor.MiddleLeft);
         collection.raycastTarget = false;
 
         Text count = MakeText(row.transform, "MonsterCount",
             new Vector2(1f, 0f), new Vector2(1f, 1f),
-            new Vector2(-42f, 0f), new Vector2(68f, -8f),
-            $"×{summary.Count}", 29, Color.white, TextAnchor.MiddleCenter);
+            new Vector2(-34f, 0f), new Vector2(58f, -6f),
+            $"×{summary.Count}", 25, Color.white, TextAnchor.MiddleCenter);
         count.font = UITheme.StrongFont;
         count.raycastTarget = false;
     }
@@ -425,14 +501,14 @@ public class GameUI : MonoBehaviour
     {
         var row = MakePanel(enemyTrackerRowsRoot, "ThreatsCleared",
             new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(176f, -104f), new Vector2(324f, 68f),
+            new Vector2(166f, -91f), new Vector2(304f, 54f),
             new Color(0.035f, 0.105f, 0.105f, 0.72f));
         row.raycastTarget = false;
         enemyTrackerRows.Add(row.gameObject);
 
         Text cleared = MakeText(row.transform, "ClearedText",
-            Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-28f, -8f),
-            "전장의 위협을 모두 정리했습니다", 19,
+            Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-22f, -6f),
+            "전장의 위협을 모두 정리했습니다", 18,
             new Color(0.55f, 0.90f, 0.80f), TextAnchor.MiddleCenter);
         cleared.raycastTarget = false;
     }
@@ -619,8 +695,9 @@ public class GameUI : MonoBehaviour
         turnBannerImage.color = playerTurn
             ? new Color(0.025f, 0.09f, 0.17f, 0.94f)
             : new Color(0.17f, 0.035f, 0.045f, 0.94f);
+        int currentMapTurn = StageManager.Instance?.CurrentMapTurns ?? turnCount;
         turnBannerText.text = playerTurn
-            ? $"PLAYER TURN  ·  {turnCount}"
+            ? $"PLAYER TURN  ·  {currentMapTurn}"
             : "ENEMY TURN";
         turnBannerText.color = Color.Lerp(Color.white, accent, 0.22f);
 
@@ -631,16 +708,8 @@ public class GameUI : MonoBehaviour
         turnBannerRoutine = StartCoroutine(AnimateTurnBanner());
     }
 
-    public void ShowSkillCast(string skillName, int skillIndex)
-    {
-        AudioManager.Instance?.PlaySFX(skillIndex == 1 ? "SFX_Skill_Q" : "SFX_Skill_E");
-        Color color = skillIndex == 1
-            ? new Color(0.30f, 0.78f, 1f, 0.18f)
-            : new Color(0.72f, 0.38f, 1f, 0.18f);
+    public void ShowSkillCast(string skillName, int skillIndex) =>
         ShowNotify($"✦ [{(skillIndex == 1 ? "Q" : "E")}]  {skillName}", 0.9f);
-
-        ShowImpactFlash(color, 0.32f);
-    }
 
     private IEnumerator AnimateTurnBanner()
     {
@@ -926,48 +995,52 @@ public class GameUI : MonoBehaviour
 
     public void Refresh()
     {
-        if (TurnManager.Instance == null) return;
+        var turnManager = TurnManager.Instance;
+        if (turnManager == null) return;
 
         RefreshEnemyTracker();
 
-        bool isPlayerTurn = TurnManager.Instance.CurrentPhase == TurnManager.TurnPhase.PlayerTurn
-                         && GameManager.Instance?.CurrentState == GameManager.GameState.PlayerTurn;
-        var player = TurnManager.Instance.GetPlayer();
+        var gameState = GameManager.Instance?.CurrentState;
+        bool isPlayerTurn = turnManager.CurrentPhase == TurnManager.TurnPhase.PlayerTurn
+                         && gameState == GameManager.GameState.PlayerTurn;
+        bool isEnemyTurn = gameState == GameManager.GameState.EnemyTurn;
+        var player = turnManager.GetPlayer();
+        bool canAct = isPlayerTurn && player != null && player.IsAlive;
+        int remaining = canAct ? Mathf.Clamp(actionPips.Length - player.ActionsUsed, 0, actionPips.Length) : 0;
 
-        turnText.color = isPlayerTurn ? Color.white : new Color(1f, 0.45f, 0.45f);
+        turnText.color = isEnemyTurn ? new Color(1f, 0.61f, 0.55f) : UITheme.FrostText;
+        int currentMapTurn = StageManager.Instance?.CurrentMapTurns ?? turnManager.TurnCount;
+        turnText.text = isPlayerTurn
+            ? $"내 턴  ·  {currentMapTurn}"
+            : isEnemyTurn ? "적 턴" : "";
 
-        if (player != null)
+        actionCountText.text = canAct
+            ? $"남은 행동  {remaining} / {actionPips.Length}"
+            : isEnemyTurn ? "내 턴까지 대기" : "행동 대기";
+        actionCountText.color = remaining switch
         {
-            // TurnText: 턴 번호만 표시 (행동 카운터는 EndTurnBtn 위쪽으로 이동)
-            turnText.text = isPlayerTurn
-                ? $"[ 플레이어 턴  {TurnManager.Instance.TurnCount} ]"
-                : "[ 적 턴 ... ]";
+            2 => UITheme.RuneCyan,
+            1 => UITheme.SpellGold,
+            _ => UITheme.MutedText
+        };
+        if (!canAct || actionPanelPlayer != player)
+            SetActionPrompt(null);
+        RefreshActionPips(remaining, canAct, isEnemyTurn, player);
 
-            SetActionText(actionAttackText, "⚔ 공격", !player.CanAttack);
-            SetActionText(actionMoveText,   "👣 이동", !player.CanMove);
-            SetActionText(actionSkillText,  "✦ 스킬",  !player.CanUseSkill);
+        bool showAvailability = canAct && remaining > 0;
+        SetActionText(actionMoveText, "이동", showAvailability, canAct && player.CanMove);
+        SetActionText(actionAttackText, "공격", showAvailability, canAct && player.CanAttack);
+        SetActionText(actionSkillText, "스킬 행동", showAvailability, canAct && player.CanUseSkill);
 
-            // 행동 카운터 — EndTurnBtn 위
-            if (actionCountText != null)
-                actionCountText.text = $"행동  {player.ActionsUsed} / 2";
-        }
-        else
-        {
-            turnText.text = isPlayerTurn
-                ? $"[ 플레이어 턴  {TurnManager.Instance.TurnCount} ]"
-                : "[ 적 턴 ... ]";
-        }
-
-        endTurnButton.interactable = isPlayerTurn;
+        endTurnButton.interactable = canAct;
 
         // EndTurnBtn 색: 남은 행동 수에 따라 변경
-        if (!isPlayerTurn || player == null)
+        if (!canAct)
         {
             UITheme.SetButtonAccent(endTurnButton.GetComponent<Image>(), new Color(0.18f, 0.18f, 0.22f));
         }
         else
         {
-            int remaining = 2 - player.ActionsUsed;
             UITheme.SetButtonAccent(endTurnButton.GetComponent<Image>(), remaining switch
             {
                 2 => new Color(0.22f, 0.38f, 0.68f), // 2개 남음 — 어두운 파랑
@@ -977,17 +1050,18 @@ public class GameUI : MonoBehaviour
         }
 
         endTurnButton.GetComponent<UIButtonFeedback>()?.SetAttention(
-            isPlayerTurn && player != null && player.ActionsUsed >= 2);
+            canAct && remaining == 0);
 
         if (player != null)
             PortraitPanel.Instance?.Refresh(player);
     }
 
-    private void SetActionText(Text txt, string label, bool done)
+    private void SetActionText(Text text, string label, bool showAvailability, bool available)
     {
-        txt.text = done
-            ? $"<color=#555>{label}\n●</color>"
-            : $"{label}\n○";
+        text.text = showAvailability
+            ? $"{label}\n<size=16>{(available ? "남음" : "소진")}</size>"
+            : label;
+        text.color = showAvailability && available ? UITheme.FrostText : UITheme.MutedText;
     }
 
     /// <param name="onlyIfIdle">

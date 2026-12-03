@@ -216,7 +216,7 @@ public class ArchmageUnit : EnemyUnit
                     continue; // 기둥 뒤 — 안전 지역
                 }
 
-                tile.SetDanger(true);
+                tile.SetDanger(this, true, specialPattern: true);
                 waveDangerTiles.Add(pos);
             }
         }
@@ -225,7 +225,7 @@ public class ArchmageUnit : EnemyUnit
     private void ClearDangerZone()
     {
         foreach (var pos in waveDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, false, specialPattern: true);
         foreach (var pos in waveShelterTiles)
             BoardManager.Instance.GetTile(pos)?.SetWaveShelter(false);
         waveDangerTiles.Clear();
@@ -257,7 +257,7 @@ public class ArchmageUnit : EnemyUnit
     {
         base.RefreshWarning();
         foreach (var pos in waveDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, true, specialPattern: true);
         foreach (var pos in waveShelterTiles)
             BoardManager.Instance.GetTile(pos)?.SetWaveShelter(true);
         if (isCharging) ShowAttackIntent(true, true);

@@ -35,6 +35,12 @@ public class PortraitPanel : MonoBehaviour
     private Image blackFill;          // 흑마법 채움 (오른쪽 → 중앙)
     private Image whiteEndGlow;       // 바 왼쪽 끝 강화 이펙트 (백 Gauge>=100)
     private Image blackEndGlow;       // 바 오른쪽 끝 강화 이펙트 (흑 Gauge<=0)
+    private Text gaugeStateText;      // 현재 기울기와 강화까지 남은 행동을 설명
+    private RectTransform gaugeCursor; // 실제 게이지 값과 함께 좌우로 이동하는 마력 마커
+    private Image gaugeCursorImage;
+    private float displayedGauge = 50f;
+    private float targetGauge = 50f;
+    private float gaugeMoveVelocity;
     // 강화 상태 아이콘 교체용 (없으면 null, 없는 경우 링 색상으로만 표현)
     private Sprite[] skillIconBaseSprites      = new Sprite[2]; // 평상시 아이콘
     private Sprite[] skillIconEmpoweredSprites = new Sprite[2]; // 강화시 아이콘
@@ -63,6 +69,27 @@ public class PortraitPanel : MonoBehaviour
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         circleSprite = UnitSpriteCache.CircleSprite;
+    }
+
+    private void Update()
+    {
+        if (gaugeRoot == null || !gaugeRoot.activeSelf || whiteFill == null || blackFill == null)
+            return;
+
+        // 값이 바뀐 프레임에 즉시 점프하지 않고 짧게 따라가게 해 스킬이 어느 방향의
+        // 마력을 밀었는지 보이게 한다. 연출 밀도가 낮으면 더 짧게 끝내 멀미 부담을 줄인다.
+        float smoothTime = 0.22f * CombatPresentationSettings.MotionScale;
+        displayedGauge = Mathf.SmoothDamp(
+            displayedGauge, targetGauge, ref gaugeMoveVelocity,
+            Mathf.Max(0.08f, smoothTime), Mathf.Infinity, Time.unscaledDeltaTime);
+
+        if (Mathf.Abs(displayedGauge - targetGauge) < 0.04f)
+        {
+            displayedGauge = targetGauge;
+            gaugeMoveVelocity = 0f;
+        }
+
+        ApplyAnimatedGaugeVisual(displayedGauge);
     }
 
     // topBar = GameUI가 미리 생성해서 넘겨주는 TopPanel의 Transform
@@ -286,44 +313,76 @@ public class PortraitPanel : MonoBehaviour
     //  Gauge=100 : whiteFill full  → 백 강화 준비
     private void BuildGaugeBar(Transform canvasRoot)
     {
-        // ── 루트 컨테이너 ────────────────────────────────────────────────────
-        gaugeRoot = new GameObject("GaugeBar");
+        // 적 추적기와 같은 왼쪽 레일을 쓰면 슬라임 분열로 적 종류가 늘어날 때
+        // 두 UI가 겹친다. 플레이어가 실제로 결정을 내리는 행동 패널 바로 위에
+        // 독립된 마력 균형계로 배치해 정보의 소속도 분명하게 만든다.
+        gaugeRoot = new GameObject("MagicBalanceGauge");
         gaugeRoot.transform.SetParent(canvasRoot, false);
         var grt = gaugeRoot.AddComponent<RectTransform>();
-        grt.anchorMin        = new Vector2(0f, 0f);
-        grt.anchorMax        = new Vector2(0f, 0f);
-        grt.pivot            = new Vector2(0f, 0f);
-        // 행동 횟수 텍스트 위쪽에 두고, 최대 UI 배율에서도 보드 왼쪽 경계를 넘지 않는다.
-        grt.anchoredPosition = new Vector2(16f, 475f);
-        grt.sizeDelta        = new Vector2(388f, 38f);
-        gaugeRoot.AddComponent<Image>().color = new Color(0.05f, 0.05f, 0.10f, 0.85f);
+        grt.anchorMin = grt.anchorMax = new Vector2(0.5f, 0f);
+        grt.pivot = new Vector2(0.5f, 0.5f);
+        grt.anchoredPosition = new Vector2(0f, 166f);
+        grt.sizeDelta = new Vector2(560f, 72f);
+        var gaugeBackground = gaugeRoot.AddComponent<Image>();
+        UITheme.ApplyPanel(gaugeBackground, new Color(0.025f, 0.04f, 0.075f, 0.96f));
+        gaugeBackground.raycastTarget = false;
+
+        var titleGo = new GameObject("BalanceTitle");
+        titleGo.transform.SetParent(gaugeRoot.transform, false);
+        var titleRt = titleGo.AddComponent<RectTransform>();
+        titleRt.anchorMin = new Vector2(0.04f, 0.52f);
+        titleRt.anchorMax = new Vector2(0.36f, 1f);
+        titleRt.offsetMin = titleRt.offsetMax = Vector2.zero;
+        var title = titleGo.AddComponent<Text>();
+        title.text = "마력 균형";
+        title.fontSize = 19;
+        title.color = UITheme.FrostText;
+        title.alignment = TextAnchor.MiddleLeft;
+        title.font = UITheme.StrongFont;
+        UITheme.StyleText(title, true);
+        title.raycastTarget = false;
+
+        var stateGo = new GameObject("BalanceState");
+        stateGo.transform.SetParent(gaugeRoot.transform, false);
+        var stateRt = stateGo.AddComponent<RectTransform>();
+        stateRt.anchorMin = new Vector2(0.36f, 0.52f);
+        stateRt.anchorMax = new Vector2(0.96f, 1f);
+        stateRt.offsetMin = stateRt.offsetMax = Vector2.zero;
+        gaugeStateText = stateGo.AddComponent<Text>();
+        gaugeStateText.text = "중립 · 강화까지 2회";
+        gaugeStateText.fontSize = 17;
+        gaugeStateText.color = UITheme.MutedText;
+        gaugeStateText.alignment = TextAnchor.MiddleRight;
+        gaugeStateText.font = UITheme.BodyFont;
+        UITheme.StyleText(gaugeStateText);
+        gaugeStateText.raycastTarget = false;
 
         // ── 레이블: 백(왼쪽) + 강화 글로우 ─────────────────────────────────
-        MakeGaugeLabel(gaugeRoot.transform, "LabelWhite", "⬜",
-            new Vector2(0f, 0f), new Vector2(0.10f, 1f),
+        MakeGaugeLabel(gaugeRoot.transform, "LabelWhite", "백",
+            new Vector2(0.01f, 0f), new Vector2(0.09f, 0.52f),
             new Color(0.70f, 0.85f, 1.00f));
 
         // 백 강화 이펙트 — 레이블과 같은 영역에 겹쳐서 표시
         whiteEndGlow = MakeEndGlow(gaugeRoot.transform, "WhiteEndGlow",
-            new Vector2(0f, 0f), new Vector2(0.10f, 1f),
+            new Vector2(0.01f, 0.04f), new Vector2(0.09f, 0.48f),
             new Color(0.55f, 0.88f, 1.00f, 0f));   // 초기 투명
 
         // ── 레이블: 흑(오른쪽) + 강화 글로우 ───────────────────────────────
-        MakeGaugeLabel(gaugeRoot.transform, "LabelBlack", "⬛",
-            new Vector2(0.90f, 0f), new Vector2(1f, 1f),
-            new Color(0.65f, 0.30f, 1.00f));
+        MakeGaugeLabel(gaugeRoot.transform, "LabelBlack", "흑",
+            new Vector2(0.91f, 0f), new Vector2(0.99f, 0.52f),
+            new Color(0.78f, 0.48f, 1.00f));
 
         // 흑 강화 이펙트
         blackEndGlow = MakeEndGlow(gaugeRoot.transform, "BlackEndGlow",
-            new Vector2(0.90f, 0f), new Vector2(1f, 1f),
+            new Vector2(0.91f, 0.04f), new Vector2(0.99f, 0.48f),
             new Color(0.80f, 0.30f, 1.00f, 0f));   // 초기 투명
 
         // ── 바 본체 영역 (10% ~ 90%) ────────────────────────────────────────
         var barArea = new GameObject("BarArea");
         barArea.transform.SetParent(gaugeRoot.transform, false);
         var art = barArea.AddComponent<RectTransform>();
-        art.anchorMin = new Vector2(0.10f, 0f); art.anchorMax = new Vector2(0.90f, 1f);
-        art.offsetMin = new Vector2(0f, 3f);    art.offsetMax = new Vector2(0f, -3f);
+        art.anchorMin = new Vector2(0.09f, 0.10f); art.anchorMax = new Vector2(0.91f, 0.42f);
+        art.offsetMin = new Vector2(0f, 0f);       art.offsetMax = new Vector2(0f, 0f);
 
         // ── 왼쪽 절반 배경 (백마법 영역) ────────────────────────────────────
         var whiteBg = MakeBarHalf(barArea.transform, "WhiteBG",
@@ -346,18 +405,97 @@ public class PortraitPanel : MonoBehaviour
             Image.OriginHorizontal.Left);
 
         // ── 중앙 마커 ────────────────────────────────────────────────────────
-        var marker = new GameObject("CenterMark");
+        // 두 번의 마법 사용으로 끝에 닿는 규칙을 눈금만으로 이해할 수 있게 한다.
+        for (int i = 1; i < 4; i++)
+        {
+            var tick = new GameObject($"BalanceTick{i}");
+            tick.transform.SetParent(barArea.transform, false);
+            var tickRt = tick.AddComponent<RectTransform>();
+            float x = i * 0.25f;
+            tickRt.anchorMin = new Vector2(x, 0.18f);
+            tickRt.anchorMax = new Vector2(x, 0.82f);
+            tickRt.offsetMin = new Vector2(-1f, 0f);
+            tickRt.offsetMax = new Vector2(1f, 0f);
+            var tickImage = tick.AddComponent<Image>();
+            tickImage.color = new Color(0.88f, 0.94f, 1f, i == 2 ? 0.62f : 0.30f);
+            tickImage.raycastTarget = false;
+        }
+
+        var marker = new GameObject("NeutralDiamond");
         marker.transform.SetParent(barArea.transform, false);
         var mrt = marker.AddComponent<RectTransform>();
-        mrt.anchorMin = new Vector2(0.5f, 0f); mrt.anchorMax = new Vector2(0.5f, 1f);
-        mrt.offsetMin = new Vector2(-1.5f, 0f); mrt.offsetMax = new Vector2(1.5f, 0f);
-        marker.AddComponent<Image>().color = new Color(1f, 1f, 1f, 0.60f);
+        mrt.anchorMin = mrt.anchorMax = new Vector2(0.5f, 0.5f);
+        mrt.sizeDelta = new Vector2(13f, 13f);
+        mrt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        var markerImage = marker.AddComponent<Image>();
+        markerImage.color = new Color(0.92f, 0.96f, 1f, 0.94f);
+        markerImage.raycastTarget = false;
+
+        // 움직이는 마커가 흑/백 스킬의 힘이 어느 쪽으로 이동했는지 직접 보여준다.
+        var cursor = new GameObject("BalanceCursor");
+        cursor.transform.SetParent(barArea.transform, false);
+        gaugeCursor = cursor.AddComponent<RectTransform>();
+        gaugeCursor.anchorMin = gaugeCursor.anchorMax = new Vector2(0.5f, 0.5f);
+        gaugeCursor.sizeDelta = new Vector2(17f, 17f);
+        gaugeCursor.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        gaugeCursorImage = cursor.AddComponent<Image>();
+        gaugeCursorImage.color = UITheme.FrostText;
+        gaugeCursorImage.raycastTarget = false;
 
         // ── 초기 fill 0 (Gauge=50, 중앙) ────────────────────────────────────
         whiteFill.fillAmount = 0f;
         blackFill.fillAmount = 0f;
 
         gaugeRoot.SetActive(false); // SetStage(2) 시 활성화
+    }
+
+    private void ApplyAnimatedGaugeVisual(float gauge)
+    {
+        float clamped = Mathf.Clamp(gauge, 0f, 100f);
+        whiteFill.fillAmount = clamped > 50f ? (clamped - 50f) / 50f : 0f;
+        blackFill.fillAmount = clamped < 50f ? (50f - clamped) / 50f : 0f;
+
+        if (gaugeCursor != null)
+        {
+            float cursorX = Mathf.Lerp(0.015f, 0.985f, 1f - clamped / 100f);
+            gaugeCursor.anchorMin = gaugeCursor.anchorMax = new Vector2(cursorX, 0.5f);
+            gaugeCursor.anchoredPosition = Vector2.zero;
+
+            bool moving = Mathf.Abs(targetGauge - displayedGauge) > 0.12f;
+            float pulse = moving
+                ? 1f + (Mathf.Sin(Time.unscaledTime * 20f) * 0.5f + 0.5f)
+                    * 0.08f * CombatPresentationSettings.MotionScale
+                : 1f;
+            gaugeCursor.localScale = Vector3.one * pulse;
+        }
+
+        float whiteStrength = Mathf.InverseLerp(50f, 100f, clamped);
+        float blackStrength = Mathf.InverseLerp(50f, 0f, clamped);
+        if (gaugeCursorImage != null)
+        {
+            Color neutral = new Color(0.92f, 0.96f, 1f, 1f);
+            gaugeCursorImage.color = clamped >= 50f
+                ? Color.Lerp(neutral, new Color(0.48f, 0.86f, 1f, 1f), whiteStrength)
+                : Color.Lerp(neutral, new Color(0.86f, 0.38f, 1f, 1f), blackStrength);
+        }
+
+        if (whiteEndGlow != null)
+        {
+            float alpha = Mathf.InverseLerp(92f, 100f, clamped) * 0.80f;
+            whiteEndGlow.color = new Color(0.55f, 0.88f, 1f, alpha);
+        }
+        if (blackEndGlow != null)
+        {
+            float alpha = Mathf.InverseLerp(8f, 0f, clamped) * 0.80f;
+            blackEndGlow.color = new Color(0.80f, 0.30f, 1f, alpha);
+        }
+    }
+
+    private void SetGaugeVisualImmediate(float gauge)
+    {
+        displayedGauge = targetGauge = Mathf.Clamp(gauge, 0f, 100f);
+        gaugeMoveVelocity = 0f;
+        ApplyAnimatedGaugeVisual(displayedGauge);
     }
 
     private Image MakeBarHalf(Transform parent, string name,
@@ -370,6 +508,7 @@ public class PortraitPanel : MonoBehaviour
         rt.offsetMin = rt.offsetMax = Vector2.zero;
         var img = go.AddComponent<Image>();
         img.color = bgColor;
+        img.raycastTarget = false;
         return img;
     }
 
@@ -387,6 +526,7 @@ public class PortraitPanel : MonoBehaviour
         img.fillMethod = Image.FillMethod.Horizontal;
         img.fillOrigin = (int)origin;
         img.fillAmount = 0f;
+        img.raycastTarget = false;
         return img;
     }
 
@@ -405,6 +545,7 @@ public class PortraitPanel : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.font      = UITheme.BodyFont;
         UITheme.StyleText(txt);
+        txt.raycastTarget = false;
     }
 
     /// <summary>바 끝 강화 이펙트용 반투명 Image (레이블 위에 겹쳐 표시)</summary>
@@ -418,6 +559,7 @@ public class PortraitPanel : MonoBehaviour
         rt.offsetMin = rt.offsetMax = Vector2.zero;
         var img = go.AddComponent<Image>();
         img.color = initColor;
+        img.raycastTarget = false;
         return img;
     }
 
@@ -459,6 +601,9 @@ public class PortraitPanel : MonoBehaviour
         {
             string[] paths =
             {
+                // HUD에서는 실제 알파 배경의 Units 원본을 우선한다.
+                // HP0 패배 연출은 이후 사망 원인별 B 초상화로 교체된다.
+                stage == 3 ? "Units/Stage3/Player_Stage3" : $"Units/Stage{stage}/Player_Stage{stage}",
                 stage == 3 ? $"Portraits/Stage3/Stage3A_HP{i}" : null,
                 stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}/Stage{stage}_Status_HP{i}" : null,
                 $"Characters/Stage{stage}_HP{i}",   // 인게임 전용 경로 우선
@@ -696,27 +841,36 @@ public class PortraitPanel : MonoBehaviour
         if (player is BlackWhitePlayerUnit bwGauge)
         {
             float g = bwGauge.Gauge; // 0~100, 초기 50
+            targetGauge = Mathf.Clamp(g, 0f, 100f);
 
-            // 백 채움: Gauge > 50 → (Gauge-50)/50 (중앙→왼쪽)
-            if (whiteFill != null)
-                whiteFill.fillAmount = g > 50f ? (g - 50f) / 50f : 0f;
-
-            // 흑 채움: Gauge < 50 → (50-Gauge)/50 (중앙→오른쪽)
-            if (blackFill != null)
-                blackFill.fillAmount = g < 50f ? (50f - g) / 50f : 0f;
-
-            // ── 바 끝 강화 이펙트 ─────────────────────────────────────────────
-            // 흑 강화(Gauge<=0) → 오른쪽 끝 보라 빛남
-            if (blackEndGlow != null)
-                blackEndGlow.color = bwGauge.BlackEmpowered
-                    ? new Color(0.80f, 0.30f, 1.00f, 0.80f)
-                    : Color.clear;
-
-            // 백 강화(Gauge>=100) → 왼쪽 끝 하늘 빛남
-            if (whiteEndGlow != null)
-                whiteEndGlow.color = bwGauge.WhiteEmpowered
-                    ? new Color(0.55f, 0.88f, 1.00f, 0.80f)
-                    : Color.clear;
+            if (gaugeStateText != null)
+            {
+                if (bwGauge.WhiteEmpowered)
+                {
+                    gaugeStateText.text = "백마법 강화 준비";
+                    gaugeStateText.color = new Color(0.62f, 0.90f, 1f);
+                }
+                else if (bwGauge.BlackEmpowered)
+                {
+                    gaugeStateText.text = "흑마법 강화 준비";
+                    gaugeStateText.color = new Color(0.90f, 0.56f, 1f);
+                }
+                else if (Mathf.Approximately(g, 50f))
+                {
+                    gaugeStateText.text = "중립 · 강화까지 2회";
+                    gaugeStateText.color = UITheme.MutedText;
+                }
+                else
+                {
+                    bool leaningWhite = g > 50f;
+                    int usesLeft = Mathf.CeilToInt(
+                        (leaningWhite ? 100f - g : g) / BlackWhitePlayerUnit.GaugeStep);
+                    gaugeStateText.text = $"{(leaningWhite ? "백" : "흑")} 강화까지 {usesLeft}회";
+                    gaugeStateText.color = leaningWhite
+                        ? new Color(0.62f, 0.84f, 1f)
+                        : new Color(0.82f, 0.54f, 1f);
+                }
+            }
 
             // ── 스킬 아이콘 강화 표현 (링 색상 + 아이콘 교체 + 이름 텍스트) ───
             // [0]=Q=흑마법
@@ -848,8 +1002,12 @@ public class PortraitPanel : MonoBehaviour
             // 초기 Gauge=50 → 양쪽 fill 모두 0 (중앙 상태)
             if (stage == 2)
             {
-                if (whiteFill != null) whiteFill.fillAmount = 0f;
-                if (blackFill != null) blackFill.fillAmount = 0f;
+                SetGaugeVisualImmediate(50f);
+                if (gaugeStateText != null)
+                {
+                    gaugeStateText.text = "중립 · 강화까지 2회";
+                    gaugeStateText.color = UITheme.MutedText;
+                }
             }
         }
     }

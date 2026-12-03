@@ -151,17 +151,17 @@ public class SpecialSceneController : MonoBehaviour
         AudioManager.Instance?.PlaySFX("SFX_Result_Defeat");
         StartCoroutine(GameOverSeq(stage, killerName));
     }
-    public void ShowStageClear(int stage)
+    public void ShowStageClear(int stage, ProgressManager.MapClearRecord record = default)
     {
         AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.9f);
         AudioManager.Instance?.PlaySFX("SFX_Result_Clear");
-        StartCoroutine(StageClearSeq(stage));
+        StartCoroutine(StageClearSeq(stage, record));
     }
-    public void ShowAllClear()
+    public void ShowAllClear(ProgressManager.MapClearRecord record = default)
     {
         AudioManager.Instance?.CrossfadeBGM("BGM_Result_AllClear", 1.2f);
         AudioManager.Instance?.PlaySFX("SFX_Result_AllClear");
-        StartCoroutine(AllClearSeq());
+        StartCoroutine(AllClearSeq(record));
     }
     /// <summary>스테이지 선택 후 인트로 연출 (풍경 패닝 → 게임 시작)</summary>
     public void ShowStageIntro(int stage)
@@ -172,9 +172,13 @@ public class SpecialSceneController : MonoBehaviour
     }
 
     // ── 클리어 연출 (보스 클리어 시 보드 위에서 먼저 재생) ────────────────
-    private IEnumerator PlayClearEffect(string text)
+    private IEnumerator PlayClearEffect(string text, ProgressManager.MapClearRecord record)
     {
-        if (clearEffectText != null) clearEffectText.text = text;
+        if (clearEffectText != null)
+        {
+            string summary = ResultScreen.DescribeMapRecord(record);
+            clearEffectText.text = summary.Length > 0 ? $"{text}\n<size=30>{summary}</size>" : text;
+        }
         if (clearEffectRoot != null) clearEffectRoot.SetActive(true);
 
         // 텍스트 페이드인
@@ -305,11 +309,11 @@ public class SpecialSceneController : MonoBehaviour
     }
 
     // ── 스테이지 클리어 ───────────────────────────────────────────────────
-    private IEnumerator StageClearSeq(int stage)
+    private IEnumerator StageClearSeq(int stage, ProgressManager.MapClearRecord record)
     {
         IsTransitioning = true;
         // 보드 위에 클리어 텍스트 연출
-        yield return StartCoroutine(PlayClearEffect("STAGE  CLEAR !"));
+        yield return StartCoroutine(PlayClearEffect("STAGE  CLEAR !", record));
         yield return StartCoroutine(FadeToBlack(0.55f));
 
         // 캐릭터 포함 클리어 이미지를 우선 사용하고, 없는 스테이지는 기존 이미지로 폴백한다.
@@ -331,10 +335,10 @@ public class SpecialSceneController : MonoBehaviour
     }
 
     // ── 올 클리어 ─────────────────────────────────────────────────────────
-    private IEnumerator AllClearSeq()
+    private IEnumerator AllClearSeq(ProgressManager.MapClearRecord record)
     {
         IsTransitioning = true;
-        yield return StartCoroutine(PlayClearEffect("ALL  CLEAR !"));
+        yield return StartCoroutine(PlayClearEffect("ALL  CLEAR !", record));
         yield return StartCoroutine(FadeToBlack(0.55f));
 
         SetupScene(LoadImage("Stage/Shared", "AllClear"), new Color(0.05f, 0.02f, 0.12f),

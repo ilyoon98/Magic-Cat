@@ -1104,6 +1104,8 @@ public abstract class Unit : MonoBehaviour
         var hp = transform.Find("HPDisplay");
         if (hp != null) hp.gameObject.SetActive(false);
 
+        EffectManager.Instance?.PlayEnemyDefeat(transform.position, IsBoss);
+
         var sr = GetComponent<SpriteRenderer>();
         if (sr == null)
         {

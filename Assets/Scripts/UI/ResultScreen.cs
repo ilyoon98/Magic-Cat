@@ -16,6 +16,7 @@ public class ResultScreen : MonoBehaviour
     private Text       emojiText;
     private Text       mainText;
     private Text       subText;
+    private Text       recordText;
     private Button     primaryBtn;
     private Button     secondaryBtn;
 
@@ -57,6 +58,12 @@ public class ResultScreen : MonoBehaviour
             "", 30, UITheme.MutedText, TextAnchor.MiddleCenter);
         FitResultText(subText, 20, 30);
 
+        recordText = MakeText(panel.transform, "MapRecord",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0, -108), new Vector2(720, 42),
+            "", 26, UITheme.SpellGold, TextAnchor.MiddleCenter);
+        recordText.raycastTarget = false;
+
         // ── 버튼 2개 ─────────────────────────────────────────────────────
         primaryBtn   = MakeButton(panel.transform, "PrimaryBtn",   new Vector2(-165, -174));
         secondaryBtn = MakeButton(panel.transform, "SecondaryBtn", new Vector2( 165, -174));
@@ -69,9 +76,12 @@ public class ResultScreen : MonoBehaviour
     }
 
     // ── 결과 타입에 따라 내용 세팅 후 표시 ───────────────────────────────
-    public void Show(ResultType type)
+    public void Show(ResultType type, ProgressManager.MapClearRecord record = default)
     {
         panel.SetActive(true);
+        recordText.text = DescribeMapRecord(record);
+        recordText.color = record.IsNewBest ? UITheme.SpellGold : UITheme.FrostText;
+        recordText.gameObject.SetActive(record.Turns > 0);
         primaryBtn.onClick.RemoveAllListeners();
         primaryBtn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
 
@@ -91,7 +101,7 @@ public class ResultScreen : MonoBehaviour
                 SetBtnStyle(primaryBtn, "다음 맵 →", new Color(0.15f, 0.55f, 0.95f));
                 primaryBtn.onClick.AddListener(() => { Hide(); StageManager.Instance.AdvanceMap(); });
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.8f);
-                AudioManager.Instance?.PlaySFX("SFX_MapClear");
+                AudioManager.Instance?.PlaySFX(record.IsNewBest ? "SFX_MapRecord" : "SFX_MapClear");
                 break;
 
             // ── 보스 맵(스테이지) 클리어 ──────────────────────────────
@@ -136,6 +146,14 @@ public class ResultScreen : MonoBehaviour
     }
 
     public void Hide() => panel?.SetActive(false);
+
+    internal static string DescribeMapRecord(ProgressManager.MapClearRecord record)
+    {
+        if (record.Turns <= 0) return "";
+        if (record.PreviousBest == 0) return $"첫 기록  ·  {record.Turns}턴";
+        if (record.IsNewBest) return $"신기록  ·  {record.Turns}턴  ·  이전 {record.PreviousBest}턴";
+        return $"이번 {record.Turns}턴  ·  최단 {record.BestTurns}턴";
+    }
 
     private void GoTitle()
     {

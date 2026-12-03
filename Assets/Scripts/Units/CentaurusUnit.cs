@@ -82,7 +82,7 @@ public class CentaurusUnit : EnemyUnit
             Tile tile = BoardManager.Instance.GetTile(pos);
             if (tile == null || tile.IsWall) break;
 
-            tile.SetDanger(true);
+            tile.SetDanger(this, true, specialPattern: true);
             chargeDangerTiles.Add(pos);
 
             if (pos == player.GridPos) break;
@@ -217,7 +217,7 @@ public class CentaurusUnit : EnemyUnit
     private void ClearChargeDanger()
     {
         foreach (var pos in chargeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, false, specialPattern: true);
         chargeDangerTiles.Clear();
         HideAttackIntent();
     }
@@ -227,7 +227,7 @@ public class CentaurusUnit : EnemyUnit
     {
         base.RefreshWarning();
         foreach (var pos in chargeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, true, specialPattern: true);
         if (chargeDangerTiles.Count > 0) ShowAttackIntent(true);
     }
 

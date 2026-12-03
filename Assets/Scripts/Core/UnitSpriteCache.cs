@@ -98,8 +98,9 @@ public static class UnitSpriteCache
         int safeHp = Mathf.Clamp(hp, 0, 3);
         string[] paths =
         {
-            stage == 3 ? "Units/Stage3/Player_Stage3A" : null,
+            // Stage3A 메달은 체커보드가 화소에 박힌 자료이므로 실제 알파 원본을 우선한다.
             $"Units/Stage{stage}/Player_Stage{stage}",
+            stage == 3 ? "Units/Stage3/Player_Stage3A" : null,
             stage == 3 ? $"Portraits/Stage3/Stage3A_HP{safeHp}" : null,
             stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}/Stage{stage}_Status_HP{safeHp}" : null,
             $"Characters/Stage{stage}_HP{safeHp}",

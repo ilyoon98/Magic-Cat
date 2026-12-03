@@ -122,7 +122,7 @@ public class GolemUnit : EnemyUnit
                 Tile        tile = BoardManager.Instance.GetTile(pos);
                 if (tile == null || tile.IsWall) continue;
 
-                tile.SetDanger(true);
+                tile.SetDanger(this, true, specialPattern: true);
                 aoeDangerTiles.Add(pos);
             }
         }
@@ -132,7 +132,7 @@ public class GolemUnit : EnemyUnit
     private void ClearAoeDanger()
     {
         foreach (var pos in aoeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, false, specialPattern: true);
         aoeDangerTiles.Clear();
         HideAttackIntent();
     }
@@ -142,7 +142,7 @@ public class GolemUnit : EnemyUnit
         base.RefreshWarning();
         // 경고 턴(% 3 == 2) 이후 리프레시 시 Danger 재표시
         foreach (var pos in aoeDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, true, specialPattern: true);
         if (aoeDangerTiles.Count > 0) ShowAttackIntent(true);
     }
 

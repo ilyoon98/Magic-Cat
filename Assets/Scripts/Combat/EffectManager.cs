@@ -125,12 +125,18 @@ public class EffectManager : MonoBehaviour
     public void PlayPlayerTransformation(Vector3 pos) =>
         Spawn(fxPlayerTransform, pos, FallbackFxStyle.PlayerDefeat);
     public void PlayBlood(Vector3 pos)      => Spawn(fxBlood, pos, FallbackFxStyle.Blood);
+    public void PlayEnemyDefeat(Vector3 pos, bool boss) =>
+        StartCoroutine(AnimateEnemyDefeat(pos, boss));
     public void PlayTrap(Vector3 pos)       => Spawn(null, pos, FallbackFxStyle.Trap);
     public void PlaySkillCast(Vector3 pos, int skillIndex) =>
         Spawn(null, pos, skillIndex == 1 ? FallbackFxStyle.SkillQ : FallbackFxStyle.SkillE);
     public void PlayBossCharge(Vector3 pos)    => Spawn(null, pos, FallbackFxStyle.BossCharge);
     public void PlayBossImminent(Vector3 pos)  => Spawn(null, pos, FallbackFxStyle.BossImminent);
-    public void PlayBossCancel(Vector3 pos)    => Spawn(null, pos, FallbackFxStyle.BossCancel);
+    public void PlayBossCancel(Vector3 pos)
+    {
+        Spawn(null, pos, FallbackFxStyle.BossCancel);
+        StartCoroutine(AnimateBossCancel(pos));
+    }
     public void PlayBossWave(Vector3 pos)      => Spawn(null, pos, FallbackFxStyle.BossWave);
     public void PlayBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
         List<Vector3> shelteredTiles)
@@ -406,6 +412,22 @@ public class EffectManager : MonoBehaviour
         StartCoroutine(AnimateAttackStreak(from, to, new Color(0.42f, 0.22f, 0.08f, 0.78f), true));
     }
 
+    private IEnumerator AnimateEnemyDefeat(Vector3 pos, bool boss)
+    {
+        StartCoroutine(AnimateImpactAccent(pos, new Color(1f, 0.93f, 0.64f), boss ? 1.10f : 0.72f, false));
+        yield return new WaitForSecondsRealtime(0.065f);
+        StartCoroutine(AnimateImpactAccent(pos, new Color(1f, 0.70f, 0.24f, 0.72f),
+            boss ? 1.48f : 0.98f, false));
+    }
+
+    private IEnumerator AnimateBossCancel(Vector3 pos)
+    {
+        StartCoroutine(AnimateImpactAccent(pos, new Color(0.78f, 0.39f, 1f, 0.88f),
+            1.55f, false, collapse: true));
+        yield return new WaitForSecondsRealtime(0.075f);
+        StartCoroutine(AnimateImpactAccent(pos, new Color(0.48f, 1f, 0.90f), 1.22f, true));
+    }
+
     private IEnumerator AnimateBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
         List<Vector3> shelteredTiles)
     {
@@ -531,7 +553,7 @@ public class EffectManager : MonoBehaviour
 
     /// <summary>
     /// 파티클과 별개로 화면 전체에 전달되는 타격감.
-    /// 약한 공격은 유닛 애니메이션에 맡기고, 실제 피격·폭발·회복만 짧게 강조한다.
+    /// 일반 적 피격은 타일 위 이펙트로 전달하고, 화면 연출은 플레이어 피격이나 강한 효과에 사용한다.
     /// </summary>
     private void PlayImpactFeedback(FallbackFxStyle style)
     {
@@ -557,16 +579,9 @@ public class EffectManager : MonoBehaviour
                 StartCameraShake(0.30f, 0.105f);
                 ShowImpactFlash(new Color(0.58f, 0.12f, 0.72f, 0.20f), 0.42f);
                 break;
-            case FallbackFxStyle.Blood:
-                StartCameraShake(0.09f, 0.035f);
-                ShowImpactFlash(new Color(1f, 0.16f, 0.14f, 0.07f), 0.16f);
-                break;
             case FallbackFxStyle.Trap:
                 StartCameraShake(0.16f, 0.090f);
                 ShowImpactFlash(new Color(0.95f, 0.10f, 0.22f, 0.17f), 0.25f);
-                break;
-            case FallbackFxStyle.Heal:
-                ShowImpactFlash(new Color(0.12f, 1f, 0.50f, 0.09f), 0.30f);
                 break;
             case FallbackFxStyle.BossCharge:
                 ShowImpactFlash(new Color(0.42f, 0.18f, 0.92f, 0.08f), 0.38f);
@@ -591,13 +606,6 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.DoppelgangerTransform:
                 StartCameraShake(0.18f, 0.055f);
                 ShowImpactFlash(new Color(0.62f, 0.18f, 1f, 0.13f), 0.30f);
-                break;
-            case FallbackFxStyle.ArcaneImpact:
-                StartCameraShake(0.10f, 0.040f);
-                ShowImpactFlash(new Color(1f, 0.86f, 0.24f, 0.08f), 0.20f);
-                break;
-            case FallbackFxStyle.EchoImpact:
-                ShowImpactFlash(new Color(0.36f, 0.82f, 1f, 0.045f), 0.16f);
                 break;
         }
     }
@@ -681,12 +689,14 @@ public class EffectManager : MonoBehaviour
                 color = new Color(1f, 0.94f, 0.58f); size = 1.05f; slash = true; break;
             case FallbackFxStyle.Explosion:
                 color = new Color(1f, 0.38f, 0.10f); size = 1.22f; slash = false; break;
+            case FallbackFxStyle.Heal:
+                color = new Color(0.46f, 1f, 0.68f, 0.86f); size = 0.94f; slash = false; break;
             case FallbackFxStyle.PlayerHit:
                 color = new Color(1f, 0.30f, 0.22f); size = 0.88f; slash = true; break;
             case FallbackFxStyle.PlayerDefeat:
                 color = new Color(0.78f, 0.42f, 1f); size = 1.34f; slash = false; break;
             case FallbackFxStyle.Blood:
-                color = new Color(0.95f, 0.16f, 0.18f); size = 0.68f; slash = true; break;
+                color = new Color(1f, 0.64f, 0.32f, 0.78f); size = 0.68f; slash = true; break;
             case FallbackFxStyle.Trap:
                 color = new Color(1f, 0.18f, 0.34f); size = 0.92f; slash = false; break;
             case FallbackFxStyle.SkillQ:
@@ -707,7 +717,8 @@ public class EffectManager : MonoBehaviour
         StartCoroutine(AnimateImpactAccent(pos, color, size, slash));
     }
 
-    private IEnumerator AnimateImpactAccent(Vector3 pos, Color color, float size, bool slash)
+    private IEnumerator AnimateImpactAccent(Vector3 pos, Color color, float size, bool slash,
+        bool collapse = false)
     {
         GameObject root = AcquireImpactAccent();
         root.transform.position = pos + new Vector3(0f, 0.02f, 0f);
@@ -736,9 +747,12 @@ public class EffectManager : MonoBehaviour
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
             float eased = 1f - Mathf.Pow(1f - t, 3f);
-            root.transform.localScale = Vector3.one * Mathf.Lerp(size * 0.24f, size, eased);
+            float ringSize = collapse
+                ? Mathf.Lerp(size, size * 0.24f, t * t)
+                : Mathf.Lerp(size * 0.24f, size, eased);
+            root.transform.localScale = Vector3.one * ringSize;
             root.transform.rotation = Quaternion.Euler(0f, 0f, t * 24f);
-            float alpha = 1f - t;
+            float alpha = color.a * (1f - t);
             ringRenderer.color = new Color(color.r, color.g, color.b, alpha);
             if (slash) slashA.color = new Color(color.r, color.g, color.b, alpha);
             if (slash) slashB.color = new Color(1f, 1f, 1f, alpha * 0.85f);
@@ -791,7 +805,6 @@ public class EffectManager : MonoBehaviour
             ? attackStreakPool.Dequeue()
             : CreateAttackStreakObject();
         go.SetActive(true);
-        go.transform.position = Vector3.Lerp(from, to, 0.5f);
         go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
 
         var renderer = go.GetComponent<SpriteRenderer>();
@@ -805,9 +818,12 @@ public class EffectManager : MonoBehaviour
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
+            float extension = Mathf.Lerp(0.35f, 1f, 1f - Mathf.Pow(1f - t, 3f));
             float width = (heavy ? 0.24f : 0.14f) * Mathf.Sin(t * Mathf.PI);
-            go.transform.localScale = new Vector3(distance * Mathf.Lerp(0.35f, 1f, t), width, 1f);
-            renderer.color = new Color(color.r, color.g, color.b, 1f - t);
+            // 궤적의 시작을 시전자 쪽에 두고 가장 밝을 때 대상 쪽으로 뻗게 한다.
+            go.transform.position = Vector3.Lerp(from, to, extension * 0.5f);
+            go.transform.localScale = new Vector3(distance * extension, width, 1f);
+            renderer.color = new Color(color.r, color.g, color.b, color.a * (1f - t));
             yield return null;
         }
         ReleasePooledObject(go, attackStreakPool, MaxSpritePoolSize);

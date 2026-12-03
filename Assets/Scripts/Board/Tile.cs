@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Tile : MonoBehaviour
@@ -11,6 +12,8 @@ public class Tile : MonoBehaviour
 
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private SpriteRenderer highlightRenderer;
+    private SpriteRenderer dangerMarker;
+    private readonly HashSet<(EnemyUnit Enemy, bool SpecialPattern)> dangerSources = new();
     private SpriteRenderer waveShelterRenderer;
     private Transform waveShelterRoot;
     private Sprite defaultSprite;
@@ -19,6 +22,7 @@ public class Tile : MonoBehaviour
     private static readonly System.Collections.Generic.Dictionary<int, Sprite> StageSprites =
         new System.Collections.Generic.Dictionary<int, Sprite>();
     private static Sprite waveShelterSprite;
+    private static Sprite dangerMarkerSprite;
     private static readonly Color wallColor   = new Color(0.38f, 0.28f, 0.16f); // 땅벽 갈색
     [SerializeField] private Color normalColor = new Color(0.8f, 0.85f, 0.9f);
     [SerializeField] private Color highlightColor = new Color(0.5f, 0.8f, 1f);
@@ -75,27 +79,87 @@ public class Tile : MonoBehaviour
         SetHighlight(HighlightType.None);
     }
 
-    public enum HighlightType { None, Move, Attack, Selected, Danger, Skill }
+    public enum HighlightType { None, Move, Attack, Selected, Danger, Skill, InvalidTarget }
 
     /// <summary>현재 설정된 하이라이트 타입 (마우스 호버 복원에 사용)</summary>
     public HighlightType CurrentHighlight { get; private set; } = HighlightType.None;
 
-    /// <summary>
-    /// 적 공격 예고 — 하이라이트 슬롯과 <b>별개로</b> 유지되는 레이어.
-    ///
-    /// 예전에는 HighlightType.Danger를 같은 슬롯에 넣었는데, 미리보기가 타일을
-    /// 한 번 덮어쓰면 "원래 Danger였다"는 정보가 사라져 해제 시 복구가 불가능했다.
-    /// (미리보기를 올렸다 치우면 위험 표시가 영구히 지워지는 버그)
-    /// 이제는 별도 플래그라 어떤 하이라이트가 지나가도 살아남는다.
-    /// </summary>
+    /// <summary>타일 안쪽의 행동 표시와 별도로 보이는 적 공격 예고.</summary>
     public bool IsDanger { get; private set; } = false;
     public bool IsWaveShelter { get; private set; } = false;
 
-    /// <summary>공격 예고 설정/해제 — 현재 하이라이트는 건드리지 않고 색만 재계산한다.</summary>
-    public void SetDanger(bool danger)
+    /// <summary>현재 행동 미리보기를 유지한 채 적 공격 예고를 갱신한다.</summary>
+    public void SetDanger(EnemyUnit source, bool danger, bool specialPattern = false)
     {
-        IsDanger = danger;
+        var warning = (source, specialPattern);
+        if (danger) dangerSources.Add(warning);
+        else dangerSources.Remove(warning);
+        RefreshDangerState();
+    }
+
+    public void ClearDanger()
+    {
+        dangerSources.Clear();
+        RefreshDangerState();
+    }
+
+    private void RefreshDangerState()
+    {
+        bool hasDanger = dangerSources.Count > 0;
+        if (IsDanger == hasDanger) return;
+        IsDanger = hasDanger;
+        RefreshDangerMarker();
         SetHighlight(CurrentHighlight);
+    }
+
+    private void RefreshDangerMarker()
+    {
+        bool visible = IsDanger && !IsWall;
+        if (visible && dangerMarker == null)
+        {
+            var marker = new GameObject("AttackWarningCorners");
+            marker.transform.SetParent(transform, false);
+            dangerMarker = marker.AddComponent<SpriteRenderer>();
+            dangerMarker.sprite = GetDangerMarkerSprite();
+            dangerMarker.color = dangerColor;
+            if (highlightRenderer != null)
+                dangerMarker.sortingLayerID = highlightRenderer.sortingLayerID;
+            dangerMarker.sortingOrder = (highlightRenderer != null ? highlightRenderer.sortingOrder : 2) + 1;
+        }
+
+        if (dangerMarker != null)
+            dangerMarker.enabled = visible;
+    }
+
+    private static Sprite GetDangerMarkerSprite()
+    {
+        if (dangerMarkerSprite != null) return dangerMarkerSprite;
+
+        const int size = 64;
+        var pixels = new Color32[size * size];
+        var edge = new Color32(45, 42, 42, 255);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            int fromEdgeX = Mathf.Min(x, size - 1 - x);
+            int fromEdgeY = Mathf.Min(y, size - 1 - y);
+            int near = Mathf.Min(fromEdgeX, fromEdgeY);
+            int far = Mathf.Max(fromEdgeX, fromEdgeY);
+            if (near < 3 || near > 8 || far > 15) continue;
+            pixels[y * size + x] = near == 3 || near == 8 || far == 15 ? edge : (Color32)Color.white;
+        }
+
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "RuntimeAttackWarningCorners",
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        dangerMarkerSprite = Sprite.Create(texture, new Rect(0, 0, size, size),
+            new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+        return dangerMarkerSprite;
     }
 
     /// <summary>대마법사 파동이 기둥에 가려지는 안전 칸에만 작은 청록 방패를 표시한다.</summary>
@@ -164,6 +228,7 @@ public class Tile : MonoBehaviour
     public void SetWall(bool wall)
     {
         IsWall = wall;
+        RefreshDangerMarker();
         SetHighlight(HighlightType.None); // 색상 갱신
     }
 
@@ -208,7 +273,8 @@ public class Tile : MonoBehaviour
         return type switch
         {
             HighlightType.Move     => highlightColor,
-            HighlightType.Attack   => dangerColor,
+            HighlightType.Attack   => selectedColor,
+            HighlightType.InvalidTarget => dangerColor,
             HighlightType.Danger   => dangerColor,
             HighlightType.Selected => selectedColor,
             HighlightType.Skill    => skillColor,
@@ -219,12 +285,13 @@ public class Tile : MonoBehaviour
     private Color GetHighlightOverlayColor(HighlightType type)
     {
         if (type == HighlightType.None && IsDanger)
-            return WithAlpha(dangerColor, 0.45f);
+            return WithAlpha(dangerColor, 0.24f);
 
         return type switch
         {
             HighlightType.Move     => WithAlpha(highlightColor, 0.42f),
-            HighlightType.Attack   => WithAlpha(dangerColor, 0.52f),
+            HighlightType.Attack   => WithAlpha(selectedColor, 0.52f),
+            HighlightType.InvalidTarget => WithAlpha(dangerColor, 0.40f),
             HighlightType.Danger   => WithAlpha(dangerColor, 0.45f),
             HighlightType.Selected => WithAlpha(selectedColor, 0.50f),
             HighlightType.Skill    => WithAlpha(skillColor, 0.44f),

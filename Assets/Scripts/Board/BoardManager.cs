@@ -115,7 +115,7 @@ public class BoardManager : MonoBehaviour
             // 공격 예고는 하이라이트와 별개 레이어라 따로 걷어내야 한다.
             // (EnemyManager.Reset은 적을 Destroy만 하고 ClearWarning을 거치지 않으므로,
             //  여기서 지우지 않으면 맵을 옮겨도 빨간 타일이 남는다)
-            tile.SetDanger(false);
+            tile.ClearDanger();
             tile.SetHighlight(Tile.HighlightType.None);
         }
     }

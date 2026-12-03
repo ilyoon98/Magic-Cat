@@ -17,6 +17,9 @@ public class StageManager : MonoBehaviour
     public bool IsBossMap => CurrentMap == 3;
     public string MapLabel => IsBossMap ? "BOSS" : $"MAP {CurrentMap}";
 
+    private int turnsBeforeMap;
+    public int CurrentMapTurns => Mathf.Max(0, (TurnManager.Instance?.TurnCount ?? 0) - turnsBeforeMap);
+
     // 스테이지별 캐릭터 정보
     private static readonly (string name, string portrait, Color color)[] StageCharacters =
     {
@@ -35,6 +38,7 @@ public class StageManager : MonoBehaviour
     /// <param name="keepPlayerPosition">true = 플레이어 위치 유지, 적/오브젝트만 랜덤 배치</param>
     public void SpawnCurrentMap(bool keepPlayerPosition = false)
     {
+        turnsBeforeMap = TurnManager.Instance.TurnCount;
         BoardManager.Instance?.ApplyStageVisual(CurrentStage);
         mapClearing = false; // 새 맵 — 클리어 시퀀스 다시 받을 수 있도록 해제
         FloorObjectManager.Instance?.ClearAll();
@@ -311,7 +315,7 @@ public class StageManager : MonoBehaviour
         GameManager.Instance?.ChangeState(GameManager.GameState.MapClear);
 
         // 모든 맵(일반/보스) 클리어 기록 저장
-        ProgressManager.UnlockMapClear(CurrentStage, CurrentMap);
+        var record = ProgressManager.RecordMapClear(CurrentStage, CurrentMap, Mathf.Max(1, CurrentMapTurns));
 
         yield return new UnityEngine.WaitForSeconds(0.4f);
 
@@ -322,19 +326,19 @@ public class StageManager : MonoBehaviour
         {
             // 전체 클리어 — SpecialScene
             ProgressManager.UnlockClear(CurrentStage);
-            SpecialSceneController.Instance?.ShowAllClear();
+            SpecialSceneController.Instance?.ShowAllClear(record);
         }
         else if (isBoss)
         {
             // 스테이지 클리어 — 다음 스테이지 해금 후 SpecialScene
             ProgressManager.UnlockClear(CurrentStage);
             ProgressManager.UnlockStage(CurrentStage + 1);
-            SpecialSceneController.Instance?.ShowStageClear(CurrentStage);
+            SpecialSceneController.Instance?.ShowStageClear(CurrentStage, record);
         }
         else
         {
             // 일반 맵 클리어 — ResultScreen
-            ResultScreen.Instance?.Show(ResultScreen.ResultType.MapClear);
+            ResultScreen.Instance?.Show(ResultScreen.ResultType.MapClear, record);
         }
     }
 

@@ -9,6 +9,8 @@ using UnityEngine;
 /// </summary>
 public static class Stage3ContentValidator
 {
+    private const int ChronoOwlIndex = 14;
+
     private static readonly string[] RequiredSpritePaths =
     {
         "Tiles/Stage3/Floor_QuietObservatory",
@@ -180,12 +182,15 @@ public static class Stage3ContentValidator
 
         var stage3Rows = new Dictionary<int, string[]>();
         for (int i = 1; i < rows.Count; i++)
-            if (TryReadInt(rows[i], indexCol, out int index) && index >= 9 && index <= 11)
+            if (TryReadInt(rows[i], indexCol, out int index) && IsStage3EnemyIndex(index))
                 stage3Rows[index] = rows[i];
 
         for (int index = 9; index <= 11; index++)
             if (!stage3Rows.ContainsKey(index))
                 errors.Add($"Enemy.csv에 Stage 3 INDEX {index} 행이 없음");
+
+        if (!stage3Rows.ContainsKey(ChronoOwlIndex))
+            errors.Add($"Enemy.csv에 Stage 3 ChronoOwl(INDEX {ChronoOwlIndex}) 행이 없음");
 
         if (stage3Rows.TryGetValue(9, out string[] moth))
         {
@@ -262,7 +267,7 @@ public static class Stage3ContentValidator
             if (round == 2 && index == 10) map2HasDoppel = true;
             if (round == 3 && index == 11) bossCount += count;
             if (round == 3 && index == 10) bossRoundHasDoppel = true;
-            if (index < 9 || index > 11)
+            if (!IsStage3EnemyIndex(index))
                 errors.Add($"EnemySpawn.csv Stage 3 Round {round}에 다른 스테이지 적 INDEX {index}가 포함됨");
         }
 
@@ -273,6 +278,8 @@ public static class Stage3ContentValidator
         if (bossCount != 1) errors.Add($"Stage 3 Round 3 대마법사(INDEX 11)는 1명이어야 하나 현재 {bossCount}명");
         if (bossRoundHasDoppel) errors.Add("Stage 3 보스전에는 도플갱어가 포함되면 안 됨");
     }
+
+    private static bool IsStage3EnemyIndex(int index) => index is 9 or 10 or 11 or ChronoOwlIndex;
 
     private static int FindColumn(string[] header, string name)
     {

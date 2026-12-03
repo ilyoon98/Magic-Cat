@@ -63,6 +63,36 @@ public static class ProgressManager
         Debug.Log($"[Progress] Stage{stage} Map{map} 클리어 기록!");
     }
 
+    public readonly struct MapClearRecord
+    {
+        public int Turns { get; }
+        public int PreviousBest { get; }
+        public bool IsNewBest => Turns > 0 && (PreviousBest == 0 || Turns < PreviousBest);
+        public int BestTurns => IsNewBest ? Turns : PreviousBest;
+
+        public MapClearRecord(int turns, int previousBest)
+        {
+            Turns = turns;
+            PreviousBest = previousBest;
+        }
+    }
+
+    public static int GetBestMapTurns(int stage, int map) =>
+        Mathf.Max(0, PlayerPrefs.GetInt(BestMapTurnsKey(stage, map), 0));
+
+    public static MapClearRecord RecordMapClear(int stage, int map, int turns)
+    {
+        bool wasCleared = IsMapCleared(stage, map);
+        var record = new MapClearRecord(turns, GetBestMapTurns(stage, map));
+        if (record.IsNewBest) PlayerPrefs.SetInt(BestMapTurnsKey(stage, map), turns);
+        UnlockMapClear(stage, map);
+        // 최초 해금은 UnlockMapClear가 함께 저장한다.
+        if (wasCleared && record.IsNewBest) PlayerPrefs.Save();
+        return record;
+    }
+
+    private static string BestMapTurnsKey(int stage, int map) => $"BestTurns_S{stage}_M{map}";
+
     // ── 치트 / 디버그 ─────────────────────────────────────────────────────
     public static void UnlockAll()
     {
@@ -149,6 +179,8 @@ public static class ProgressManager
 
             for (int map = 1; map <= 2; map++)
                 PlayerPrefs.DeleteKey($"MapClear_S{stage}_M{map}");
+            for (int map = 1; map <= 3; map++)
+                PlayerPrefs.DeleteKey(BestMapTurnsKey(stage, map));
 
             foreach (var enemy in EnemyDataTable.All)
                 PlayerPrefs.DeleteKey($"Defeat_S{stage}_{enemy.Name.Replace(" ", "")}");

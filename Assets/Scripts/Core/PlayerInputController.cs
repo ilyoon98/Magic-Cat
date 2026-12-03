@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using System.Collections.Generic;
 
@@ -35,6 +36,8 @@ public class PlayerInputController : MonoBehaviour
     private readonly List<Vector2Int> teleportRangeTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> attackPreviewTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> moveTiles          = new List<Vector2Int>();
+    private static readonly Vector2Int[] MoveDirections =
+        { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
 
     private Vector2Int lastPreviewDir       = Vector2Int.zero;
     private Vector2Int lastPreviewTarget    = new Vector2Int(-999, -999);
@@ -54,23 +57,26 @@ public class PlayerInputController : MonoBehaviour
     // ── 이동 가능 타일 하이라이트 ─────────────────────────────────────────
     public void RefreshMoveHighlight()
     {
-        // 미리보기 중에는 이동 하이라이트 갱신 안 함
-        if (state != InputState.Normal) return;
+        bool isPlayerTurn = GameManager.Instance?.CurrentState == GameManager.GameState.PlayerTurn;
+        if (state != InputState.Normal)
+        {
+            if (isPlayerTurn) return;
+            if (state == InputState.SkillPending) CancelSkill(silent: true);
+            else CancelAttackPending(silent: true);
+        }
 
         ClearAttackPreview();
         lastAttackPreviewDir = Vector2Int.zero;
         ClearMoveHighlight();
 
-        if (player == null || !player.CanMove) return;
-        if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
+        if (!isPlayerTurn || player == null || !player.CanMove) return;
 
-        Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
-        foreach (var dir in dirs)
+        foreach (var dir in MoveDirections)
         {
             Vector2Int pos = player.GridPos + dir;
             var tile = BoardManager.Instance.GetTile(pos);
-            // Danger(적 공격 예고) 타일은 이동 하이라이트로 덮지 않음 — 위험 정보가 우선
-            if (tile != null && !tile.IsOccupied && !tile.IsDanger)
+            // 공격 예고 모서리는 위험한 이동 가능 칸에도 유지된다.
+            if (tile != null && !tile.IsOccupied && !tile.IsWall)
             {
                 tile.SetHighlight(Tile.HighlightType.Move);
                 moveTiles.Add(pos);
@@ -132,8 +138,8 @@ public class PlayerInputController : MonoBehaviour
         }
 
         // ── Normal ───────────────────────────────────────────────────────
-        UpdateHoverHighlight();
         RefreshMoveHighlight();
+        UpdateHoverHighlight();
 
         // 투사체 비행 중 — 착탄 전까지 행동 입력 차단
         if (player is BlackWhitePlayerUnit bwFlight && bwFlight.IsProjectilePending)
@@ -191,9 +197,10 @@ public class PlayerInputController : MonoBehaviour
     private void UpdateHoverHighlight()
     {
         Vector2Int hover = GetMouseGridPos();
+        Tile cur = BoardManager.Instance.GetTile(hover);
 
         bool isMoveTile = moveTiles.Contains(hover);
-        bool canShowAtk = player.CanAttack && !isMoveTile;
+        bool canShowAtk = player.CanAttack && cur != null && !isMoveTile;
 
         // 백마법 모드: 사거리 무제한 — 맵 위의 모든 적을 대상으로 표시
         bool isWhiteMode = player is BlackWhitePlayerUnit bwHov
@@ -229,9 +236,7 @@ public class PlayerInputController : MonoBehaviour
             lastAttackPreviewDir = Vector2Int.zero;
         }
 
-        if (hover == lastHover) return;
-
-        var prevTile = BoardManager.Instance.GetTile(lastHover);
+        var prevTile = hover != lastHover ? BoardManager.Instance.GetTile(lastHover) : null;
         if (prevTile != null)
         {
             if (attackPreviewTiles.Contains(lastHover))
@@ -246,16 +251,11 @@ public class PlayerInputController : MonoBehaviour
             }
         }
 
-        Tile cur = BoardManager.Instance.GetTile(hover);
         if (cur != null)
         {
             bool cheatTp = CheatManager.Instance != null && CheatManager.Instance.TeleportMode;
             if (cheatTp && !cur.IsOccupied)
                 cur.SetHighlight(Tile.HighlightType.Selected);
-            else if (cur.IsDanger)
-            {
-                // 공격 예고 타일은 마우스가 올라와도 덮지 않는다 — 위험 정보가 우선
-            }
             else if (isMoveTile)
                 cur.SetHighlight(Tile.HighlightType.Move);
             else if (attackPreviewTiles.Contains(hover))
@@ -264,7 +264,9 @@ public class PlayerInputController : MonoBehaviour
                 cur.SetHighlight(isEnemy ? Tile.HighlightType.Attack : Tile.HighlightType.Skill);
             }
             else
-                cur.SetHighlight(cur.IsOccupied ? Tile.HighlightType.Attack : Tile.HighlightType.None);
+                cur.SetHighlight(player.CanAttack && cur.OccupiedUnit is EnemyUnit
+                    ? Tile.HighlightType.Attack
+                    : Tile.HighlightType.None);
         }
 
         lastHover = hover;
@@ -274,7 +276,7 @@ public class PlayerInputController : MonoBehaviour
     private void HandleFirstClickAttack()
     {
         var mouse = Mouse.current;
-        if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
+        if (mouse == null || !mouse.leftButton.wasPressedThisFrame || IsPointerOverHud()) return;
 
         Vector2Int targetPos = GetMouseGridPos();
         Tile tile = BoardManager.Instance.GetTile(targetPos);
@@ -326,8 +328,8 @@ public class PlayerInputController : MonoBehaviour
         if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame) dir = Vector2Int.right;
         if (dir == Vector2Int.zero) return;
 
-        if (player.TryMove(dir))
-            turnManager.OnPlayerActed();
+        if (player.TryMove(dir)) turnManager.OnPlayerActed();
+        else AudioManager.Instance?.PlaySFX("SFX_Invalid");
     }
 
     private void HandleSkip()
@@ -355,7 +357,8 @@ public class PlayerInputController : MonoBehaviour
         BuildAttackPreview(dir);
         lastAttackPreviewDir = dir;
 
-        GameUI.Instance?.ShowNotify("⚔ 같은 방향 재클릭으로 공격 / 다른 행동 or ESC 취소", 2.5f);
+        GameUI.Instance?.SetActionPrompt("공격 방향 선택  ·  클릭 발사  ·  우클릭 취소");
+        AudioManager.Instance?.PlaySFX("SFX_Aim");
     }
 
     /// <summary>백마법 모드 전용: 적 선택 → AttackPending 진입 (Selected 하이라이트)</summary>
@@ -377,7 +380,8 @@ public class PlayerInputController : MonoBehaviour
             attackPreviewTiles.Add(enemyPos);
         }
 
-        GameUI.Instance?.ShowNotify("⬜ 같은 적 재클릭으로 공격 확정 / 다른 적 클릭으로 교체 / ESC 취소", 2.5f);
+        GameUI.Instance?.SetActionPrompt("같은 적 재클릭 발사  ·  우클릭 취소");
+        AudioManager.Instance?.PlaySFX("SFX_Aim");
     }
 
     // 마우스 방향이 바뀌면 미리보기도 갱신
@@ -389,6 +393,7 @@ public class PlayerInputController : MonoBehaviour
             return;
 
         Vector2Int hover = GetMouseGridPos();
+        if (!BoardManager.Instance.IsInBounds(hover) || IsPointerOverHud()) return;
         Vector2Int delta = hover - player.GridPos;
         if (delta == Vector2Int.zero) return;
 
@@ -408,14 +413,15 @@ public class PlayerInputController : MonoBehaviour
         var mouse = Mouse.current;
 
         // ── 좌클릭 ───────────────────────────────────────────────────────
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame && !IsPointerOverHud())
         {
+            Vector2Int clickedPos = GetMouseGridPos();
+            if (!BoardManager.Instance.IsInBounds(clickedPos)) return;
+
             // 백마법 모드: 재클릭=확정, 다른 적=교체, 빈 칸=취소
             if (player is BlackWhitePlayerUnit bwCancel
                 && bwCancel.CurrentMode == BlackWhitePlayerUnit.Mode.White)
             {
-                Vector2Int clickedPos = GetMouseGridPos();
-
                 if (pendingAttackTarget.HasValue && clickedPos == pendingAttackTarget.Value)
                 {
                     // 같은 적 재클릭 → 확정
@@ -490,11 +496,15 @@ public class PlayerInputController : MonoBehaviour
         state               = InputState.Normal;
         pendingAttackDir    = Vector2Int.zero;
         pendingAttackTarget = null;
+        GameUI.Instance?.SetActionPrompt(null);
 
         if (player.TryAttackToward(targetPos))
             turnManager.OnPlayerActed();
         else
+        {
+            AudioManager.Instance?.PlaySFX("SFX_Invalid");
             GameUI.Instance?.ShowNotify("공격 불가", 0.6f);
+        }
     }
 
     private void CancelAttackPending(bool silent = false)
@@ -504,6 +514,7 @@ public class PlayerInputController : MonoBehaviour
         pendingAttackDir     = Vector2Int.zero;
         pendingAttackTarget  = null;
         lastAttackPreviewDir = Vector2Int.zero;
+        GameUI.Instance?.SetActionPrompt(null);
 
         if (!silent)
             GameUI.Instance?.ShowNotify("평타 취소", 0.5f);
@@ -515,6 +526,7 @@ public class PlayerInputController : MonoBehaviour
 
     private void TryEnterSkillMode(int skillIndex)
     {
+        if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
         var skill = player.GetSkill(skillIndex);
         if (skill == null) return;
 
@@ -523,12 +535,14 @@ public class PlayerInputController : MonoBehaviour
             string message = skill.UsesMoveAction
                 ? "이번 턴 이동 행동을 이미 사용했습니다"
                 : "이번 턴 스킬 행동을 이미 사용했습니다";
+            AudioManager.Instance?.PlaySFX("SFX_Invalid");
             GameUI.Instance?.ShowNotify(message, 0.8f);
             return;
         }
 
         if (!skill.CanUse())
         {
+            AudioManager.Instance?.PlaySFX("SFX_Invalid");
             GameUI.Instance?.ShowNotify("스킬 쿨타임 중", 0.7f);
             return;
         }
@@ -545,6 +559,7 @@ public class PlayerInputController : MonoBehaviour
         }
 
         // 미리보기 모드
+        ClearAttackPreview();
         ClearHoverHighlight();
         ClearMoveHighlight();
         state             = InputState.SkillPending;
@@ -555,8 +570,10 @@ public class PlayerInputController : MonoBehaviour
         if (skill.PreviewType == SkillBase.SkillPreviewType.Teleport)
             ShowTeleportRange(skill);
 
-        GameUI.Instance?.ShowNotify(
-            $"[{(skillIndex == 1 ? "Q" : "E")}] {skill.skillName} — 클릭 or 같은키 확정 / 다른키 취소", 3f);
+        string key = skillIndex == 1 ? "Q" : "E";
+        string confirm = skill.SameKeyConfirms ? $"클릭 / {key} 확정" : "클릭 확정";
+        GameUI.Instance?.SetActionPrompt($"{skill.skillName}  ·  {confirm}  ·  우클릭 취소");
+        AudioManager.Instance?.PlaySFX("SFX_Aim");
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -724,7 +741,7 @@ public class PlayerInputController : MonoBehaviour
         int dist  = Mathf.Abs(target.x - player.GridPos.x) + Mathf.Abs(target.y - player.GridPos.y);
         bool valid = IsValidTeleportTarget(skill, tile2, dist);
 
-        tile2.SetHighlight(valid ? Tile.HighlightType.Selected : Tile.HighlightType.Attack);
+        tile2.SetHighlight(valid ? Tile.HighlightType.Selected : Tile.HighlightType.InvalidTarget);
     }
 
     private bool IsValidTeleportTarget(SkillBase skill, Tile tile, int dist)
@@ -780,7 +797,7 @@ public class PlayerInputController : MonoBehaviour
 
         bool sameKeyQ  = pendingSkillIndex == 1 && kb.qKey.wasPressedThisFrame;
         bool sameKeyE  = pendingSkillIndex == 2 && kb.eKey.wasPressedThisFrame;
-        bool leftClick = mouse != null && mouse.leftButton.wasPressedThisFrame;
+        bool leftClick = mouse != null && mouse.leftButton.wasPressedThisFrame && !IsPointerOverHud();
 
         // ── 같은 키 재입력 ────────────────────────────────────────────────
         if (sameKeyQ || sameKeyE)
@@ -832,25 +849,20 @@ public class PlayerInputController : MonoBehaviour
     private void ConfirmSkill()
     {
         Vector2Int targetPos = GetMouseGridPos();
-        int savedIndex = pendingSkillIndex;
-
-        ClearSkillPreview();
-        state             = InputState.Normal;
-        pendingSkillIndex = 0;
-
-        var skill = player.GetSkill(savedIndex);
-        if (player.TryUseSkill(savedIndex, targetPos))
-        {
-            if (skill == null || !skill.IsFree)
-                turnManager.OnPlayerActed();
-            else
-                GameUI.Instance?.Refresh();
-        }
-        else
+        var skill = player.GetSkill(pendingSkillIndex);
+        if (skill == null) { CancelSkill(silent: true); return; }
+        if (IsPointerOverHud() || !BoardManager.Instance.IsInBounds(targetPos)
+            || !player.TryUseSkill(pendingSkillIndex, targetPos))
         {
             // 스킬이 자체 사유를 이미 띄웠으면 그걸 남긴다 (없을 때만 일반 메시지)
+            AudioManager.Instance?.PlaySFX("SFX_Invalid");
             GameUI.Instance?.ShowNotify("스킬 사용 불가", 0.7f, onlyIfIdle: true);
+            return;
         }
+
+        CancelSkill(silent: true);
+        if (skill.IsFree) GameUI.Instance?.Refresh();
+        else turnManager.OnPlayerActed();
     }
 
     private void CancelSkill(bool silent = false)
@@ -858,6 +870,7 @@ public class PlayerInputController : MonoBehaviour
         ClearSkillPreview();
         state             = InputState.Normal;
         pendingSkillIndex = 0;
+        GameUI.Instance?.SetActionPrompt(null);
         if (!silent)
             GameUI.Instance?.ShowNotify("스킬 취소", 0.5f);
     }
@@ -989,6 +1002,7 @@ public class PlayerInputController : MonoBehaviour
             {
                 title = floorObject.InfoTitle;
                 body = floorObject.InfoDescription;
+                if (tile.IsDanger) body += "\n다음 적 턴 공격 범위";
             }
             else if (tile.IsWall)
             {
@@ -998,7 +1012,9 @@ public class PlayerInputController : MonoBehaviour
             else if (tile.IsWaveShelter)
             {
                 title = "파동 안전 칸";
-                body = "대마법사의 인형화 파동을 피할 수 있습니다.";
+                body = tile.IsDanger
+                    ? "인형화 파동은 피할 수 있지만 다른 적의 공격 범위입니다."
+                    : "대마법사의 인형화 파동을 피할 수 있습니다.";
             }
             else if (tile.IsDanger)
             {
@@ -1026,10 +1042,16 @@ public class PlayerInputController : MonoBehaviour
         GameUI.Instance?.HideTileInfo();
     }
 
+    private static bool IsPointerOverHud() => EventSystem.current?.IsPointerOverGameObject() == true;
+
     private Vector2Int GetMouseGridPos()
     {
-        Vector2 mouseScreen = Mouse.current.position.ReadValue();
-        Vector3 world = Camera.main.ScreenToWorldPoint(
+        var mouse = Mouse.current;
+        var camera = Camera.main;
+        if (mouse == null || camera == null) return new Vector2Int(-1, -1);
+
+        Vector2 mouseScreen = mouse.position.ReadValue();
+        Vector3 world = camera.ScreenToWorldPoint(
             new Vector3(mouseScreen.x, mouseScreen.y, 0f));
         world.z = 0f;
         return BoardManager.Instance.WorldToGrid(world);

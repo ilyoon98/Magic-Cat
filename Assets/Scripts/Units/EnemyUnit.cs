@@ -301,7 +301,7 @@ public class EnemyUnit : Unit
         // 실제 공격 판정(IsInAttackRange)과 같은 목록을 그대로 칠한다 — 예고와 판정이 어긋날 수 없다.
         foreach (var pos in GetAttackableTiles())
         {
-            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, true);
             warningTiles.Add(pos);
         }
         ShowAttackIntent(IsBoss || bossCharging, false,
@@ -310,10 +310,10 @@ public class EnemyUnit : Unit
 
     public virtual void ClearWarning()
     {
-        // SetDanger(false)는 현재 하이라이트를 유지한 채 예고만 걷어낸다.
+        // 이 적의 예고만 걷어낸다. 겹친 다른 예고와 이동 범위는 유지된다.
         // (예전처럼 SetHighlight(None)을 쓰면 이동 범위 표시까지 같이 지워졌다)
         foreach (var pos in warningTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
+            BoardManager.Instance.GetTile(pos)?.SetDanger(this, false);
         warningTiles.Clear();
         HideAttackIntent();
     }

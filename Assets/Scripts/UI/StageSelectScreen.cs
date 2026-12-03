@@ -32,6 +32,7 @@ public class StageSelectScreen : MonoBehaviour
     private Button[]     cardBtns     = new Button[3];
     private GameObject[] lockOverlays = new GameObject[3]; // 잠긴 카드 어두운 오버레이
     private Image[]      stageImgs    = new Image[3];      // 스테이지 배경 이미지
+    private readonly Text[] stageRecords = new Text[3];
 
     private void Awake()
     {
@@ -207,6 +208,13 @@ public class StageSelectScreen : MonoBehaviour
             new Vector2(128f, -2f), new Vector2(188, 158),
             info.skills, 20, UITheme.MutedText, TextAnchor.MiddleCenter);
 
+        var record = MakeText(card.transform, "StageRecords",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -167f), new Vector2(430f, 52f),
+            "", 19, UITheme.SpellGold, TextAnchor.MiddleCenter);
+        record.raycastTarget = false;
+        stageRecords[stage - 1] = record;
+
         // ── 시작 버튼 ─────────────────────────────────────────────────────
         var startBtn = MakeButton(card.transform, "StartBtn",
             new Vector2(0.5f, 0f), new Vector2(0, 54), new Vector2(430, 94));
@@ -265,6 +273,14 @@ public class StageSelectScreen : MonoBehaviour
             if (cardBtns[i]     != null) cardBtns[i].interactable     = unlocked;
             if (lockOverlays[i] != null) lockOverlays[i].SetActive(!unlocked);
 
+            int first = ProgressManager.GetBestMapTurns(stage, 1);
+            int second = ProgressManager.GetBestMapTurns(stage, 2);
+            int boss = ProgressManager.GetBestMapTurns(stage, 3);
+            bool hasRecord = unlocked && (first > 0 || second > 0 || boss > 0);
+            stageRecords[i].gameObject.SetActive(hasRecord);
+            if (hasRecord)
+                stageRecords[i].text = $"최단 기록  ·  1맵 {FormatTurns(first)}  /  2맵 {FormatTurns(second)}  /  보스 {FormatTurns(boss)}";
+
             // 이미지: 해금 + ShowSensitiveImages 모두 충족해야 표시
             if (stageImgs[i] != null && stageImgs[i].sprite != null)
             {
@@ -276,6 +292,8 @@ public class StageSelectScreen : MonoBehaviour
 
         }
     }
+
+    private static string FormatTurns(int turns) => turns > 0 ? $"{turns}턴" : "–";
 
     private void StartFromStage(int stage)
     {
