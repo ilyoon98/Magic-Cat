@@ -896,7 +896,7 @@ public class GameUI : MonoBehaviour
         crt.sizeDelta = new Vector2(600f, 680f);
         crt.anchoredPosition = Vector2.zero;
         var cardImage = card.AddComponent<Image>();
-        UITheme.ApplyPanel(cardImage, new Color(0.07f, 0.08f, 0.14f, 1f));
+        cardImage.color = new Color(0.035f, 0.055f, 0.09f, 0.98f);
 
         // 제목
         MakeText(card.transform, "MenuTitle",
@@ -904,15 +904,10 @@ public class GameUI : MonoBehaviour
             Vector2.zero, Vector2.zero,
             "게임 일시정지", 42, UITheme.FrostText, TextAnchor.MiddleCenter);
 
-        MakeText(card.transform, "MenuSubtitle",
-            new Vector2(0.08f, 0.70f), new Vector2(0.92f, 0.81f),
-            Vector2.zero, Vector2.zero,
-            "전장을 잠시 멈췄습니다", 24, UITheme.MutedText, TextAnchor.MiddleCenter);
-
         // 구분선
         var div = new GameObject("Div"); div.transform.SetParent(card.transform, false);
         var drt = div.AddComponent<RectTransform>();
-        drt.anchorMin = new Vector2(0.08f, 0.69f); drt.anchorMax = new Vector2(0.92f, 0.695f);
+        drt.anchorMin = new Vector2(0.08f, 0.80f); drt.anchorMax = new Vector2(0.92f, 0.805f);
         drt.sizeDelta = Vector2.zero;
         div.AddComponent<Image>().color = new Color(0.3f, 0.4f, 0.6f, 0.5f);
 
@@ -985,6 +980,14 @@ public class GameUI : MonoBehaviour
             || game.CurrentState is not (GameManager.GameState.PlayerTurn or GameManager.GameState.EnemyTurn))
             return;
         game.Pause();
+        HideTileInfo();
+        if (turnBannerRoutine != null)
+        {
+            StopCoroutine(turnBannerRoutine);
+            turnBannerRoutine = null;
+        }
+        turnBanner?.SetActive(false);
+        inGameMenuPanel.transform.SetAsLastSibling();
         inGameMenuPanel.SetActive(true);
         MenuFocusOutline.Select(resumeMenuButton);
     }

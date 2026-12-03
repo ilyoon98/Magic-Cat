@@ -43,22 +43,17 @@ public class TitleScreen : MonoBehaviour
         var bg = panel.AddComponent<Image>();
         UITheme.ApplyScreen(bg);
 
-        // 화면의 기억점: 잉크 배경에 크게 잠긴 마도서 이니셜 한 글자
-        var backdropMark = MakeText(panel.transform, "BackdropMark",
-            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(360f, 35f), new Vector2(720f, 760f),
-            "M", 620, new Color(0.20f, 0.72f, 0.78f, 0.045f), TextAnchor.MiddleCenter);
-        backdropMark.font = UITheme.DisplayFont;
+        BuildBackdrop(panel.transform);
 
         MakeText(panel.transform, "Eyebrow",
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(390f, 270f), new Vector2(720f, 48f),
+            new Vector2(397f, 270f), new Vector2(650f, 48f),
             "고양이 마법 전술", 27, UITheme.RuneCyan, TextAnchor.MiddleLeft);
 
         // ── 제목 텍스트 ───────────────────────────────────────────────────
         var titleText = MakeText(panel.transform, "Title",
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(390f, 100f), new Vector2(760f, 290f),
+            new Vector2(397f, 100f), new Vector2(650f, 290f),
             "MAGIC\nCATS",
             112, UITheme.FrostText, TextAnchor.MiddleLeft);
         titleText.font = UITheme.DisplayFont;
@@ -66,16 +61,16 @@ public class TitleScreen : MonoBehaviour
         // ── 서브타이틀 ────────────────────────────────────────────────────
         MakeText(panel.transform, "Subtitle",
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(390f, -85f), new Vector2(730f, 70f),
+            new Vector2(397f, -85f), new Vector2(650f, 70f),
             "세 명의 마법사 · 아홉 개의 전장\n두 번의 행동으로 다음 수를 완성하세요.",
             25, UITheme.MutedText, TextAnchor.MiddleLeft);
 
         // ── 조작 안내 ─────────────────────────────────────────────────────
         MakeText(panel.transform, "Controls",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(390f, 105f), new Vector2(760f, 130f),
-            "메뉴  ↑ ↓ · Enter\n이동  WASD / 방향키     공격  마우스\n스킬  Q · E     턴 종료  Space     스크린샷  F12     개발 패널  F1",
-            22, new Color(0.54f, 0.68f, 0.73f), TextAnchor.MiddleLeft);
+            new Vector2(397f, 78f), new Vector2(650f, 46f),
+            "↑ / ↓ · Enter    /    방향 패드 · A/×",
+            22, UITheme.MutedText, TextAnchor.MiddleLeft);
 
         // ── 게임 시작 버튼 ────────────────────────────────────────────────
         var btnGo = new GameObject("StartButton");
@@ -173,6 +168,22 @@ public class TitleScreen : MonoBehaviour
         MenuFocusOutline.Connect(quitBtn, up: settBtn);
 
         Show();
+    }
+
+    private static void BuildBackdrop(Transform parent)
+    {
+        Sprite landscape = UnitSpriteCache.LoadSprite("Stage/Stage1/Landscape_1");
+        if (landscape == null) return;
+
+        var artwork = new GameObject("TitleLandscape", typeof(RectTransform), typeof(Image));
+        artwork.transform.SetParent(parent, false);
+        var image = artwork.GetComponent<Image>();
+        image.sprite = landscape;
+        image.color = new Color(0.56f, 0.63f, 0.70f);
+        image.raycastTarget = false;
+        var fit = artwork.AddComponent<AspectRatioFitter>();
+        fit.aspectRatio = landscape.rect.width / landscape.rect.height;
+        fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
     }
 
     private void OnStartClicked()

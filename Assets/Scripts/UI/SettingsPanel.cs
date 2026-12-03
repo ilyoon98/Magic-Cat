@@ -69,7 +69,7 @@ public class SettingsPanel : MonoBehaviour
         crt.anchorMax        = new Vector2(0.5f, 0.5f);
         crt.anchoredPosition = Vector2.zero;
         crt.sizeDelta        = new Vector2(820f, 820f);
-        UITheme.ApplyCard(card.AddComponent<Image>(), new Color(0.035f, 0.085f, 0.12f, 0.99f));
+        card.AddComponent<Image>().color = new Color(0.035f, 0.065f, 0.095f, 1f);
 
         // ── 제목 ──────────────────────────────────────────────────────────
         MakeLabel(card.transform, "Title",
@@ -238,16 +238,17 @@ public class SettingsPanel : MonoBehaviour
         {
             if (bgmSlider != null)
             {
-                bgmSlider.value = AudioManager.Instance.BGMVolume;
+                bgmSlider.SetValueWithoutNotify(AudioManager.Instance.BGMVolume);
                 if (bgmValText != null) bgmValText.text = Mathf.RoundToInt(AudioManager.Instance.BGMVolume * 100) + "%";
             }
             if (sfxSlider != null)
             {
-                sfxSlider.value = AudioManager.Instance.SFXVolume;
+                sfxSlider.SetValueWithoutNotify(AudioManager.Instance.SFXVolume);
                 if (sfxValText != null) sfxValText.text = Mathf.RoundToInt(AudioManager.Instance.SFXVolume * 100) + "%";
             }
         }
         RefreshPresentationLabels();
+        panel.transform.SetAsLastSibling();
         panel.SetActive(true);
         MenuFocusOutline.Select(bgmSlider);
     }
@@ -530,7 +531,7 @@ public class HowToPlayPanel : MonoBehaviour
         var cardRt = card.AddComponent<RectTransform>();
         cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 0.5f);
         cardRt.sizeDelta = new Vector2(1320f, 760f);
-        UITheme.ApplyCard(card.AddComponent<Image>(), new Color(0.025f, 0.065f, 0.092f, 0.995f));
+        card.AddComponent<Image>().color = new Color(0.025f, 0.065f, 0.092f, 1f);
 
         eyebrowText = MakeText(card.transform, "Eyebrow", new Vector2(-610f, 322f),
             new Vector2(1160f, 38f), "", 20, UITheme.RuneCyan, TextAnchor.MiddleLeft, true);

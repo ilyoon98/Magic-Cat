@@ -354,10 +354,19 @@ public class PlayerInputController : MonoBehaviour
         ClearTileInspector();
         if (active)
         {
-            Vector2Int mouseCell = GetMouseGridPos();
-            gamepadAimCell = state != InputState.Normal
-                && BoardManager.Instance.IsInBounds(mouseCell) && !IsPointerOverHud()
-                ? mouseCell : pendingAttackTarget ?? DefaultGamepadAimCell();
+            Vector2Int? armedTarget = pendingAttackTarget;
+            if (state == InputState.AttackPending && !armedTarget.HasValue && pendingAttackDir != Vector2Int.zero)
+                armedTarget = player.GridPos + pendingAttackDir;
+            if (armedTarget.HasValue && BoardManager.Instance.IsInBounds(armedTarget.Value))
+            {
+                gamepadAimCell = armedTarget.Value;
+            }
+            else
+            {
+                Vector2Int mouseCell = GetMouseGridPos();
+                gamepadAimCell = state != InputState.Normal && BoardManager.Instance.IsInBounds(mouseCell)
+                    && !IsPointerOverHud() ? mouseCell : DefaultGamepadAimCell();
+            }
         }
         else
         {

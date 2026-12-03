@@ -181,8 +181,6 @@ public class SpecialSceneController : MonoBehaviour
     /// <summary>스테이지 선택 후 인트로 연출 (풍경 패닝 → 게임 시작)</summary>
     public void ShowStageIntro(int stage)
     {
-        AudioManager.Instance?.CrossfadeBGM($"BGM_Stage{stage}", 0.9f);
-        AudioManager.Instance?.PlaySFX($"SFX_StageIntro_{Mathf.Clamp(stage, 1, 3)}");
         StartCoroutine(StageIntroSeq(stage));
     }
 
@@ -366,6 +364,8 @@ public class SpecialSceneController : MonoBehaviour
     private IEnumerator StageIntroSeq(int stage)
     {
         BeginTransition();
+        AudioManager.Instance?.CrossfadeBGM($"BGM_Stage{stage}", 0.9f);
+        AudioManager.Instance?.PlaySFX($"SFX_StageIntro_{Mathf.Clamp(stage, 1, 3)}");
         // 보드가 보이지 않도록 즉시 검정 처리 (페이드 없이 바로)
         fadeOverlay.raycastTarget = true;
         fadeOverlay.color = new Color(0, 0, 0, 1f);

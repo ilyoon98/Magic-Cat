@@ -34,6 +34,7 @@ public class EnemyManager : MonoBehaviour
         activeEnemies.Remove(enemy);
         Debug.Log($"[EnemyManager] 적 처치. 남은: {activeEnemies.Count}");
         GameUI.Instance?.RefreshEnemyTracker();
+        GameManager.Instance?.RefreshCombatPressure();
 
         // 1프레임 지연 후 체크 — 슬라임 분열 등 사망 직후 스폰이 완료된 뒤 판정
         if (activeEnemies.Count == 0 && !_mapClearCheckPending)

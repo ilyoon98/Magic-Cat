@@ -32,6 +32,7 @@ public class GalleryScreen : MonoBehaviour
     // ── UI 참조 ───────────────────────────────────────────────────────────
     private GameObject stageSelectPanel;
     private GameObject detailPanel;
+    private readonly Button[] stageCards = new Button[3];
 
     // 갤러리 스테이지 선택 카드 배경 이미지 (ShowSensitiveImages 갱신용)
     private readonly Image[]  cardBgImgs    = new Image[3];
@@ -92,21 +93,29 @@ public class GalleryScreen : MonoBehaviour
             if (toastTimer <= 0f && toastText != null) toastText.text = "";
         }
 
-        if (Keyboard.current == null) return;
+        var keyboard = Keyboard.current;
+        var gamepad = Gamepad.current;
 
         // 전체화면 감상 중 ← → 키 네비게이션
         if (fullViewPanel != null && fullViewPanel.activeSelf)
         {
-            if (Keyboard.current.leftArrowKey.wasPressedThisFrame)  NavigateFullView(-1);
-            if (Keyboard.current.rightArrowKey.wasPressedThisFrame) NavigateFullView(1);
+            if (keyboard?.leftArrowKey.wasPressedThisFrame == true || gamepad?.dpad.left.wasPressedThisFrame == true)  NavigateFullView(-1);
+            else if (keyboard?.rightArrowKey.wasPressedThisFrame == true || gamepad?.dpad.right.wasPressedThisFrame == true) NavigateFullView(1);
         }
 
-        if (!Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (keyboard?.escapeKey.wasPressedThisFrame != true && gamepad?.buttonEast.wasPressedThisFrame != true) return;
 
         if (fullViewPanel != null && fullViewPanel.activeSelf)
+        {
+            MenuFocusOutline.ClearWithin(fullViewPanel);
             fullViewPanel.SetActive(false);
+        }
         else if (detailPanel != null && detailPanel.activeSelf)
-        { detailPanel.SetActive(false); stageSelectPanel.SetActive(true); }
+        {
+            MenuFocusOutline.ClearWithin(detailPanel);
+            detailPanel.SetActive(false);
+            ShowStageCards();
+        }
         else if (stageSelectPanel != null && stageSelectPanel.activeSelf)
         { Hide(); TitleScreen.Instance?.Show(); }
     }
@@ -281,12 +290,18 @@ public class GalleryScreen : MonoBehaviour
             btn.colors = colors2;
             btn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
             btn.onClick.AddListener(() => OpenDetail(stage));
+            stageCards[i] = btn;
         }
 
         var closeBtn = MakeButton(stageSelectPanel.transform, "CloseBtn",
             new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(230, 78));
         SetBtnStyle(closeBtn, "닫기", new Color(0.28f, 0.28f, 0.33f));
         closeBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
+        for (int i = 0; i < stageCards.Length; i++)
+            MenuFocusOutline.Connect(stageCards[i], down: closeBtn,
+                left: i > 0 ? stageCards[i - 1] : null,
+                right: i + 1 < stageCards.Length ? stageCards[i + 1] : null);
+        MenuFocusOutline.Connect(closeBtn, up: stageCards[0]);
     }
 
     // ── 상세 패널 ─────────────────────────────────────────────────────────
@@ -309,9 +324,9 @@ public class GalleryScreen : MonoBehaviour
         SetBtnStyle(backBtn, "← 갤러리", new Color(0.20f, 0.27f, 0.36f));
         backBtn.onClick.AddListener(() =>
         {
+            MenuFocusOutline.ClearWithin(detailPanel);
             detailPanel.SetActive(false);
-            stageSelectPanel.SetActive(true);
-            RefreshStageCards();
+            ShowStageCards();
         });
 
         string[] tabLabels = { "초상화", "전장 기록", "패배 기록" };
@@ -629,10 +644,9 @@ public class GalleryScreen : MonoBehaviour
     public void Show()
     {
         RefreshCardBgImages();
-        RefreshStageCards();
-        stageSelectPanel.SetActive(true);
         detailPanel.SetActive(false);
         fullViewPanel.SetActive(false);
+        ShowStageCards();
         AudioManager.Instance?.PlayBGM("BGM_Gallery");
     }
 
@@ -655,15 +669,26 @@ public class GalleryScreen : MonoBehaviour
 
     public void Hide()
     {
+        MenuFocusOutline.ClearWithin(fullViewPanel);
+        MenuFocusOutline.ClearWithin(detailPanel);
+        MenuFocusOutline.ClearWithin(stageSelectPanel);
         stageSelectPanel.SetActive(false);
         detailPanel.SetActive(false);
         fullViewPanel.SetActive(false);
+    }
+
+    private void ShowStageCards()
+    {
+        stageSelectPanel.SetActive(true);
+        RefreshStageCards();
+        MenuFocusOutline.Select(stageCards[Mathf.Clamp(currentStage - 1, 0, stageCards.Length - 1)]);
     }
 
     private void OpenDetail(int stage)
     {
         currentStage = stage;
         detailTitle.text = $"STAGE {stage}  ·  {StageNames[stage - 1]}";
+        MenuFocusOutline.ClearWithin(stageSelectPanel);
         stageSelectPanel.SetActive(false);
         detailPanel.SetActive(true);
         SetDetailCategory(0);

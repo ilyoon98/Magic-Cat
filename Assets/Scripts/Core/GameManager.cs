@@ -67,6 +67,9 @@ public class GameManager : MonoBehaviour
         TurnManager.Instance?.Reset();
         StageManager.Instance?.ForgetCurrentMap();
         EnemyManager.Instance?.Reset();
+        FloorObjectManager.Instance?.ClearAll();
+        WallManager.Instance?.ClearAll();
+        boardManager?.ClearAllHighlights();
         ChangeState(GameState.Idle);
     }
 
@@ -124,7 +127,7 @@ public class GameManager : MonoBehaviour
 
     public void OnPlayerDead()
     {
-        if (CurrentState == GameState.GameOver || gameOverPending) return;
+        if (CurrentState is GameState.Idle or GameState.MapClear or GameState.GameOver || gameOverPending) return;
 
         // 입력과 턴 진행은 즉시 잠그되, 결과 원화는 보드 위 사망 모션이 끝난 뒤 연다.
         gameOverPending = true;
