@@ -2,15 +2,11 @@ using UnityEngine;
 
 /// <summary>
 /// Q 스킬 — 원소포설: 원하는 빈 칸에 현재 원소를 바닥에 깔기
-/// - 쿨타임 3턴 (행동 시 감소)
+/// - 원소별 쿨타임 3턴 (내 턴 시작 시 감소)
 /// - 대상 타일: 비어 있는 아무 칸
-/// - 한 칸에 원소 1개만 존재 (기존 원소 교체)
-/// - 바닥 원소는 유닛이 밟는 순간 1회 발동 후 사라짐
-///   불  → 화상(2데미지 × 2턴)
-///   땅  → 스턴(1턴 이동 불가)
-///   나무 → 속박(2턴 이동 불가)
-///   물  → 전도(다음 원소 효과 2배)
-///   전도 상태인 유닛이 밟으면 모든 효과 2배
+/// - 기존 바닥 오브젝트를 덮어쓰지 않음
+///   불  → 화상 피해 1, 땅 → 이동과 사선을 막는 벽
+///   나무 → 다음 원소 효과를 강화하는 전도, 물 → 적을 밀쳐 충돌 피해
 /// </summary>
 public class Skill_ElementPlace : SkillBase
 {
@@ -21,6 +17,17 @@ public class Skill_ElementPlace : SkillBase
 
     // 원소별 개별 쿨타임 (불=0, 땅=1, 나무=2, 물=3)
     private readonly int[] _elementCooldowns = new int[4];
+
+    internal (int Fire, int Earth, int Wood, int Water) CaptureMapEntryCooldowns() =>
+        (_elementCooldowns[0], _elementCooldowns[1], _elementCooldowns[2], _elementCooldowns[3]);
+
+    internal void RestoreMapEntryCooldowns((int Fire, int Earth, int Wood, int Water) cooldowns)
+    {
+        _elementCooldowns[0] = cooldowns.Fire;
+        _elementCooldowns[1] = cooldowns.Earth;
+        _elementCooldowns[2] = cooldowns.Wood;
+        _elementCooldowns[3] = cooldowns.Water;
+    }
 
     private ElementalPlayerUnit.Element CurrentElement =>
         GetComponent<ElementalPlayerUnit>()?.CurrentElement
@@ -47,31 +54,29 @@ public class Skill_ElementPlace : SkillBase
         _elementCooldowns[(int)CurrentElement] = maxCooldown;
     }
 
-    /// <summary>행동 시 모든 원소 쿨타임 1씩 감소</summary>
+    /// <summary>내 턴 시작 시 모든 원소의 쿨타임을 줄인다.</summary>
     public override void ReduceCooldown(int amount)
     {
         for (int i = 0; i < _elementCooldowns.Length; i++)
             _elementCooldowns[i] = Mathf.Max(0, _elementCooldowns[i] - amount);
     }
 
+    public override string GetTargetError(PlayerUnit caster, Tile tile)
+    {
+        if (tile == null || tile.IsOccupied || tile.IsWall) return "빈 칸을 선택하세요";
+        return FloorObjectManager.Instance?.GetAt(tile.GridPos) != null
+            ? "이미 바닥 오브젝트가 있는 칸입니다"
+            : null;
+    }
+
     protected override bool OnUse(PlayerUnit caster, Vector2Int targetPos)
     {
-        var elemental = caster as ElementalPlayerUnit;
-        if (elemental == null) return false;
+        if (!(caster is ElementalPlayerUnit elemental)) return false;
 
-        // 대상 타일 유효성 검사 — 비어 있는 칸이어야 함 (벽·점유 불가)
-        var tile = BoardManager.Instance.GetTile(targetPos);
-        if (tile == null || tile.IsOccupied || tile.IsWall)
+        string error = GetTargetError(caster, BoardManager.Instance.GetTile(targetPos));
+        if (error != null)
         {
-            GameUI.Instance?.ShowNotify("빈 칸을 선택하세요", 0.7f);
-            return false;
-        }
-
-        // 함정·하트 등 기존 바닥 오브젝트 위에는 설치 불가
-        var existing = FloorObjectManager.Instance?.GetAt(targetPos);
-        if (existing != null)
-        {
-            GameUI.Instance?.ShowNotify("이미 바닥 오브젝트가 있는 칸입니다", 0.7f);
+            GameUI.Instance?.ShowNotify(error, 0.7f);
             return false;
         }
 

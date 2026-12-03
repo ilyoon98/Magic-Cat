@@ -13,6 +13,14 @@ public class Skill_Teleport : SkillBase
     private int charges;
     private int turnsSinceLastRecharge;
 
+    internal (int Charges, int RechargeTurns) CaptureMapEntryCharges() => (charges, turnsSinceLastRecharge);
+
+    internal void RestoreMapEntryCharges((int Charges, int RechargeTurns) state)
+    {
+        charges = state.Charges;
+        turnsSinceLastRecharge = state.RechargeTurns;
+    }
+
     public int Charges => charges;
 
     public override SkillPreviewType PreviewType => SkillPreviewType.Teleport;
@@ -33,21 +41,22 @@ public class Skill_Teleport : SkillBase
         return charges > 0;
     }
 
+    public override string GetTargetError(PlayerUnit caster, Tile tile)
+    {
+        if (tile == null) return "이동 불가한 타일입니다";
+        int dist = Mathf.Abs(caster.GridPos.x - tile.GridPos.x)
+                 + Mathf.Abs(caster.GridPos.y - tile.GridPos.y);
+
+        if (dist == 0 || dist > teleportRange) return "순간이동 범위 밖입니다";
+        return tile.IsOccupied || tile.IsWall ? "이동 불가한 타일입니다" : null;
+    }
+
     protected override bool OnUse(PlayerUnit caster, Vector2Int targetPos)
     {
-        int dist = Mathf.Abs(caster.GridPos.x - targetPos.x)
-                 + Mathf.Abs(caster.GridPos.y - targetPos.y);
-
-        if (dist == 0 || dist > teleportRange)
+        string error = GetTargetError(caster, BoardManager.Instance.GetTile(targetPos));
+        if (error != null)
         {
-            GameUI.Instance?.ShowNotify("순간이동 범위 밖입니다", 0.7f);
-            return false;
-        }
-
-        var tile = BoardManager.Instance.GetTile(targetPos);
-        if (tile == null || tile.IsOccupied || tile.IsWall)
-        {
-            GameUI.Instance?.ShowNotify("이동 불가한 타일입니다", 0.7f);
+            GameUI.Instance?.ShowNotify(error, 0.7f);
             return false;
         }
 

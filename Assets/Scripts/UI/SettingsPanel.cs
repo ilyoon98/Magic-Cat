@@ -13,6 +13,7 @@ public class SettingsPanel : MonoBehaviour
     public static bool ConsumedEscapeThisFrame => escapeConsumedFrame == Time.frameCount;
 
     private GameObject panel;
+    private Selectable returnSelection;
     private Slider     bgmSlider;
     private Slider     sfxSlider;
     private Text       bgmValText;
@@ -58,7 +59,7 @@ public class SettingsPanel : MonoBehaviour
         panel.AddComponent<Image>().color = new Color(0.005f, 0.015f, 0.025f, 0.88f);
 
         // 클릭해도 아래로 통과하지 않게 버튼으로 막기
-        panel.AddComponent<Button>().onClick.AddListener(() => { }); // 빈 버튼으로 레이캐스트 차단
+        panel.AddComponent<Button>().navigation = new Navigation { mode = Navigation.Mode.None };
 
         // ── 카드 ──────────────────────────────────────────────────────────
         var card = new GameObject("Card");
@@ -217,12 +218,22 @@ public class SettingsPanel : MonoBehaviour
             Vector2.zero, Vector2.zero,
             "설정 닫기   [Esc]", 29, Color.white, true);
 
+        Selectable[] controls =
+        {
+            bgmSlider, sfxSlider, displayModeButton, uiScaleButton, vfxDensityButton,
+            cameraShakeButton, flashButton, hitStopButton, closeBtn
+        };
+        for (int i = 0; i < controls.Length; i++)
+            MenuFocusOutline.Connect(controls[i], up: i > 0 ? controls[i - 1] : null,
+                down: i + 1 < controls.Length ? controls[i + 1] : null, cancel: Cancel);
+
         RefreshPresentationLabels();
         panel.SetActive(false);
     }
 
     public void Show()
     {
+        if (!panel.activeSelf) returnSelection = MenuFocusOutline.Current;
         if (AudioManager.Instance != null)
         {
             if (bgmSlider != null)
@@ -238,9 +249,17 @@ public class SettingsPanel : MonoBehaviour
         }
         RefreshPresentationLabels();
         panel.SetActive(true);
+        MenuFocusOutline.Select(bgmSlider);
     }
 
-    public void Hide() => panel.SetActive(false);
+    public void Hide()
+    {
+        if (!panel.activeSelf) return;
+        MenuFocusOutline.ClearWithin(panel);
+        panel.SetActive(false);
+        MenuFocusOutline.Select(returnSelection);
+        returnSelection = null;
+    }
 
     private void ToggleDisplayMode()
     {
@@ -302,12 +321,21 @@ public class SettingsPanel : MonoBehaviour
 
     private void Update()
     {
-        if (panel == null || !panel.activeSelf) return;
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            escapeConsumedFrame = Time.frameCount;
-            Hide();
-        }
+        if (panel == null || !panel.activeInHierarchy || HowToPlayPanel.IsOpen) return;
+
+        var current = MenuFocusOutline.Current;
+        if (MenuFocusOutline.IsWithin(current, panel) && MenuFocusOutline.CanSelect(current)) return;
+
+        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            Cancel();
+        else
+            MenuFocusOutline.Select(bgmSlider);
+    }
+
+    private void Cancel()
+    {
+        escapeConsumedFrame = Time.frameCount;
+        Hide();
     }
 
     private Button MakeOptionButton(Transform parent, string name, Vector2 anchoredPos,
@@ -445,6 +473,7 @@ public class HowToPlayPanel : MonoBehaviour
     public static bool ConsumedEscapeThisFrame => escapeConsumedFrame == Time.frameCount;
 
     private GameObject panel;
+    private Selectable returnSelection;
     private Image guideImage;
     private GameObject diagramRoot;
     private readonly Image[] diagramCells = new Image[24];
@@ -456,7 +485,8 @@ public class HowToPlayPanel : MonoBehaviour
     private Text bodyText;
     private Text pageText;
     private readonly Button[] tabButtons = new Button[3];
-    private int pageIndex;
+    private Button closeButton;
+    private int pageIndex = -1;
     private static int escapeConsumedFrame = -1;
 
     private static readonly string[] Eyebrows =
@@ -473,9 +503,9 @@ public class HowToPlayPanel : MonoBehaviour
 
     private static readonly string[] Bodies =
     {
-        "한 턴에 이동·공격·스킬 중 최대 두 번 행동합니다.\n\nWASD / 방향키  이동\n마우스  공격과 타일 선택\nSpace  남은 행동을 포기하고 턴 종료",
-        "Q와 E로 캐릭터 고유 마법을 사용합니다.\n\n빛나는 타일은 현재 선택 가능한 범위입니다.\n스킬 사용 후에는 아이콘의 쿨타임을 확인하세요.",
-        "! 숫자  다음 공격의 예상 피해\n!! 숫자  강력한 특수 공격\n즉사  체력과 관계없는 패배 공격\n\n대마법사전의 청록 방패 칸은 기둥이 파동을 막아주는 안전지대입니다."
+        "한 턴에 최대 두 번 행동합니다.\n\n키보드·마우스\nWASD / 방향키  이동\n마우스  목표 선택·확정\nSpace  턴 종료\n\n패드\n왼쪽 스틱 / 방향 패드  이동\n오른쪽 스틱  조준 · A/×  선택·확정\nX/□  턴 종료 · 메뉴 버튼  일시정지",
+        "Q / E 또는 패드 LB·L1 / RB·R1로 스킬을 선택합니다. 조준 중에는 방향 패드로 목표를 옮길 수 있습니다.\n\n우클릭 / B·○  조준 취소\n\n흑마법은 벽 앞의 적을 관통합니다. 순간이동 후 마나탄을 쓰면 잔상도 발사하며, 두 경로가 같은 적에 겹치면 분홍색으로 표시됩니다.",
+        "붉은 모서리  다음 적 턴 공격 범위\n! 숫자  예상 피해 · !!  강력한 공격\n즉사  체력과 관계없는 패배 공격\n\n청록 방패는 인형화 파동을 막습니다. 붉은 모서리가 함께 있으면 다른 적의 공격에 주의하세요.\n\n불꽃  화상 · 번개  전도 · 별  무력화"
     };
 
     private void Awake()
@@ -493,7 +523,7 @@ public class HowToPlayPanel : MonoBehaviour
         panelRt.anchorMax = Vector2.one;
         panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
         panel.AddComponent<Image>().color = new Color(0.002f, 0.012f, 0.022f, 0.94f);
-        panel.AddComponent<Button>().onClick.AddListener(() => { });
+        panel.AddComponent<Button>().navigation = new Navigation { mode = Navigation.Mode.None };
 
         var card = new GameObject("FieldManualCard");
         card.transform.SetParent(panel.transform, false);
@@ -540,6 +570,9 @@ public class HowToPlayPanel : MonoBehaviour
         bodyText = MakeText(card.transform, "GuideBody", new Vector2(420f, -76f),
             new Vector2(380f, 292f), "", 23, UITheme.MutedText, TextAnchor.UpperLeft, false);
         bodyText.lineSpacing = 1.15f;
+        bodyText.resizeTextForBestFit = true;
+        bodyText.resizeTextMinSize = 17;
+        bodyText.resizeTextMaxSize = 23;
 
         pageText = MakeText(card.transform, "PageCount", new Vector2(420f, -260f),
             new Vector2(380f, 34f), "", 18, UITheme.RuneCyan, TextAnchor.MiddleLeft, true);
@@ -559,9 +592,21 @@ public class HowToPlayPanel : MonoBehaviour
         var next = MakeButton(card.transform, "NextPage",
             new Vector2(480f, -330f), new Vector2(130f, 56f), "다음 ›", 21);
         next.onClick.AddListener(() => SetPage((pageIndex + 1) % 3));
-        var close = MakeButton(card.transform, "CloseGuide",
+        closeButton = MakeButton(card.transform, "CloseGuide",
             new Vector2(590f, 330f), new Vector2(84f, 50f), "닫기", 18);
-        close.onClick.AddListener(Hide);
+        closeButton.onClick.AddListener(Hide);
+
+        for (int i = 0; i < tabButtons.Length; i++)
+        {
+            int captured = i;
+            var left = tabButtons[(i + tabButtons.Length - 1) % tabButtons.Length];
+            var right = tabButtons[(i + 1) % tabButtons.Length];
+            MenuFocusOutline.Connect(tabButtons[i], up: closeButton, down: next, left: left, right: right,
+                cancel: Cancel, selected: () => SetPage(captured));
+        }
+        MenuFocusOutline.Connect(previous, up: closeButton, right: next, cancel: Cancel);
+        MenuFocusOutline.Connect(next, up: closeButton, left: previous, cancel: Cancel);
+        MenuFocusOutline.Connect(closeButton, down: tabButtons[0], cancel: Cancel);
 
         SetPage(0);
         panel.SetActive(false);
@@ -569,31 +614,51 @@ public class HowToPlayPanel : MonoBehaviour
 
     public void Show(int initialPage = 0)
     {
-        SetPage(Mathf.Clamp(initialPage, 0, 2));
+        if (!panel.activeSelf) returnSelection = MenuFocusOutline.Current;
+        SetPage(initialPage);
         panel.transform.SetAsLastSibling();
         panel.SetActive(true);
+        MenuFocusOutline.Select(tabButtons[pageIndex]);
     }
 
-    public void Hide() => panel.SetActive(false);
+    public void Hide()
+    {
+        if (!panel.activeSelf) return;
+        MenuFocusOutline.ClearWithin(panel);
+        panel.SetActive(false);
+        MenuFocusOutline.Select(returnSelection);
+        returnSelection = null;
+    }
 
     private void Update()
     {
-        if (!IsOpen || Keyboard.current == null) return;
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            escapeConsumedFrame = Time.frameCount;
-            Hide();
-        }
-        else if (Keyboard.current.leftArrowKey.wasPressedThisFrame)
-            SetPage((pageIndex + 2) % 3);
-        else if (Keyboard.current.rightArrowKey.wasPressedThisFrame)
-            SetPage((pageIndex + 1) % 3);
+        if (panel == null || !panel.activeInHierarchy) return;
+
+        var current = MenuFocusOutline.Current;
+        if (MenuFocusOutline.IsWithin(current, panel) && MenuFocusOutline.CanSelect(current)) return;
+
+        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            Cancel();
+        else
+            MenuFocusOutline.Select(tabButtons[pageIndex]);
+    }
+
+    private void Cancel()
+    {
+        escapeConsumedFrame = Time.frameCount;
+        Hide();
     }
 
     private void SetPage(int index)
     {
-        pageIndex = Mathf.Clamp(index, 0, 2);
-        if (eyebrowText == null) return;
+        int nextPage = Mathf.Clamp(index, 0, tabButtons.Length - 1);
+        if (pageIndex == nextPage || eyebrowText == null) return;
+        pageIndex = nextPage;
+
+        var navigation = closeButton.navigation;
+        navigation.selectOnDown = tabButtons[pageIndex];
+        closeButton.navigation = navigation;
+
         eyebrowText.text = Eyebrows[pageIndex];
         titleText.text = Titles[pageIndex];
         bodyText.text = Bodies[pageIndex];

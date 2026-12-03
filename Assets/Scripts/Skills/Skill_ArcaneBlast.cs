@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 /// <summary>
 /// 마나탄 — 마우스 방향을 4방향으로 스냅 후 직선 관통 발사.
@@ -40,7 +39,7 @@ public class Skill_ArcaneBlast : SkillBase
         Vector3 from = BoardManager.Instance.GridToWorld(origin);
         Vector2Int edge = GridUtil.GetFarEdge(origin, dir);
         Vector3 to = BoardManager.Instance.GridToWorld(edge);
-        List<EnemyUnit> targets = CollectEnemiesInLine(origin, dir);
+        var targets = GridUtil.GetEnemiesInOpenLine(origin, dir);
 
         SkillProjectile.Fire(from, to, color, speed, onHit: () =>
         {
@@ -55,20 +54,4 @@ public class Skill_ArcaneBlast : SkillBase
         });
     }
 
-    private static List<EnemyUnit> CollectEnemiesInLine(Vector2Int origin, Vector2Int dir)
-    {
-        var targets = new List<EnemyUnit>();
-        Vector2Int pos = origin + dir;
-
-        while (BoardManager.Instance.IsInBounds(pos))
-        {
-            Tile tile = BoardManager.Instance.GetTile(pos);
-            if (tile == null || tile.IsWall) break;
-            if (tile.OccupiedUnit is EnemyUnit enemy)
-                targets.Add(enemy);
-            pos += dir;
-        }
-
-        return targets;
-    }
 }

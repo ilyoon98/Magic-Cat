@@ -131,8 +131,15 @@ public class EnemyManager : MonoBehaviour
         StopAllCoroutines();
         _mapClearCheckPending = false;
 
-        foreach (var e in activeEnemies)
-            if (e != null) Destroy(e.gameObject);
+        foreach (var enemy in activeEnemies)
+        {
+            if (enemy == null) continue;
+            enemy.ClearWarning();
+            Tile tile = BoardManager.Instance?.GetTile(enemy.GridPos);
+            if (tile?.OccupiedUnit == enemy) tile.ClearUnit();
+            enemy.gameObject.SetActive(false);
+            Destroy(enemy.gameObject);
+        }
         activeEnemies.Clear();
         GameUI.Instance?.RefreshEnemyTracker();
     }

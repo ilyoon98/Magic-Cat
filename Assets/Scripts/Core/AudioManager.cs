@@ -18,9 +18,12 @@ public class AudioManager : MonoBehaviour
     private enum MusicVoice { Pad, Bass, Pluck, Keys, Bell }
 
     private const int MusicSampleRate = 22050;
+    private const float MusicScheduleLead = 0.05f;
     private const int SfxVoiceCount = 8;
     private AudioSource bgmSource;
     private AudioSource nextBgmSource;
+    private AudioSource pressureSource;
+    private AudioSource nextPressureSource;
     private Coroutine bgmTransitionRoutine;
     private Coroutine bgmFadeRoutine;
     private AudioClip queuedBgm;
@@ -32,6 +35,8 @@ public class AudioManager : MonoBehaviour
     private float duckGain = 1f;
     private float duckTarget = 1f;
     private float duckUntil;
+    private float pressureGain;
+    private float pressureTarget;
     private int sfxVoiceCursor;
     private readonly AudioSource[] sfxVoices = new AudioSource[SfxVoiceCount];
     private readonly float[] sfxVoiceGains = new float[SfxVoiceCount];
@@ -39,6 +44,7 @@ public class AudioManager : MonoBehaviour
     private readonly Dictionary<string, float> lastCueTime = new Dictionary<string, float>();
     private readonly Dictionary<string, AudioClip> generatedSfx = new Dictionary<string, AudioClip>();
     private readonly Dictionary<string, AudioClip> generatedBgm = new Dictionary<string, AudioClip>();
+    private readonly Dictionary<AudioClip, AudioClip> pressureStems = new Dictionary<AudioClip, AudioClip>();
 
     private const string BGM_VOL_KEY = "BGMVolume";
     private const string SFX_VOL_KEY = "SFXVolume";
@@ -53,29 +59,40 @@ public class AudioManager : MonoBehaviour
 
         bgmVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(BGM_VOL_KEY, 0.8f));
         sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SFX_VOL_KEY, 1f));
-        bgmSource = CreateSource(loop: true);
-        nextBgmSource = CreateSource(loop: true);
+        bgmSource = CreateMusicSource("Music A");
+        nextBgmSource = CreateMusicSource("Music B");
+        pressureSource = CreateMusicSource("Combat Pressure A");
+        nextPressureSource = CreateMusicSource("Combat Pressure B");
         for (int i = 0; i < sfxVoices.Length; i++)
-            sfxVoices[i] = CreateSource(loop: false);
+        {
+            var voice = gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            sfxVoices[i] = voice;
+        }
         ApplyMusicGain();
     }
 
-    private AudioSource CreateSource(bool loop)
+    private AudioSource CreateMusicSource(string name)
     {
-        var source = gameObject.AddComponent<AudioSource>();
-        source.loop = loop;
+        var deck = new GameObject(name);
+        deck.transform.SetParent(transform, false);
+        var source = deck.AddComponent<AudioSource>();
+        source.loop = true;
         source.playOnAwake = false;
-        source.priority = loop ? 32 : 128;
+        source.priority = 32;
         return source;
     }
 
     private void Update()
     {
         if (Time.unscaledTime >= duckUntil) duckTarget = 1f;
-        if (Mathf.Approximately(duckGain, duckTarget)) return;
+        if (Mathf.Approximately(duckGain, duckTarget) && Mathf.Approximately(pressureGain, pressureTarget)) return;
 
-        float speed = duckTarget < duckGain ? 9f : 1.8f;
-        duckGain = Mathf.MoveTowards(duckGain, duckTarget, speed * Time.unscaledDeltaTime);
+        float elapsed = Time.unscaledDeltaTime;
+        float duckSpeed = duckTarget < duckGain ? 9f : 1.8f;
+        float pressureSpeed = pressureTarget > pressureGain ? 1.45f : 0.70f;
+        duckGain = Mathf.MoveTowards(duckGain, duckTarget, duckSpeed * elapsed);
+        pressureGain = Mathf.MoveTowards(pressureGain, pressureTarget, pressureSpeed * elapsed);
         ApplyMusicGain();
     }
 
@@ -84,6 +101,7 @@ public class AudioManager : MonoBehaviour
         if (Instance != this) return;
         foreach (var clip in generatedSfx.Values) Destroy(clip);
         foreach (var clip in generatedBgm.Values) Destroy(clip);
+        foreach (var clip in pressureStems.Values) Destroy(clip);
         Instance = null;
     }
 
@@ -106,6 +124,9 @@ public class AudioManager : MonoBehaviour
     }
 
     // ── BGM ─────────────────────────────────────────────────────────────
+    /// <summary>같은 곡의 전투 리듬만 0–1 범위에서 조절한다. 곡의 재생 위치와 설정 볼륨은 유지한다.</summary>
+    public void SetCombatPressure(float intensity) => pressureTarget = Mathf.Clamp01(intensity);
+
     /// <summary>Resources/Audio/BGM/{name} 재생 (이미 같은 클립이 재생 중이면 유지)</summary>
     public void PlayBGM(string name) => CrossfadeBGM(name, 0.36f);
 
@@ -138,11 +159,10 @@ public class AudioManager : MonoBehaviour
             bgmFadeRoutine = null;
         }
         bgmEnvelope = 1f;
-        if (!bgmSource.isPlaying || duration <= 0f)
+        if (bgmSource.clip == null || duration <= 0f)
         {
-            bgmSource.clip = clip;
+            StartMusicDeck(bgmSource, pressureSource, clip);
             ApplyMusicGain();
-            bgmSource.Play();
         }
         else if (bgmSource.clip != clip)
         {
@@ -156,19 +176,17 @@ public class AudioManager : MonoBehaviour
 
     private IEnumerator CrossfadeBGMCoroutine(AudioClip clip, float duration)
     {
-        nextBgmSource.clip = clip;
-        nextBgmSource.volume = 0f;
-        nextBgmSource.Play();
-        for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        float leadIn = StartMusicDeck(nextBgmSource, nextPressureSource, clip);
+        for (float elapsed = -leadIn; elapsed < duration; elapsed += Time.unscaledDeltaTime)
         {
-            bgmBlend = elapsed / duration;
+            bgmBlend = Mathf.Max(0f, elapsed / duration);
             ApplyMusicGain();
             yield return null;
         }
 
-        bgmSource.Stop();
-        bgmSource.clip = null;
+        StopMusicDeck(bgmSource, pressureSource);
         (bgmSource, nextBgmSource) = (nextBgmSource, bgmSource);
+        (pressureSource, nextPressureSource) = (nextPressureSource, pressureSource);
         bgmBlend = 0f;
         ApplyMusicGain();
         bgmTransitionRoutine = null;
@@ -177,12 +195,42 @@ public class AudioManager : MonoBehaviour
         if (next != null) RequestMusic(next, queuedBgmDuration);
     }
 
+    private float StartMusicDeck(AudioSource music, AudioSource pressure, AudioClip clip)
+    {
+        StopMusicDeck(music, pressure);
+        music.clip = clip;
+        if (!pressureStems.TryGetValue(clip, out AudioClip stem))
+        {
+            music.Play();
+            return 0f;
+        }
+
+        pressure.clip = stem;
+        AudioSettings.GetDSPBufferSize(out int bufferSamples, out _);
+        int sampleRate = Mathf.Max(1, AudioSettings.outputSampleRate);
+        float leadIn = Mathf.Max(MusicScheduleLead, 2f * bufferSamples / sampleRate);
+        double startTime = AudioSettings.dspTime + leadIn;
+        music.PlayScheduled(startTime);
+        pressure.PlayScheduled(startTime);
+        return leadIn;
+    }
+
+    private static void StopMusicDeck(AudioSource music, AudioSource pressure)
+    {
+        music.Stop();
+        music.clip = null;
+        pressure.Stop();
+        pressure.clip = null;
+    }
+
     private void ApplyMusicGain()
     {
         float gain = bgmVolume * bgmEnvelope * duckGain;
         float angle = bgmBlend * Mathf.PI * 0.5f;
         bgmSource.volume = gain * Mathf.Cos(angle);
         nextBgmSource.volume = gain * Mathf.Sin(angle);
+        pressureSource.volume = bgmSource.volume * pressureGain;
+        nextPressureSource.volume = nextBgmSource.volume * pressureGain;
     }
 
     public void StopBGM()
@@ -198,12 +246,13 @@ public class AudioManager : MonoBehaviour
             bgmFadeRoutine = null;
         }
         queuedBgm = null;
-        bgmSource.Stop();
-        nextBgmSource.Stop();
+        StopMusicDeck(bgmSource, pressureSource);
+        StopMusicDeck(nextBgmSource, nextPressureSource);
         bgmBlend = 0f;
         bgmEnvelope = 1f;
         duckTarget = duckGain = 1f;
         duckUntil = 0f;
+        pressureTarget = pressureGain = 0f;
         ApplyMusicGain();
     }
 
@@ -256,7 +305,9 @@ public class AudioManager : MonoBehaviour
 
         bool stinger = name is "SFX_MapClear" or "SFX_MapRecord" or "SFX_Result_Clear" or "SFX_Result_AllClear"
             or "SFX_Result_Defeat" or "SFX_BossWarning" or "SFX_Archmage_WaveUnleash";
-        int priority = stinger ? 64 : name is "SFX_Hit" or "SFX_HeavyAttack" or "SFX_Critical" ? 96 : 144;
+        int priority = stinger ? 64 : 144;
+        if (name is "SFX_Hit" or "SFX_HeavyAttack" or "SFX_Critical") priority = 96;
+        else if (name.StartsWith("SFX_Cast_", System.StringComparison.Ordinal)) priority = 120;
         int voiceIndex = FindSfxVoice(priority);
         if (voiceIndex < 0) return;
 
@@ -304,7 +355,9 @@ public class AudioManager : MonoBehaviour
     /// 실제 음원이 아직 없을 때만 사용하는 짧은 합성 효과음.
     /// Resources에 같은 이름의 AudioClip을 추가하면 자동으로 원본 음원이 우선된다.
     /// </summary>
-    private AudioClip GetGeneratedSFX(string name)
+    private AudioClip GetGeneratedSFX(string name) => SynthesizeSfx(name, allowGenericFallback: true);
+
+    private AudioClip SynthesizeSfx(string name, bool allowGenericFallback)
     {
         if (generatedSfx.TryGetValue(name, out AudioClip cached)) return cached;
 
@@ -316,6 +369,26 @@ public class AudioManager : MonoBehaviour
             "SFX_MapRecord" => CreateChime(name, new[] { 72, 76, 79, 84 }, 0.075f, 0.34f, 0.23f),
             "SFX_Result_Clear" => CreateChime(name, new[] { 65, 69, 72, 77 }, 0.12f, 0.36f, 0.22f),
             "SFX_Result_AllClear" => CreateChime(name, new[] { 67, 74, 79, 83, 86 }, 0.115f, 0.52f, 0.24f),
+            "SFX_Cast_Fire" => CreateChime(name, new[] { 57, 64, 69 }, 0.036f, 0.12f, 0.13f, MusicVoice.Pluck,
+                sweep: (190f, 750f, 0.16f, 0.14f, 0.52f)),
+            "SFX_Cast_Earth" => CreateChime(name, new[] { 49, 40 }, 0.075f, 0.16f, 0.22f, MusicVoice.Bass,
+                sweep: (155f, 47f, 0.14f, 0.15f, 0.32f)),
+            "SFX_Cast_Wood" => CreateChime(name, new[] { 55, 62, 67 }, 0.052f, 0.16f, 0.17f, MusicVoice.Pluck),
+            "SFX_Cast_Water" => CreateChime(name, new[] { 77, 72, 67 }, 0.047f, 0.19f, 0.12f, MusicVoice.Keys,
+                sweep: (640f, 240f, 0.14f, 0.10f, 0.18f)),
+            "SFX_Attune_Fire" => CreateChime(name, new[] { 69, 76 }, 0.028f, 0.080f, 0.085f, MusicVoice.Pluck,
+                sweep: (410f, 820f, 0.058f, 0.040f, 0.24f)),
+            "SFX_Attune_Earth" => CreateChime(name, new[] { 47 }, 0f, 0.11f, 0.13f, MusicVoice.Bass,
+                sweep: (190f, 86f, 0.070f, 0.05f, 0.28f)),
+            "SFX_Attune_Wood" => CreateChime(name, new[] { 62, 67 }, 0.035f, 0.075f, 0.10f, MusicVoice.Pluck),
+            "SFX_Attune_Water" => CreateChime(name, new[] { 76, 72 }, 0.028f, 0.090f, 0.095f, MusicVoice.Keys),
+            "SFX_Cast_BlackMagic" => CreateChime(name, new[] { 43, 42, 38 }, 0.055f, 0.23f, 0.15f, MusicVoice.Bass,
+                sweep: (260f, 57f, 0.19f, 0.12f, 0.41f)),
+            "SFX_Cast_WhiteMagic" => CreateChime(name, new[] { 65, 72, 77 }, 0.055f, 0.22f, 0.15f),
+            "SFX_Cast_Teleport" => CreateChime(name, new[] { 88, 92 }, 0.042f, 0.14f, 0.13f, noteDelay: 0.065f,
+                sweep: (880f, 240f, 0.145f, 0.095f, 0.46f)),
+            "SFX_Cast_ArcaneBlast" => CreateChime(name, new[] { 72, 79, 84 }, 0.026f, 0.16f, 0.14f, MusicVoice.Keys,
+                sweep: (1270f, 330f, 0.108f, 0.14f, 0.10f)),
             _ => null
         };
         if (chime != null)
@@ -391,6 +464,7 @@ public class AudioManager : MonoBehaviour
             case "SFX_Result_Defeat":
                 duration = 0.68f; startFrequency = 190f; endFrequency = 44f; noise = 0.18f; gain = 0.27f; break;
             default:
+                if (!allowGenericFallback) return null;
                 duration = 0.10f; startFrequency = 440f; endFrequency = 330f; noise = 0.04f; gain = 0.18f; break;
         }
 
@@ -420,13 +494,40 @@ public class AudioManager : MonoBehaviour
         return clip;
     }
 
-    private static AudioClip CreateChime(string name, int[] pitches, float spacing, float tail, float gain)
+    private static AudioClip CreateChime(string name, int[] pitches, float spacing, float tail, float gain,
+        MusicVoice voice = MusicVoice.Bell, float noteDelay = 0f,
+        (float From, float To, float Duration, float Gain, float Noise)? sweep = null)
     {
-        var samples = new float[Mathf.CeilToInt(((pitches.Length - 1) * spacing + tail) * MusicSampleRate)];
+        float duration = Mathf.Max(noteDelay + (pitches.Length - 1) * spacing + tail, sweep?.Duration ?? 0f);
+        var samples = new float[Mathf.CeilToInt(duration * MusicSampleRate)];
         for (int i = 0; i < pitches.Length; i++)
-            AddMusicNote(samples, i * spacing, tail, pitches[i], gain, MusicVoice.Bell);
+            AddMusicNote(samples, noteDelay + i * spacing, tail, pitches[i], gain, voice);
+        if (sweep is { } texture)
+            AddSpellSweep(samples, texture.From, texture.To, texture.Duration, texture.Gain, texture.Noise);
 
         return CreateMusicClip(name, samples);
+    }
+
+    private static void AddSpellSweep(float[] samples, float from, float to, float duration, float gain, float noise)
+    {
+        int count = Mathf.Min(samples.Length, Mathf.RoundToInt(duration * MusicSampleRate));
+        if (count < 2) return;
+        double phase = 0d;
+        double frequency = from;
+        double glide = System.Math.Pow(to / from, 1d / (count - 1));
+        double radiansPerHz = 2d * System.Math.PI / MusicSampleRate;
+        float smoothedNoise = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)(count - 1);
+            float attack = Mathf.Min(1f, t * 25f);
+            float decay = (1f - t) * (1f - t);
+            phase += frequency * radiansPerHz;
+            frequency *= glide;
+            smoothedNoise = Mathf.Lerp(smoothedNoise, HashNoise(i, count), 0.36f);
+            float tone = (float)(0.82 * System.Math.Sin(phase) + 0.18 * System.Math.Sin(phase * 2.03));
+            samples[i] += gain * attack * decay * (tone + smoothedNoise * noise);
+        }
     }
 
     private AudioClip GetGeneratedBGM(string name)
@@ -504,6 +605,9 @@ public class AudioManager : MonoBehaviour
             : new[] { 0, -1, 2, -1, 4, -1, -1, 2, 4, -1, 5, -1, 4, 2, -1, -1 };
         MusicVoice lead = observatory ? MusicVoice.Bell : forest ? MusicVoice.Pluck : MusicVoice.Keys;
         var samples = new float[Mathf.RoundToInt(barLength * progression.Length * MusicSampleRate)];
+        // 전투 리듬은 원곡과 같은 샘플 그리드로 생성해 페이드 중에도 박자가 어긋나지 않는다.
+        var pressureSamples = battle ? new float[samples.Length] : null;
+        float pressureEnergy = energy * (bossTrack ? 1.15f : moon ? 1.95f : 1.55f);
         for (int bar = 0; bar < progression.Length; bar++)
         {
             int degree = progression[bar];
@@ -526,6 +630,26 @@ public class AudioManager : MonoBehaviour
                     AddPercussion(samples, when, (bossTrack ? 0.052f : 0.029f) * energy, false);
                 if (battle && b % 2 == 1)
                     AddPercussion(samples, when + step, (bossTrack ? 0.028f : 0.012f) * energy, true);
+
+                if (pressureSamples != null)
+                {
+                    int reply = b % 2 == 0 ? chordRoot : chordFifth;
+                    if (bossTrack)
+                    {
+                        AddMusicNote(pressureSamples, when, step * 0.84f, reply, 0.061f * pressureEnergy, MusicVoice.Bass);
+                        AddMusicNote(pressureSamples, when + step, step * 0.75f, reply + 12, 0.039f * pressureEnergy, MusicVoice.Pluck);
+                    }
+                    else if (!moon || b != 0)
+                    {
+                        AddMusicNote(pressureSamples, when + step, step * 0.92f, reply + 12,
+                            (observatory ? 0.037f : 0.049f) * pressureEnergy, lead);
+                    }
+
+                    if (b % 2 == 0)
+                        AddPercussion(pressureSamples, when + step * 0.5f, (bossTrack ? 0.066f : 0.040f) * pressureEnergy, false);
+                    else
+                        AddPercussion(pressureSamples, when + step * 0.72f, (bossTrack ? 0.034f : 0.023f) * pressureEnergy, true);
+                }
             }
 
             int phraseOffset = (bar % 2) * stepsPerBar;
@@ -551,6 +675,8 @@ public class AudioManager : MonoBehaviour
 
         var clip = CreateMusicClip(name, samples);
         generatedBgm[name] = clip;
+        if (pressureSamples != null)
+            pressureStems[clip] = CreateMusicClip($"{name}_CombatPressure", pressureSamples);
         return clip;
     }
 
@@ -599,13 +725,14 @@ public class AudioManager : MonoBehaviour
     private static void AddPercussion(float[] samples, float start, float gain, bool brush)
     {
         int offset = Mathf.RoundToInt(start * MusicSampleRate);
-        int count = Mathf.RoundToInt((brush ? 0.07f : 0.15f) * MusicSampleRate);
-        float decay = Mathf.Exp(-6f / count);
-        for (int n = 0; n < count && offset + n < samples.Length; n++)
+        int count = Mathf.Min(Mathf.RoundToInt((brush ? 0.07f : 0.15f) * MusicSampleRate), samples.Length - offset);
+        float decay = Mathf.Exp(-6f / Mathf.Max(1, count));
+        for (int n = 0; n < count; n++)
         {
             float t = n / (float)MusicSampleRate;
             float wave = brush ? HashNoise(n, offset) : (float)System.Math.Sin(2 * System.Math.PI * (76f - 106f * t) * t);
-            samples[offset + n] += wave * gain * Mathf.Min(1f, n / 70f);
+            float edge = Mathf.Min(1f, Mathf.Min(n / 70f, (count - 1 - n) / 64f));
+            samples[offset + n] += wave * gain * edge;
             gain *= decay;
         }
     }

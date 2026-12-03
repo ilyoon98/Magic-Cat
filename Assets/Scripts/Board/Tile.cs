@@ -79,7 +79,7 @@ public class Tile : MonoBehaviour
         SetHighlight(HighlightType.None);
     }
 
-    public enum HighlightType { None, Move, Attack, Selected, Danger, Skill, InvalidTarget }
+    public enum HighlightType { None, Move, Attack, Selected, Danger, Skill, InvalidTarget, EchoPath, DoubleHit }
 
     /// <summary>현재 설정된 하이라이트 타입 (마우스 호버 복원에 사용)</summary>
     public HighlightType CurrentHighlight { get; private set; } = HighlightType.None;
@@ -108,6 +108,7 @@ public class Tile : MonoBehaviour
         bool hasDanger = dangerSources.Count > 0;
         if (IsDanger == hasDanger) return;
         IsDanger = hasDanger;
+        BoardManager.Instance?.NotifyLayoutChanged();
         RefreshDangerMarker();
         SetHighlight(CurrentHighlight);
     }
@@ -227,6 +228,7 @@ public class Tile : MonoBehaviour
     /// <summary>벽 상태 설정 — true 시 갈색으로 변하고 이동 불가</summary>
     public void SetWall(bool wall)
     {
+        if (IsWall != wall) BoardManager.Instance?.NotifyLayoutChanged();
         IsWall = wall;
         RefreshDangerMarker();
         SetHighlight(HighlightType.None); // 색상 갱신
@@ -278,6 +280,8 @@ public class Tile : MonoBehaviour
             HighlightType.Danger   => dangerColor,
             HighlightType.Selected => selectedColor,
             HighlightType.Skill    => skillColor,
+            HighlightType.EchoPath => new Color(0.54f, 0.64f, 1f),
+            HighlightType.DoubleHit => new Color(1f, 0.54f, 0.91f),
             _                      => normalColor
         };
     }
@@ -295,6 +299,8 @@ public class Tile : MonoBehaviour
             HighlightType.Danger   => WithAlpha(dangerColor, 0.45f),
             HighlightType.Selected => WithAlpha(selectedColor, 0.50f),
             HighlightType.Skill    => WithAlpha(skillColor, 0.44f),
+            HighlightType.EchoPath => new Color(0.54f, 0.64f, 1f, 0.48f),
+            HighlightType.DoubleHit => new Color(1f, 0.54f, 0.91f, 0.72f),
             _                      => Color.clear
         };
     }
@@ -341,11 +347,10 @@ public class Tile : MonoBehaviour
 
     public void SetUnit(Unit unit)
     {
+        if (ReferenceEquals(OccupiedUnit, unit)) return;
         OccupiedUnit = unit;
+        BoardManager.Instance?.NotifyLayoutChanged();
     }
 
-    public void ClearUnit()
-    {
-        OccupiedUnit = null;
-    }
+    public void ClearUnit() => SetUnit(null);
 }

@@ -26,6 +26,9 @@ public class StageSelectScreen : MonoBehaviour
     };
 
     private GameObject panel;
+    private Button backButton;
+    private Button lastStageButton;
+    private Button firstUnlockedButton;
 
     // 잠금 상태 갱신용 참조
     private Button[]     startBtns    = new Button[3];
@@ -42,12 +45,15 @@ public class StageSelectScreen : MonoBehaviour
 
     private void Update()
     {
-        if (!panel.activeSelf) return;
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            Hide();
-            TitleScreen.Instance?.Show();
-        }
+        if (panel == null || !panel.activeInHierarchy) return;
+
+        var current = MenuFocusOutline.Current;
+        if (MenuFocusOutline.IsWithin(current, panel) && MenuFocusOutline.CanSelect(current)) return;
+
+        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            GoBack();
+        else
+            MenuFocusOutline.Select(GetDefaultFocus());
     }
 
     public void Build(Transform canvasRoot)
@@ -68,7 +74,7 @@ public class StageSelectScreen : MonoBehaviour
         MakeText(panel.transform, "Sub",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0, -150), new Vector2(760, 48),
-            "마법사와 시작 스테이지를 선택하세요", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
+            "← → 전장 선택   ·   Enter 시작   ·   Esc 뒤로", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── 스테이지 카드 3개 ─────────────────────────────────────────────
         // 125% UI 배율에서도 양쪽 카드가 잘리지 않도록 좌우 여백을 확보한다.
@@ -77,10 +83,10 @@ public class StageSelectScreen : MonoBehaviour
             BuildCard(panel.transform, i + 1, xPos[i]);
 
         // ── 뒤로 버튼 ─────────────────────────────────────────────────────
-        var backBtn = MakeButton(panel.transform, "BackBtn",
+        backButton = MakeButton(panel.transform, "BackBtn",
             new Vector2(0f, 1f), new Vector2(135f, -55f), new Vector2(230, 78));
-        SetBtnStyle(backBtn, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
-        backBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
+        SetBtnStyle(backButton, "← 뒤로", new Color(0.28f, 0.28f, 0.33f));
+        backButton.onClick.AddListener(GoBack);
 
         panel.SetActive(false);
     }
@@ -105,6 +111,7 @@ public class StageSelectScreen : MonoBehaviour
         int selectedStage = stage;
         var cardButton = card.AddComponent<Button>();
         cardButton.targetGraphic = cardImage;
+        cardButton.navigation = new Navigation { mode = Navigation.Mode.None };
         var cardColors = cardButton.colors;
         cardColors.normalColor = Color.white;
         cardColors.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
@@ -254,10 +261,56 @@ public class StageSelectScreen : MonoBehaviour
     {
         RefreshLockState();
         panel.SetActive(true);
+        ConnectNavigation();
+        MenuFocusOutline.Select(GetDefaultFocus());
         AudioManager.Instance?.PlayBGM("BGM_StageSelect");
     }
 
-    public void Hide() => panel.SetActive(false);
+    public void Hide()
+    {
+        MenuFocusOutline.ClearWithin(panel);
+        panel.SetActive(false);
+    }
+
+    private void GoBack()
+    {
+        Hide();
+        TitleScreen.Instance?.Show();
+    }
+
+    private void ConnectNavigation()
+    {
+        firstUnlockedButton = FindUnlockedButton(0, 1);
+        var defaultFocus = GetDefaultFocus();
+        MenuFocusOutline.Connect(backButton, down: defaultFocus == backButton ? null : defaultFocus, cancel: GoBack);
+
+        for (int i = 0; i < startBtns.Length; i++)
+        {
+            var stageButton = startBtns[i];
+            if (!MenuFocusOutline.CanSelect(stageButton)) continue;
+            MenuFocusOutline.Connect(stageButton, up: backButton, left: FindUnlockedButton(i - 1, -1),
+                right: FindUnlockedButton(i + 1, 1), cancel: GoBack, selected: () => RememberStageFocus(stageButton));
+        }
+    }
+
+    private Button GetDefaultFocus() => MenuFocusOutline.CanSelect(lastStageButton)
+        ? lastStageButton
+        : firstUnlockedButton != null ? firstUnlockedButton : backButton;
+
+    private Button FindUnlockedButton(int start, int direction)
+    {
+        for (int i = start; i >= 0 && i < startBtns.Length; i += direction)
+            if (MenuFocusOutline.CanSelect(startBtns[i])) return startBtns[i];
+        return null;
+    }
+
+    private void RememberStageFocus(Button stageButton)
+    {
+        lastStageButton = stageButton;
+        var navigation = backButton.navigation;
+        navigation.selectOnDown = stageButton;
+        backButton.navigation = navigation;
+    }
 
     /// <summary>PlayerPrefs에서 잠금 상태를 읽어 카드 UI를 갱신</summary>
     private void RefreshLockState()
@@ -297,6 +350,8 @@ public class StageSelectScreen : MonoBehaviour
 
     private void StartFromStage(int stage)
     {
+        if (!panel.activeInHierarchy || !ProgressManager.IsStageUnlocked(stage)) return;
+        RememberStageFocus(startBtns[stage - 1]);
         Hide();
         // 인트로 풍경 패닝 연출 후 게임 시작 (SpecialSceneController 내부에서 StartGame 호출)
         SpecialSceneController.Instance?.ShowStageIntro(stage);

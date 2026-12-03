@@ -8,6 +8,8 @@ using UnityEngine.UI;
 public class ResultScreen : MonoBehaviour
 {
     public static ResultScreen Instance { get; private set; }
+    public static bool BlocksGameplayInput => Instance != null
+        && (Instance.IsOpen || Instance.resultActionFrame == Time.frameCount);
 
     public enum ResultType { MapClear, StageClear, AllClear, GameOver }
 
@@ -19,11 +21,23 @@ public class ResultScreen : MonoBehaviour
     private Text       recordText;
     private Button     primaryBtn;
     private Button     secondaryBtn;
+    private int        resultActionFrame = -1;
+
+    private bool IsOpen => panel != null && panel.activeInHierarchy;
 
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+    }
+
+    private void Update()
+    {
+        if (!IsOpen) return;
+
+        var current = MenuFocusOutline.Current;
+        if (!MenuFocusOutline.IsWithin(current, panel) || !MenuFocusOutline.CanSelect(current))
+            MenuFocusOutline.Select(primaryBtn);
     }
 
     public void Build(Transform canvasRoot)
@@ -70,7 +84,11 @@ public class ResultScreen : MonoBehaviour
 
         // 타이틀 버튼은 항상 고정
         SetBtnStyle(secondaryBtn, "타이틀로", new Color(0.28f, 0.28f, 0.34f));
-        secondaryBtn.onClick.AddListener(GoTitle);
+        secondaryBtn.onClick.RemoveAllListeners();
+        secondaryBtn.onClick.AddListener(() => ConfirmResultAction(GoTitle));
+
+        MenuFocusOutline.Connect(primaryBtn, right: secondaryBtn, cancel: FocusTitleButton);
+        MenuFocusOutline.Connect(secondaryBtn, left: primaryBtn, cancel: FocusTitleButton);
 
         panel.SetActive(false);
     }
@@ -82,8 +100,6 @@ public class ResultScreen : MonoBehaviour
         recordText.text = DescribeMapRecord(record);
         recordText.color = record.IsNewBest ? UITheme.SpellGold : UITheme.FrostText;
         recordText.gameObject.SetActive(record.Turns > 0);
-        primaryBtn.onClick.RemoveAllListeners();
-        primaryBtn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
 
         var sm       = StageManager.Instance;
         int   stage  = sm != null ? sm.CurrentStage : 1;
@@ -98,8 +114,7 @@ public class ResultScreen : MonoBehaviour
                 mainText.text   = "MAP CLEAR!";
                 mainText.color  = new Color(0.40f, 1.00f, 0.55f);
                 subText.text    = $"Stage {stage} · {map} 클리어!";
-                SetBtnStyle(primaryBtn, "다음 맵 →", new Color(0.15f, 0.55f, 0.95f));
-                primaryBtn.onClick.AddListener(() => { Hide(); StageManager.Instance.AdvanceMap(); });
+                SetPrimaryAction("다음 맵 →", new Color(0.15f, 0.55f, 0.95f), AdvanceMap);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.8f);
                 AudioManager.Instance?.PlaySFX(record.IsNewBest ? "SFX_MapRecord" : "SFX_MapClear");
                 break;
@@ -111,8 +126,7 @@ public class ResultScreen : MonoBehaviour
                 mainText.text   = $"STAGE {stage} CLEAR!";
                 mainText.color  = new Color(1.00f, 0.88f, 0.25f);
                 subText.text    = "다음 스테이지가 해금됩니다";
-                SetBtnStyle(primaryBtn, "계속하기 →", new Color(0.80f, 0.60f, 0.10f));
-                primaryBtn.onClick.AddListener(() => { Hide(); StageManager.Instance.AdvanceMap(); });
+                SetPrimaryAction("계속하기 →", new Color(0.80f, 0.60f, 0.10f), AdvanceMap);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.9f);
                 AudioManager.Instance?.PlaySFX("SFX_Result_Clear");
                 break;
@@ -124,8 +138,7 @@ public class ResultScreen : MonoBehaviour
                 mainText.text   = "ALL CLEAR!!";
                 mainText.color  = new Color(1.00f, 0.82f, 0.30f);
                 subText.text    = "모든 스테이지를 클리어했습니다!";
-                SetBtnStyle(primaryBtn, "처음부터", new Color(0.55f, 0.15f, 0.90f));
-                primaryBtn.onClick.AddListener(GoRestart);
+                SetPrimaryAction("처음부터", new Color(0.55f, 0.15f, 0.90f), GoRestart);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_AllClear", 1.2f);
                 AudioManager.Instance?.PlaySFX("SFX_Result_AllClear");
                 break;
@@ -137,15 +150,39 @@ public class ResultScreen : MonoBehaviour
                 mainText.text   = "GAME OVER";
                 mainText.color  = new Color(1.00f, 0.28f, 0.28f);
                 subText.text    = $"Stage {stage} · {map}에서 쓰러졌습니다";
-                SetBtnStyle(primaryBtn, "재시작", new Color(0.85f, 0.18f, 0.18f));
-                primaryBtn.onClick.AddListener(GoRestart);
+                SetPrimaryAction("재시작", new Color(0.85f, 0.18f, 0.18f), GoRestart);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Defeat", 1.0f);
                 AudioManager.Instance?.PlaySFX("SFX_Result_Defeat");
                 break;
         }
+
+        MenuFocusOutline.Select(primaryBtn);
     }
 
-    public void Hide() => panel?.SetActive(false);
+    public void Hide()
+    {
+        if (panel == null) return;
+        MenuFocusOutline.ClearWithin(panel);
+        panel.SetActive(false);
+    }
+
+    private void FocusTitleButton() => MenuFocusOutline.Select(secondaryBtn);
+
+    private void SetPrimaryAction(string label, Color color, System.Action action)
+    {
+        SetBtnStyle(primaryBtn, label, color);
+        primaryBtn.onClick.RemoveAllListeners();
+        primaryBtn.onClick.AddListener(() => ConfirmResultAction(action));
+    }
+
+    private void ConfirmResultAction(System.Action action)
+    {
+        if (!IsOpen) return;
+        resultActionFrame = Time.frameCount;
+        Hide();
+        AudioManager.Instance?.PlaySFX("SFX_UI_Click");
+        action();
+    }
 
     internal static string DescribeMapRecord(ProgressManager.MapClearRecord record)
     {
@@ -157,12 +194,13 @@ public class ResultScreen : MonoBehaviour
 
     private void GoTitle()
     {
-        Hide();
         // 결과 화면도 인게임 메뉴와 같은 중앙 정리 경로를 사용한다.
         // 남아 있는 투사체·적 턴·맵 전환 콜백이 타이틀 위에서 실행되는 일을 막는다.
         GameManager.Instance?.ReturnToIdle();
         TitleScreen.Instance?.Show();
     }
+
+    private void AdvanceMap() => StageManager.Instance?.AdvanceMap();
 
     private void GoRestart()
     {

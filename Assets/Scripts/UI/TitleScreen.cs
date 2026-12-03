@@ -9,11 +9,24 @@ public class TitleScreen : MonoBehaviour
     public static TitleScreen Instance { get; private set; }
 
     private GameObject panel;
+    private Button startButton;
+    private Selectable lastFocusedButton;
 
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+    }
+
+    private void Update()
+    {
+        if (panel == null || !panel.activeInHierarchy || SettingsPanel.IsOpen || HowToPlayPanel.IsOpen) return;
+
+        var current = MenuFocusOutline.Current;
+        if (MenuFocusOutline.IsWithin(current, panel))
+            lastFocusedButton = current;
+        else if (!MenuFocusOutline.CanSelect(current))
+            RestoreFocus();
     }
 
     public void Build(Canvas canvas)
@@ -61,7 +74,7 @@ public class TitleScreen : MonoBehaviour
         MakeText(panel.transform, "Controls",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
             new Vector2(390f, 105f), new Vector2(760f, 130f),
-            "이동  WASD / 방향키     공격  마우스\n스킬  Q · E     턴 종료  Space     스크린샷  F12     개발 패널  F1",
+            "메뉴  ↑ ↓ · Enter\n이동  WASD / 방향키     공격  마우스\n스킬  Q · E     턴 종료  Space     스크린샷  F12     개발 패널  F1",
             22, new Color(0.54f, 0.68f, 0.73f), TextAnchor.MiddleLeft);
 
         // ── 게임 시작 버튼 ────────────────────────────────────────────────
@@ -75,6 +88,7 @@ public class TitleScreen : MonoBehaviour
         var btnImg = btnGo.AddComponent<Image>();
         btnImg.color = new Color(0.2f, 0.5f, 0.95f);
         var btn = btnGo.AddComponent<Button>();
+        startButton = btn;
         UITheme.PrepareButton(btn, UITheme.RuneCyan);
         btn.onClick.AddListener(OnStartClicked);
         var startLabel = MakeText(btnGo.transform, "StartLabel",
@@ -152,12 +166,18 @@ public class TitleScreen : MonoBehaviour
             "게임 종료", 29, Color.white, TextAnchor.MiddleCenter);
         UITheme.FitButtonLabel(quitLabel, 20, 29, 34f, 10f);
 
-        AudioManager.Instance?.PlayBGM("BGM_Title");
+        MenuFocusOutline.Connect(btn, down: galBtn);
+        MenuFocusOutline.Connect(galBtn, up: btn, down: guideBtn);
+        MenuFocusOutline.Connect(guideBtn, up: galBtn, down: settBtn);
+        MenuFocusOutline.Connect(settBtn, up: guideBtn, down: quitBtn);
+        MenuFocusOutline.Connect(quitBtn, up: settBtn);
+
+        Show();
     }
 
     private void OnStartClicked()
     {
-        panel.SetActive(false);
+        Hide();
         StageSelectScreen.Instance?.Show();
     }
 
@@ -165,9 +185,21 @@ public class TitleScreen : MonoBehaviour
     public void Show()
     {
         panel.SetActive(true);
+        RestoreFocus();
         AudioManager.Instance?.PlayBGM("BGM_Title");
     }
-    public void Hide() => panel.SetActive(false);
+
+    public void Hide()
+    {
+        var current = MenuFocusOutline.Current;
+        if (MenuFocusOutline.IsWithin(current, panel))
+            lastFocusedButton = current;
+        MenuFocusOutline.ClearWithin(panel);
+        panel.SetActive(false);
+    }
+
+    private void RestoreFocus() => MenuFocusOutline.Select(
+        MenuFocusOutline.CanSelect(lastFocusedButton) ? lastFocusedButton : startButton);
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
     private Text MakeText(Transform parent, string name,

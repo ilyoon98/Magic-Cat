@@ -73,8 +73,9 @@ public class ArcanePlayerUnit : PlayerUnit
             teleport.RefillForNewMap();
     }
 
-    private void LateUpdate()
+    protected override void LateUpdate()
     {
+        base.LateUpdate();
         if (!spatialEchoActive || spatialEchoVisual == null || spatialEchoRenderer == null) return;
         float pulse = (Mathf.Sin(Time.unscaledTime * 5.5f) + 1f) * 0.5f;
         spatialEchoVisual.transform.localScale = spatialEchoBaseScale * Mathf.Lerp(0.94f, 1.05f, pulse);
@@ -116,8 +117,9 @@ public class ArcanePlayerUnit : PlayerUnit
         spatialEchoRenderer = null;
     }
 
-    private void OnDisable()
+    protected override void OnDisable()
     {
+        base.OnDisable();
         ClearSpatialEchoImmediate();
     }
 

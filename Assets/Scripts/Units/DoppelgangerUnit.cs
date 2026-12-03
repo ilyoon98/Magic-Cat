@@ -233,17 +233,11 @@ public class DoppelgangerUnit : EnemyUnit
         {
             Vector2Int previous = GridPos;
             Vector3 from = transform.position;
-            Tile oldTile = BoardManager.Instance.GetTile(previous);
-            if (oldTile != null && oldTile.OccupiedUnit == this) oldTile.ClearUnit();
-
-            GridPos = pos;
-            BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+            ForceMove(pos);
             UpdateFacing(previous, pos);
-            Vector3 to = BoardManager.Instance.GridToWorld(pos);
-            transform.position = to;
             EffectManager.Instance?.PlayEnemyMoveVisual(
-                EffectManager.EnemyAttackVisual.DoppelgangerBeam, from, to);
-            FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+                EffectManager.EnemyAttackVisual.DoppelgangerBeam, from, transform.position);
+            ActivateLandingTile(pos);
         }
 
         Transform shadow = transform.Find("DoppelgangerShadowForm");

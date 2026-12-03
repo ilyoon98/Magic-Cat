@@ -1,12 +1,13 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
 /// 페이드 + 특별 씬 컨트롤러
 ///
 /// [게임오버]
-///   FadeToBlack → GameOver 이미지 → 페이드인 → "메뉴로" 버튼
+///   FadeToBlack → GameOver 이미지 → 페이드인 → 재도전 또는 타이틀 선택
 ///
 /// [스테이지 클리어]
 ///   FadeToBlack → StageClear_{n} 이미지 → 페이드인 → "다음 맵" + "타이틀로" 버튼
@@ -32,6 +33,8 @@ public class SpecialSceneController : MonoBehaviour
     private GameObject sceneRoot;    // 특별 씬 루트
     private Image      sceneImage;   // 메인 일러스트
     private Button     btn1, btn2;   // 하단 버튼
+    private Button     stageRestartButton;
+    private bool       resultAcceptsInput;
     private GameObject sceneFallbackRoot;
     private Text       sceneFallbackTitle;
     private Text       sceneFallbackSubtitle;
@@ -65,6 +68,15 @@ public class SpecialSceneController : MonoBehaviour
         Instance = this;
     }
 
+    private void Update()
+    {
+        if (!resultAcceptsInput) return;
+
+        var current = MenuFocusOutline.Current;
+        if (!MenuFocusOutline.IsWithin(current, sceneRoot) || !MenuFocusOutline.CanSelect(current))
+            MenuFocusOutline.Select(btn1);
+    }
+
     public void Build(Transform canvasRoot)
     {
         // ── ① 특별 씬 패널 ────────────────────────────────────────────────
@@ -82,10 +94,13 @@ public class SpecialSceneController : MonoBehaviour
         var brrt = btnRow.AddComponent<RectTransform>();
         brrt.anchorMin = brrt.anchorMax = new Vector2(0.5f, 0f);
         brrt.anchoredPosition = new Vector2(0, 80);
-        brrt.sizeDelta = new Vector2(760, 78);
+        brrt.sizeDelta = new Vector2(860, 78);
 
         btn1 = MakeButton(btnRow.transform, "Btn1", new Vector2(-190, 0), new Vector2(340, 72));
+        stageRestartButton = MakeButton(btnRow.transform, "StageRestart", Vector2.zero, new Vector2(264, 72));
         btn2 = MakeButton(btnRow.transform, "Btn2", new Vector2( 190, 0), new Vector2(340, 72));
+        MenuFocusOutline.Connect(stageRestartButton, left: btn1, right: btn2, cancel: FocusTitleButton);
+        stageRestartButton.gameObject.SetActive(false);
 
         sceneRoot.SetActive(false);
 
@@ -213,7 +228,7 @@ public class SpecialSceneController : MonoBehaviour
     // ── 게임오버 ──────────────────────────────────────────────────────────
     private IEnumerator GameOverSeq(int stage, string killerName)
     {
-        IsTransitioning = true;
+        BeginTransition();
         yield return StartCoroutine(FadeToBlack(0.55f));
 
         // 우선순위: Stage+Killer → Stage → 공통  (Defeat/ 폴더)
@@ -229,13 +244,14 @@ public class SpecialSceneController : MonoBehaviour
         SetupScene(sp, new Color(0.12f, 0.02f, 0.02f),
             defeatTitle, defeatSubtitle, defeatMark);
 
-        SetBtn(btn1, "같은 스테이지 재도전", new Color(0.75f, 0.18f, 0.18f),
-               () => StartCoroutine(RetryStageSeq(stage)));
+        bool canRetryMap = StageManager.Instance?.CanRetryCurrentMap == true;
+        SetBtn(btn1, canRetryMap ? "이 전장 다시" : "같은 스테이지 재도전", new Color(0.75f, 0.18f, 0.18f),
+               () => StartCoroutine(RetryBattleSeq(stage, canRetryMap)));
+        if (canRetryMap)
+            SetBtn(stageRestartButton, "스테이지 처음부터", new Color(0.42f, 0.25f, 0.32f),
+                   () => StartCoroutine(RetryBattleSeq(stage, retryCurrentMap: false)));
         SetBtn(btn2, "타이틀로", new Color(0.28f, 0.28f, 0.33f), GoTitle);
-        btn2.gameObject.SetActive(true);
-
-        sceneRoot.SetActive(true);
-        yield return StartCoroutine(FadeIn(0.5f));
+        yield return StartCoroutine(RevealResult(canRetryMap));
     }
 
     /// <summary>
@@ -311,7 +327,7 @@ public class SpecialSceneController : MonoBehaviour
     // ── 스테이지 클리어 ───────────────────────────────────────────────────
     private IEnumerator StageClearSeq(int stage, ProgressManager.MapClearRecord record)
     {
-        IsTransitioning = true;
+        BeginTransition();
         // 보드 위에 클리어 텍스트 연출
         yield return StartCoroutine(PlayClearEffect("STAGE  CLEAR !", record));
         yield return StartCoroutine(FadeToBlack(0.55f));
@@ -328,16 +344,13 @@ public class SpecialSceneController : MonoBehaviour
         SetBtn(btn1, "다음 맵 →", new Color(0.78f, 0.58f, 0.10f),
                () => StartCoroutine(LandscapeSeq(stage)));
         SetBtn(btn2, "타이틀로",   new Color(0.28f, 0.28f, 0.33f), GoTitle);
-        btn2.gameObject.SetActive(true);
-
-        sceneRoot.SetActive(true);
-        yield return StartCoroutine(FadeIn(0.5f));
+        yield return StartCoroutine(RevealResult());
     }
 
     // ── 올 클리어 ─────────────────────────────────────────────────────────
     private IEnumerator AllClearSeq(ProgressManager.MapClearRecord record)
     {
-        IsTransitioning = true;
+        BeginTransition();
         yield return StartCoroutine(PlayClearEffect("ALL  CLEAR !", record));
         yield return StartCoroutine(FadeToBlack(0.55f));
 
@@ -346,16 +359,13 @@ public class SpecialSceneController : MonoBehaviour
 
         SetBtn(btn1, "처음부터",  new Color(0.50f, 0.12f, 0.88f), GoRestart);
         SetBtn(btn2, "타이틀로",  new Color(0.28f, 0.28f, 0.33f), GoTitle);
-        btn2.gameObject.SetActive(true);
-
-        sceneRoot.SetActive(true);
-        yield return StartCoroutine(FadeIn(0.5f));
+        yield return StartCoroutine(RevealResult());
     }
 
     // ── 스테이지 인트로 (스테이지 선택 → 게임 시작) ──────────────────────
     private IEnumerator StageIntroSeq(int stage)
     {
-        IsTransitioning = true;
+        BeginTransition();
         // 보드가 보이지 않도록 즉시 검정 처리 (페이드 없이 바로)
         fadeOverlay.raycastTarget = true;
         fadeOverlay.color = new Color(0, 0, 0, 1f);
@@ -419,11 +429,8 @@ public class SpecialSceneController : MonoBehaviour
     // ── 풍경 패닝 씬 (좌→우) ─────────────────────────────────────────────
     private IEnumerator LandscapeSeq(int stage)
     {
-        IsTransitioning = true;
+        BeginTransition();
         AudioManager.Instance?.PlaySFX("SFX_MapTransition");
-        // 버튼 비활성화, 페이드 아웃
-        btn1.interactable = false;
-        btn2.interactable = false;
         yield return StartCoroutine(FadeToBlack(0.4f));
         sceneRoot.SetActive(false);
 
@@ -486,6 +493,53 @@ public class SpecialSceneController : MonoBehaviour
     // 내부 헬퍼
     // ═══════════════════════════════════════════════════════════════════════
 
+    private void BeginTransition()
+    {
+        IsTransitioning = true;
+        resultAcceptsInput = false;
+        MenuFocusOutline.ClearWithin(sceneRoot.transform.parent.gameObject);
+    }
+
+    private IEnumerator RevealResult(bool showStageRestart = false)
+    {
+        ConfigureResultLayout(showStageRestart);
+        SetResultButtonsInteractable(false);
+        btn2.gameObject.SetActive(true);
+        sceneRoot.SetActive(true);
+        yield return StartCoroutine(FadeIn(0.5f));
+
+        SetResultButtonsInteractable(true);
+        resultAcceptsInput = true;
+        MenuFocusOutline.Select(btn1);
+    }
+
+    private void ConfigureResultLayout(bool showStageRestart)
+    {
+        stageRestartButton.gameObject.SetActive(showStageRestart);
+        var primaryRect = (RectTransform)btn1.transform;
+        var titleRect = (RectTransform)btn2.transform;
+        float outerOffset = showStageRestart ? 286f : 190f;
+        var size = new Vector2(showStageRestart ? 264f : 340f, 72f);
+        primaryRect.anchoredPosition = new Vector2(-outerOffset, 0f);
+        titleRect.anchoredPosition = new Vector2(outerOffset, 0f);
+        primaryRect.sizeDelta = titleRect.sizeDelta = size;
+
+        MenuFocusOutline.Connect(btn1, right: showStageRestart ? stageRestartButton : btn2, cancel: FocusTitleButton);
+        MenuFocusOutline.Connect(btn2, left: showStageRestart ? stageRestartButton : btn1, cancel: FocusTitleButton);
+    }
+
+    private void SetResultButtonsInteractable(bool interactable)
+    {
+        btn1.interactable = interactable;
+        stageRestartButton.interactable = interactable;
+        btn2.interactable = interactable;
+    }
+
+    private void FocusTitleButton()
+    {
+        if (resultAcceptsInput) MenuFocusOutline.Select(btn2);
+    }
+
     private void SetupScene(Sprite sp, Color bgColor, string fallbackTitle,
         string fallbackSubtitle, string fallbackMark)
     {
@@ -512,8 +566,6 @@ public class SpecialSceneController : MonoBehaviour
                 sceneFallbackMark.text = fallbackMark;
             }
         }
-        btn1.interactable = true;
-        btn2.interactable = true;
     }
 
     private void BuildSceneFallback(Transform parent)
@@ -727,31 +779,59 @@ public class SpecialSceneController : MonoBehaviour
         btn.onClick.RemoveAllListeners();
         UITheme.SetButtonAccent(btn.GetComponent<Image>(), color);
         btn.GetComponentInChildren<Text>().text = label;
-        btn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
-        btn.onClick.AddListener(action);
+        btn.onClick.AddListener(() => ConfirmResultAction(action));
     }
 
-    private void GoTitle()
+    private void ConfirmResultAction(UnityEngine.Events.UnityAction action)
     {
-        StartCoroutine(FadeAndDo(0.4f, () =>
+        if (!resultAcceptsInput || !sceneRoot.activeInHierarchy) return;
+        resultAcceptsInput = false;
+        MenuFocusOutline.ClearWithin(sceneRoot);
+        SetResultButtonsInteractable(false);
+        AudioManager.Instance?.PlaySFX("SFX_UI_Click");
+        action();
+    }
+
+    private void GoTitle() => StartCoroutine(ReturnToTitleSeq());
+
+    private IEnumerator ReturnToTitleSeq()
+    {
+        yield return StartCoroutine(FadeToBlack(0.4f));
+        sceneRoot.SetActive(false);
+        landscapeRoot.SetActive(false);
+        GameManager.Instance?.ReturnToIdle();
+
+        var events = EventSystem.current;
+        bool previousNavigation = events != null && events.sendNavigationEvents;
+        if (events != null) events.sendNavigationEvents = false;
+        try
         {
-            sceneRoot.SetActive(false);
-            landscapeRoot.SetActive(false);
-            GameManager.Instance?.ReturnToIdle();
             TitleScreen.Instance?.Show();
-            IsTransitioning = false;
-        }));
+            yield return StartCoroutine(FadeIn(0.35f));
+        }
+        finally
+        {
+            if (events != null) events.sendNavigationEvents = previousNavigation;
+        }
+
+        IsTransitioning = false;
     }
 
-    private IEnumerator RetryStageSeq(int stage)
+    private IEnumerator RetryBattleSeq(int stage, bool retryCurrentMap)
     {
-        IsTransitioning = true;
-        btn1.interactable = false;
-        btn2.interactable = false;
         yield return StartCoroutine(FadeToBlack(0.35f));
         sceneRoot.SetActive(false);
         landscapeRoot.SetActive(false);
-        yield return StartCoroutine(StageIntroSeq(stage));
+
+        if (!retryCurrentMap || GameManager.Instance?.TryRetryCurrentMap() != true)
+        {
+            yield return StartCoroutine(StageIntroSeq(stage));
+            yield break;
+        }
+
+        yield return new WaitForSeconds(0.1f);
+        yield return StartCoroutine(FadeIn(0.45f));
+        IsTransitioning = false;
     }
 
     private void GoRestart() =>
@@ -787,13 +867,6 @@ public class SpecialSceneController : MonoBehaviour
             yield return null;
         }
         img.color = new Color(0, 0, 0, to);
-    }
-
-    private IEnumerator FadeAndDo(float dur, System.Action act)
-    {
-        yield return StartCoroutine(FadeToBlack(dur));
-        act?.Invoke();
-        yield return StartCoroutine(FadeIn(0.35f));
     }
 
     // ── UI 빌더 헬퍼 ──────────────────────────────────────────────────────

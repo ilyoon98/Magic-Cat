@@ -37,6 +37,7 @@ public class FloorObjectManager : MonoBehaviour
             : Vector3.one * 0.6f;
 
         objects[pos] = obj;
+        BoardManager.Instance?.NotifyLayoutChanged();
         return obj;
     }
 
@@ -57,6 +58,7 @@ public class FloorObjectManager : MonoBehaviour
         go.transform.localScale = Vector3.one;
 
         objects[pos] = obj;
+        BoardManager.Instance?.NotifyLayoutChanged();
         return obj;
     }
 
@@ -64,25 +66,35 @@ public class FloorObjectManager : MonoBehaviour
     public void Remove(FloorObject obj)
     {
         if (obj == null) return;
-        objects.Remove(obj.GridPos);
+        if (objects.TryGetValue(obj.GridPos, out var current) && current == obj)
+        {
+            objects.Remove(obj.GridPos);
+            ReleaseEarthWall(obj);
+            BoardManager.Instance?.NotifyLayoutChanged();
+        }
+        obj.gameObject.SetActive(false);
         Destroy(obj.gameObject);
     }
 
     /// <summary>모든 오브젝트 제거 (맵 전환 시) — 땅 원소 벽 플래그도 해제</summary>
     public void ClearAll()
     {
+        if (objects.Count == 0) return;
         foreach (var obj in new List<FloorObject>(objects.Values))
         {
             if (obj == null) continue;
-            // 땅 원소 벽 플래그를 먼저 해제 (OnDestroy보다 명시적으로)
-            if (obj.Type == FloorObject.ObjectType.Element
-                && obj.Element == FloorObject.ElementType.Earth)
-            {
-                BoardManager.Instance?.GetTile(obj.GridPos)?.SetWall(false);
-            }
+            ReleaseEarthWall(obj);
+            obj.gameObject.SetActive(false);
             Destroy(obj.gameObject);
         }
         objects.Clear();
+        BoardManager.Instance?.NotifyLayoutChanged();
+    }
+
+    private static void ReleaseEarthWall(FloorObject obj)
+    {
+        if (obj.Type == FloorObject.ObjectType.Element && obj.Element == FloorObject.ElementType.Earth)
+            BoardManager.Instance?.GetTile(obj.GridPos)?.SetWall(false);
     }
 
     /// <summary>해당 위치의 오브젝트 가져오기</summary>

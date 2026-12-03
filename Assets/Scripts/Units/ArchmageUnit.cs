@@ -35,6 +35,7 @@ public class ArchmageUnit : EnemyUnit
     private int  staggerDamageAccum;
     private bool isCharging;
     private bool isStaggered;
+    internal bool IsStaggered => isStaggered;
 
     private readonly List<Vector2Int> waveDangerTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> waveShelterTiles = new List<Vector2Int>();
@@ -49,6 +50,7 @@ public class ArchmageUnit : EnemyUnit
         if (isStaggered)
         {
             isStaggered = false;
+            GetComponent<StatusEffectHandler>()?.SetStaggerMarker(false);
             AudioManager.Instance?.PlaySFX("SFX_Archmage_Stagger");
             EffectManager.Instance?.PlayBossStagger(transform.position);
             GameUI.Instance?.ShowNotify($"💫 {name} 무력화 상태!", 1.2f);
@@ -152,6 +154,7 @@ public class ArchmageUnit : EnemyUnit
 
         isCharging         = false;
         isStaggered        = true;
+        GetComponent<StatusEffectHandler>()?.SetStaggerMarker(true);
         staggerDamageAccum = 0;
         ClearDangerZone();
         GameUI.Instance?.HideBossCountdown();

@@ -34,22 +34,84 @@ public class StageManager : MonoBehaviour
         Instance = this;
     }
 
-    // ── 현재 맵 적 스폰 ───────────────────────────────────────────────────
-    /// <param name="keepPlayerPosition">true = 플레이어 위치 유지, 적/오브젝트만 랜덤 배치</param>
+    private sealed class MapLayout
+    {
+        public Vector2Int PlayerPosition;
+        public List<Vector2Int> Walls;
+        public readonly List<(int Type, Vector2Int Position)> Enemies = new();
+        public readonly List<(FloorObject.ObjectType Type, Vector2Int Position)> FloorObjects = new();
+    }
+
+    private sealed class MapCheckpoint
+    {
+        public int Stage;
+        public int Map;
+        public int TurnsBeforeMap;
+        public MapLayout Layout;
+        public PlayerUnit.MapEntryResources Resources;
+    }
+
+    private MapCheckpoint checkpoint;
+    public bool CanRetryCurrentMap => checkpoint != null && checkpoint.Stage == CurrentStage
+        && checkpoint.Map == CurrentMap;
+
+    /// <param name="keepPlayerPosition">같은 스테이지의 다음 맵으로 이동할 때 현재 위치 유지.</param>
     public void SpawnCurrentMap(bool keepPlayerPosition = false)
     {
-        turnsBeforeMap = TurnManager.Instance.TurnCount;
+        var turnManager = TurnManager.Instance;
+        turnsBeforeMap = turnManager.TurnCount;
+        PrepareBoardForMap();
+
+        var player = turnManager.GetPlayer();
+        MapLayout layout = CreateMapLayout(keepPlayerPosition ? player?.GridPos : null);
+        PopulateMap(layout, player);
+
+        if (player is ArcanePlayerUnit arcane) arcane.RefillTeleportForNewMap();
+        checkpoint = player != null ? new MapCheckpoint
+        {
+            Stage = CurrentStage,
+            Map = CurrentMap,
+            TurnsBeforeMap = turnsBeforeMap,
+            Layout = layout,
+            Resources = player.CaptureMapEntryResources()
+        } : null;
+
+        PresentMap();
+    }
+
+    internal bool RetryCurrentMap()
+    {
+        if (!CanRetryCurrentMap) return false;
+
+        MapCheckpoint saved = checkpoint;
+        TurnManager.Instance.Reset(saved.TurnsBeforeMap);
+        turnsBeforeMap = saved.TurnsBeforeMap;
+        PrepareBoardForMap();
+        SwitchPlayerForStage(CurrentStage);
+
+        var player = TurnManager.Instance.GetPlayer();
+        PopulateMap(saved.Layout, player);
+        player.RestoreMapEntryResources(saved.Resources);
+        PresentMap();
+        return true;
+    }
+
+    internal void ForgetCurrentMap() => checkpoint = null;
+
+    private void PrepareBoardForMap()
+    {
         BoardManager.Instance?.ApplyStageVisual(CurrentStage);
-        mapClearing = false; // 새 맵 — 클리어 시퀀스 다시 받을 수 있도록 해제
+        mapClearing = false;
         FloorObjectManager.Instance?.ClearAll();
         WallManager.Instance?.ClearAll();
         EnemyManager.Instance.Reset();
+        BoardManager.Instance?.ClearAllHighlights();
         GameUI.Instance?.HideBossCountdown();
+    }
 
-        var enemyTypes = EnemySpawnManager.Instance != null
-            ? EnemySpawnManager.Instance.GetEnemyIndices(CurrentStage, CurrentMap)
-            : null;
-
+    private MapLayout CreateMapLayout(Vector2Int? savedPosition)
+    {
+        var enemyTypes = EnemySpawnManager.Instance?.GetEnemyIndices(CurrentStage, CurrentMap);
         if (enemyTypes != null)
         {
             int invalidCount = enemyTypes.RemoveAll(index => !EnemyDataTable.Contains(index));
@@ -57,93 +119,52 @@ public class StageManager : MonoBehaviour
                 Debug.LogWarning($"[StageManager] 등록되지 않은 적 INDEX {invalidCount}개를 스폰 편성에서 제외했습니다.");
         }
 
-        // CSV 누락·파싱 실패가 빈 목록으로 돌아오면 적이 0명인 맵이 열린다.
-        // 이 경우에는 사망 콜백이 한 번도 발생하지 않아 맵이 영원히 클리어되지 않으므로,
-        // 실행 가능한 최소 편성으로 복구한다.
         if (enemyTypes == null || enemyTypes.Count == 0)
         {
             Debug.LogWarning($"[StageManager] Stage{CurrentStage} Map{CurrentMap} 스폰 데이터 없음 → 기본 편성 사용");
             enemyTypes = GetEnemyTypesFallback(CurrentStage, CurrentMap);
         }
-        var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
-
-        var player   = TurnManager.Instance.GetPlayer();
-        var occupied = new HashSet<Vector2Int>();
-
-        // 벽 배치 — 플레이어/적 위치 선택 전에 occupied에 등록하여 겹침 방지
-        var wallPositions = GetWallPositions(CurrentStage, CurrentMap);
-        foreach (var wp in wallPositions)
-        {
-            occupied.Add(wp);
-            WallManager.Instance?.PlaceWall(wp);
-        }
 
         const int boardSize = 8;
-        const int enemyMinDist = 4; // 적은 플레이어와 최소 4칸 거리
+        const int enemyMinDist = 4;
+        var walls = GetWallPositions(CurrentStage, CurrentMap);
+        var occupied = new HashSet<Vector2Int>(walls);
+        Vector2Int playerPos = savedPosition.HasValue && IsInsideBoard(savedPosition.Value, boardSize)
+            && !occupied.Contains(savedPosition.Value)
+            ? savedPosition.Value
+            : PickSecondRingPosition(occupied, boardSize);
+        occupied.Add(playerPos);
 
-        if (keepPlayerPosition && player != null)
-        {
-            // 플레이어 현재 위치 유지 — 적/바닥 오브젝트만 랜덤 배치
-            Vector2Int savedPos = player.GridPos;
+        var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
+        var enemyPositions = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize);
+        var floorPositions = PickRandomPositions(floorTypes.Count, occupied, boardSize);
+        var layout = new MapLayout { PlayerPosition = playerPos, Walls = walls };
+        for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPositions.Count); i++)
+            layout.Enemies.Add((enemyTypes[i], enemyPositions[i]));
+        for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPositions.Count); i++)
+            layout.FloorObjects.Add((floorTypes[i], floorPositions[i]));
+        return layout;
+    }
 
-            // 다음 맵의 고정 벽이 기존 플레이어 위치에 생길 수 있다.
-            // 그 경우에는 빈 두 번째 링 칸으로 옮겨 벽과 유닛이 겹치지 않게 한다.
-            if (!IsInsideBoard(savedPos, boardSize) || occupied.Contains(savedPos))
-                savedPos = PickSecondRingPosition(occupied, boardSize);
+    private static void PopulateMap(MapLayout layout, PlayerUnit player)
+    {
+        foreach (Vector2Int wall in layout.Walls)
+            WallManager.Instance?.PlaceWall(wall);
+        player?.PlaceOnBoard(layout.PlayerPosition);
+        foreach (var enemy in layout.Enemies)
+            SpawnEnemy(enemy.Type, enemy.Position);
+        foreach (var floor in layout.FloorObjects)
+            FloorObjectManager.Instance?.Spawn(floor.Type, floor.Position);
+    }
 
-            occupied.Add(savedPos);
-
-            var enemyPos = PickEnemyPositions(enemyTypes.Count, savedPos, occupied, enemyMinDist, boardSize);
-            var floorPos = PickRandomPositions(floorTypes.Count, occupied, boardSize);
-
-            player.PlaceOnBoard(savedPos);
-
-            for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPos.Count); i++)
-                SpawnEnemy(enemyTypes[i], enemyPos[i]);
-
-            if (FloorObjectManager.Instance != null)
-                for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPos.Count); i++)
-                    FloorObjectManager.Instance.Spawn(floorTypes[i], floorPos[i]);
-        }
-        else
-        {
-            // 플레이어: 바깥에서 2번째 라인(두 번째 링) 중 랜덤 배치
-            Vector2Int playerPos = PickSecondRingPosition(occupied, boardSize);
-            occupied.Add(playerPos);
-
-            // 적: 플레이어와 최소 4칸 거리
-            var enemyPos = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize);
-
-            // 바닥 오브젝트: 나머지 빈 칸 중 랜덤
-            var floorPos = PickRandomPositions(floorTypes.Count, occupied, boardSize);
-
-            if (player != null)
-            {
-                player.PlaceOnBoard(playerPos);
-            }
-
-            for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPos.Count); i++)
-                SpawnEnemy(enemyTypes[i], enemyPos[i]);
-
-            if (FloorObjectManager.Instance != null)
-                for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPos.Count); i++)
-                    FloorObjectManager.Instance.Spawn(floorTypes[i], floorPos[i]);
-        }
-
-        // 배경 이미지 적용
+    private void PresentMap()
+    {
         BoardBackground.Instance?.SetStage(CurrentStage);
         ProgressManager.UnlockBackground(CurrentStage);
 
-        // 맵 성격에 맞는 BGM으로 전환. 보스 맵은 같은 스테이지의 긴장도 높은 변주를 쓴다.
-        string bgmName = IsBossMap
-            ? $"BGM_Stage{CurrentStage}_Boss"
-            : $"BGM_Stage{CurrentStage}";
+        string bgmName = IsBossMap ? $"BGM_Stage{CurrentStage}_Boss" : $"BGM_Stage{CurrentStage}";
         AudioManager.Instance?.CrossfadeBGM(bgmName, IsBossMap ? 1.1f : 0.7f);
         if (IsBossMap) AudioManager.Instance?.PlaySFX("SFX_BossWarning");
-
-        // UI 갱신
-        if (CurrentStage == 3 && player is ArcanePlayerUnit arcane)
-            arcane.RefillTeleportForNewMap();
 
         var (charName, portrait, _) = StageCharacters[CurrentStage - 1];
         PortraitPanel.Instance?.SetStage(CurrentStage);
@@ -277,7 +298,6 @@ public class StageManager : MonoBehaviour
         CurrentStage = clampedStage;
         CurrentMap   = 1;
         SwitchPlayerForStage(CurrentStage);    // 항상 교체 (같은 스테이지여도 새로 생성)
-        BoardManager.Instance.ClearAllHighlights();
         SpawnCurrentMap();
     }
 
@@ -364,7 +384,6 @@ public class StageManager : MonoBehaviour
         if (stageChanged)
             SwitchPlayerForStage(CurrentStage);
 
-        BoardManager.Instance.ClearAllHighlights();
         // 같은 스테이지 내 맵 이동 시 플레이어 위치 유지
         SpawnCurrentMap(keepPlayerPosition: !stageChanged);
         GameManager.Instance.ChangeState(GameManager.GameState.PlayerTurn);
@@ -378,7 +397,9 @@ public class StageManager : MonoBehaviour
         // 기존 플레이어 타일 해제 후 제거
         if (oldPlayer != null)
         {
-            BoardManager.Instance.GetTile(oldPlayer.GridPos)?.ClearUnit();
+            Tile oldTile = BoardManager.Instance.GetTile(oldPlayer.GridPos);
+            if (oldTile?.OccupiedUnit == oldPlayer) oldTile.ClearUnit();
+            oldPlayer.gameObject.SetActive(false);
             Destroy(oldPlayer.gameObject);
         }
 

@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 /// <summary>
 /// 그리드 계산 공용 유틸 (방향 스냅, 직선 탐색, 보드 끝 좌표)
@@ -22,17 +23,33 @@ public static class GridUtil
     /// </summary>
     public static EnemyUnit FindFirstEnemyInDir(Vector2Int start, Vector2Int dir)
     {
-        var pos = start + dir;
-        while (BoardManager.Instance.IsInBounds(pos))
-        {
-            var tile = BoardManager.Instance.GetTile(pos);
-            if (tile == null) break;
-            if (tile.IsWall) return null; // 벽에 막힘 — 그 너머 탐색 중단
-            if (tile.IsOccupied && tile.OccupiedUnit is EnemyUnit e)
-                return e;
-            pos += dir;
-        }
+        foreach (var tile in GetOpenLine(start, dir))
+            if (tile.OccupiedUnit is EnemyUnit enemy)
+                return enemy;
         return null;
+    }
+
+    /// <summary>시작 칸을 제외하고 첫 벽이나 보드 끝 앞까지 순서대로 반환한다.</summary>
+    public static IEnumerable<Tile> GetOpenLine(Vector2Int start, Vector2Int direction)
+    {
+        var board = BoardManager.Instance;
+        if (board == null || !board.IsInBounds(start) || direction == Vector2Int.zero) yield break;
+
+        for (Vector2Int pos = start + direction; board.IsInBounds(pos); pos += direction)
+        {
+            Tile tile = board.GetTile(pos);
+            if (tile == null || tile.IsWall) yield break;
+            yield return tile;
+        }
+    }
+
+    public static List<EnemyUnit> GetEnemiesInOpenLine(Vector2Int start, Vector2Int direction)
+    {
+        var enemies = new List<EnemyUnit>();
+        foreach (var tile in GetOpenLine(start, direction))
+            if (tile.OccupiedUnit is EnemyUnit enemy && enemy.IsAlive)
+                enemies.Add(enemy);
+        return enemies;
     }
 
     /// <summary>

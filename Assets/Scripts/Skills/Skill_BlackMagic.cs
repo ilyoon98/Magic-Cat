@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 /// <summary>
 /// Q — 흑마법
@@ -86,7 +85,7 @@ public class Skill_BlackMagic : SkillBase
         EffectManager.Instance?.PlayBlackMagicLine(from, to, empowered, lane);
 
         // 직선 위 모든 적 수집 후 관통 데미지
-        var targets = CollectEnemiesInLine(startGrid, dir);
+        var targets = GridUtil.GetEnemiesInOpenLine(startGrid, dir);
 
         SkillProjectile.Fire(from, to, new Color(0.4f, 0.1f, 0.7f), speed: 18f, onHit: () =>
         {
@@ -99,22 +98,4 @@ public class Skill_BlackMagic : SkillBase
         });
     }
 
-    private static List<EnemyUnit> CollectEnemiesInLine(Vector2Int start, Vector2Int dir)
-    {
-        var list = new List<EnemyUnit>();
-        Vector2Int cur = start + dir;
-        const int max  = 32;
-
-        for (int i = 0; i < max; i++)
-        {
-            Tile tile = BoardManager.Instance.GetTile(cur);
-            if (tile == null || tile.IsWall) break;
-
-            if (tile.OccupiedUnit is EnemyUnit e)
-                list.Add(e);
-
-            cur += dir;
-        }
-        return list;
-    }
 }

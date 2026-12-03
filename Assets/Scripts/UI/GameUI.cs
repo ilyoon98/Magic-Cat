@@ -83,8 +83,11 @@ public class GameUI : MonoBehaviour
 
     // 인게임 메뉴 패널
     private GameObject inGameMenuPanel;
+    private Button resumeMenuButton;
+    private int menuClosedFrame = -1;
     public static bool IsMenuOpen => Instance != null && Instance.inGameMenuPanel != null
                                   && Instance.inGameMenuPanel.activeSelf;
+    public static bool MenuClosedThisFrame => Instance != null && Instance.menuClosedFrame == Time.frameCount;
 
     private void Awake()
     {
@@ -95,6 +98,10 @@ public class GameUI : MonoBehaviour
     private void Update()
     {
         AnimateActionPips();
+
+        if (IsMenuOpen && !SettingsPanel.IsOpen && !HowToPlayPanel.IsOpen
+            && !MenuFocusOutline.IsWithin(MenuFocusOutline.Current, inGameMenuPanel))
+            MenuFocusOutline.Select(resumeMenuButton);
 
         if (bossCastPanel != null && bossCastPanel.activeSelf && bossOrbitRing != null)
         {
@@ -159,8 +166,9 @@ public class GameUI : MonoBehaviour
             new Vector2(0f, 0f), new Vector2(0f, 0f),
             new Vector2(150f, 314f), new Vector2(276f, 128f),
             new Color(0.2f, 0.5f, 0.95f));
-        endTurnButton.GetComponentInChildren<Text>().text = "턴 종료\n[Space]";
+        endTurnButton.GetComponentInChildren<Text>().text = "턴 종료\nSpace / X·□";
         endTurnButton.GetComponentInChildren<Text>().fontSize = 34;
+        endTurnButton.navigation = new Navigation { mode = Navigation.Mode.None };
         endTurnButton.onClick.AddListener(() => TurnManager.Instance?.SkipTurn());
 
         // ━━━ 우상단: 메뉴 버튼 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -170,6 +178,7 @@ public class GameUI : MonoBehaviour
             new Color(0.22f, 0.22f, 0.28f));
         menuBtn.GetComponentInChildren<Text>().text = "≡ 메뉴";
         menuBtn.GetComponentInChildren<Text>().fontSize = 31;
+        menuBtn.navigation = new Navigation { mode = Navigation.Mode.None };
         menuBtn.onClick.AddListener(OpenMenu);
 
         // ━━━ 중앙: 이벤트 알림 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -915,6 +924,7 @@ public class GameUI : MonoBehaviour
         resumeBtn.GetComponentInChildren<Text>().text = "계속하기";
         resumeBtn.GetComponentInChildren<Text>().fontSize = 29;
         resumeBtn.onClick.AddListener(CloseMenu);
+        resumeMenuButton = resumeBtn;
 
         // ── 게임 방법 버튼
         var guideBtn = MakeButton(card.transform, "HowToPlayBtn",
@@ -952,10 +962,16 @@ public class GameUI : MonoBehaviour
         titleBtn.GetComponentInChildren<Text>().fontSize = 27;
         titleBtn.onClick.AddListener(GoTitle);
 
+        MenuFocusOutline.Connect(resumeBtn, up: titleBtn, down: guideBtn, cancel: CloseMenu);
+        MenuFocusOutline.Connect(guideBtn, up: resumeBtn, down: settingsBtn, cancel: CloseMenu);
+        MenuFocusOutline.Connect(settingsBtn, up: guideBtn, down: selectBtn, cancel: CloseMenu);
+        MenuFocusOutline.Connect(selectBtn, up: settingsBtn, down: titleBtn, cancel: CloseMenu);
+        MenuFocusOutline.Connect(titleBtn, up: selectBtn, down: resumeBtn, cancel: CloseMenu);
+
         MakeText(card.transform, "MenuHint",
             new Vector2(0.1f, 0.01f), new Vector2(0.9f, 0.08f),
             Vector2.zero, Vector2.zero,
-            "Esc 키로 게임에 돌아갈 수 있습니다", 21, UITheme.MutedText, TextAnchor.MiddleCenter);
+            "Esc / B·○  ·  전투로 돌아가기", 21, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         inGameMenuPanel.SetActive(false);
     }
@@ -963,19 +979,32 @@ public class GameUI : MonoBehaviour
     // ── 메뉴 열기/닫기 ───────────────────────────────────────────────────
     public void OpenMenu()
     {
-        GameManager.Instance?.Pause();
+        var game = GameManager.Instance;
+        if (game == null || MenuClosedThisFrame || ResultScreen.BlocksGameplayInput
+            || SpecialSceneController.Instance?.IsTransitioning == true
+            || game.CurrentState is not (GameManager.GameState.PlayerTurn or GameManager.GameState.EnemyTurn))
+            return;
+        game.Pause();
         inGameMenuPanel.SetActive(true);
+        MenuFocusOutline.Select(resumeMenuButton);
     }
 
     public void CloseMenu()
     {
-        inGameMenuPanel.SetActive(false);
+        HideInGameMenu();
         GameManager.Instance?.Resume();
+    }
+
+    private void HideInGameMenu()
+    {
+        MenuFocusOutline.ClearWithin(inGameMenuPanel);
+        inGameMenuPanel.SetActive(false);
+        menuClosedFrame = Time.frameCount;
     }
 
     private void GoTitle()
     {
-        inGameMenuPanel.SetActive(false);
+        HideInGameMenu();
         // Resume() 대신 Idle로 전환 — PlayerTurn 상태로 복귀하면
         // 타이틀 화면에서도 PlayerInputController가 입력을 처리하는 버그 발생
         GameManager.Instance?.ReturnToIdle();
@@ -984,7 +1013,7 @@ public class GameUI : MonoBehaviour
 
     private void GoStageSelect()
     {
-        inGameMenuPanel.SetActive(false);
+        HideInGameMenu();
         GameManager.Instance?.ReturnToIdle();
         StageSelectScreen.Instance?.Show();
     }

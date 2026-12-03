@@ -92,16 +92,6 @@ public class FloorObject : MonoBehaviour
             transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 1.8f + visualPhase) * 2.5f);
     }
 
-    private void OnDestroy()
-    {
-        // 땅 원소 벽 제거 시 타일 IsWall 해제
-        if (Type == ObjectType.Element && Element == ElementType.Earth
-            && BoardManager.Instance != null)
-        {
-            BoardManager.Instance.GetTile(GridPos)?.SetWall(false);
-        }
-    }
-
     // ── 초기화 ────────────────────────────────────────────────────────────
     public void Init(ObjectType type, Vector2Int pos)
     {
@@ -361,7 +351,7 @@ public class FloorObject : MonoBehaviour
             if (earthWallTurnsLeft <= 0)
             {
                 Debug.Log($"[땅벽] {GridPos} 벽 소멸");
-                FloorObjectManager.Instance?.Remove(this); // OnDestroy가 SetWall(false) 호출
+                FloorObjectManager.Instance?.Remove(this);
             }
         }
     }

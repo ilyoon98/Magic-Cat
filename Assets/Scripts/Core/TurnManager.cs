@@ -36,12 +36,12 @@ public class TurnManager : MonoBehaviour
     public PlayerUnit GetPlayer() => player;
 
     /// <summary>게임 재시작 시 처리 중 상태와 턴 수를 초기화</summary>
-    public void Reset()
+    public void Reset(int completedTurns = 0)
     {
         StopAllCoroutines();
         isProcessing = false;
         CurrentPhase = TurnPhase.PlayerTurn;
-        TurnCount    = 0;
+        TurnCount    = Mathf.Max(0, completedTurns);
     }
 
     private void TickAllStatusEffects()
@@ -67,6 +67,7 @@ public class TurnManager : MonoBehaviour
         isProcessing = false;
         player.StartTurn();
         FloorObjectManager.Instance?.OnTurnStart();
+        GameManager.Instance?.RefreshCombatPressure();
         GameUI.Instance?.Refresh();
         GameUI.Instance?.ShowTurnBanner(true, TurnCount);
         player.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
@@ -82,6 +83,7 @@ public class TurnManager : MonoBehaviour
         if (isProcessing) return;
         if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
 
+        GameManager.Instance?.RefreshCombatPressure();
         GameUI.Instance?.Refresh();
 
         // 2행동 소진 → 자동 턴 종료
@@ -105,6 +107,7 @@ public class TurnManager : MonoBehaviour
     public void SkipTurn()
     {
         if (CurrentPhase != TurnPhase.PlayerTurn || isProcessing) return;
+        if (ResultScreen.BlocksGameplayInput || SpecialSceneController.Instance?.IsTransitioning == true) return;
         if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
         EndPlayerTurn();
     }

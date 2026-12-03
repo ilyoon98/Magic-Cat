@@ -412,23 +412,22 @@ public class EnemyUnit : Unit
     {
         const float stepDuration = 0.12f;
         Vector2Int prevPos = GridPos;
+        int motion = BeginBoardMotion();
         foreach (var pos in path)
         {
-            if (this == null || !gameObject.activeInHierarchy) yield break;
+            if (!OwnsBoardMotion(motion)) yield break;
 
             UpdateFacing(prevPos, pos);
 
             Vector3 startPos  = transform.position;
             Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
 
-            BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
-            GridPos = pos;
-            BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+            SetBoardPosition(pos);
 
             float elapsed = 0f;
             while (elapsed < stepDuration)
             {
-                if (this == null || !gameObject.activeInHierarchy) yield break;
+                if (!OwnsBoardMotion(motion)) yield break;
                 float t = Mathf.Clamp01(elapsed / stepDuration);
                 float eased = t * t * (3f - 2f * t);
                 Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.06f);
@@ -436,12 +435,14 @@ public class EnemyUnit : Unit
                 elapsed += Time.deltaTime;
                 yield return null;
             }
+            if (!OwnsBoardMotion(motion)) yield break;
             transform.position = targetPos;
             prevPos = pos;
 
             // 바닥 오브젝트 발동
-            FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+            ActivateLandingTile(pos);
         }
+        CompleteBoardMotion(motion);
     }
 
     // ── 체인킬 훅 — 흑마법 체인 순서 제어용 ────────────────────────────

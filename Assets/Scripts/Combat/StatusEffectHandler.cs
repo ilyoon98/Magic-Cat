@@ -13,6 +13,7 @@ using UnityEngine;
 public class StatusEffectHandler : MonoBehaviour
 {
     private Unit unit;
+    private UnitStatusDisplay statusDisplay;
 
     // 화상 (DoT)
     private int burnDamage;
@@ -27,19 +28,47 @@ public class StatusEffectHandler : MonoBehaviour
         unit = GetComponent<Unit>();
     }
 
+    private void OnEnable()
+    {
+        if (burnTurns > 0) SetStatusMarker(UnitStatusDisplay.Kind.Burn, true, animate: false);
+        if (conductive) SetStatusMarker(UnitStatusDisplay.Kind.Conductive, true, animate: false);
+        if (unit is ArchmageUnit archmage && archmage.IsStaggered)
+            SetStatusMarker(UnitStatusDisplay.Kind.Stagger, true, animate: false);
+    }
+
+    private void OnDisable() => ClearStatusVisuals();
+
+    internal (int BurnDamage, int BurnTurns, bool Conductive) CaptureMapEntryEffects() =>
+        (burnDamage, burnTurns, conductive);
+
+    internal void RestoreMapEntryEffects((int BurnDamage, int BurnTurns, bool Conductive) effects)
+    {
+        burnDamage = effects.BurnDamage;
+        burnTurns = effects.BurnTurns;
+        conductive = effects.Conductive;
+        SetStatusMarker(UnitStatusDisplay.Kind.Burn, burnTurns > 0, animate: false);
+        SetStatusMarker(UnitStatusDisplay.Kind.Conductive, conductive, animate: false);
+    }
+
     // ── 화상 ──────────────────────────────────────────────────────────────
     public void ApplyBurn(int damagePerTurn, int turns)
     {
+        int previousDamage = burnDamage;
+        int previousTurns = burnTurns;
         // 데미지·턴 모두 더 강한 쪽을 유지 — 약한 화상이 강한 화상을 덮어쓰지 않게 한다.
         burnDamage = Mathf.Max(burnDamage, damagePerTurn);
         burnTurns  = Mathf.Max(burnTurns,  turns);
+        if (burnTurns > 0 && (burnDamage != previousDamage || burnTurns != previousTurns))
+            SetStatusMarker(UnitStatusDisplay.Kind.Burn, true);
     }
 
     // ── 전도 ──────────────────────────────────────────────────────────────
     /// <summary>전도 적용 — 다음 원소 바닥 효과가 2배</summary>
     public void ApplyConductive()
     {
+        bool wasConductive = conductive;
         conductive = true;
+        if (!wasConductive) SetStatusMarker(UnitStatusDisplay.Kind.Conductive, true);
         Debug.Log($"[상태이상] {unit.name} 전도 적용");
     }
 
@@ -48,6 +77,7 @@ public class StatusEffectHandler : MonoBehaviour
     {
         if (!conductive) return false;
         conductive = false;
+        SetStatusMarker(UnitStatusDisplay.Kind.Conductive, false);
         Debug.Log($"[상태이상] {unit.name} 전도 소비 (2배 효과)");
         return true;
     }
@@ -62,8 +92,36 @@ public class StatusEffectHandler : MonoBehaviour
             Debug.Log($"[화상] {unit.name} {burnDamage} 화상 데미지, 남은 턴: {burnTurns}");
 
             // 만료 — 다음에 걸리는 화상이 이전 데미지를 물려받지 않도록 초기화
-            if (burnTurns == 0) burnDamage = 0;
+            if (burnTurns == 0)
+            {
+                burnDamage = 0;
+                SetStatusMarker(UnitStatusDisplay.Kind.Burn, false);
+            }
         }
+    }
+
+    internal void SetStaggerMarker(bool active) => SetStatusMarker(UnitStatusDisplay.Kind.Stagger, active);
+
+    internal void ClearStatusVisuals()
+    {
+        if (statusDisplay != null) statusDisplay.gameObject.SetActive(false);
+    }
+
+    private void SetStatusMarker(UnitStatusDisplay.Kind kind, bool active, bool animate = true)
+    {
+        if (unit == null || !unit.IsAlive || !isActiveAndEnabled) return;
+        if (statusDisplay == null)
+        {
+            if (!active) return;
+            var root = new GameObject("StatusMarkers");
+            root.transform.SetParent(transform, false);
+            root.transform.localPosition = new Vector3(0f, -0.355f, 0f);
+            statusDisplay = root.AddComponent<UnitStatusDisplay>();
+        }
+
+        if (active && !statusDisplay.gameObject.activeSelf)
+            statusDisplay.gameObject.SetActive(true);
+        statusDisplay.SetStatus(kind, active, animate);
     }
 
     public bool HasAnyEffect() => burnTurns > 0 || conductive;

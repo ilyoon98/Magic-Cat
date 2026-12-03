@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -35,20 +36,11 @@ public class Skill_WhiteMagic : SkillBase
 
         // 1. 강화 여부 확인
         bool empowered = bw.WhiteEmpowered;
-        int  armLen    = empowered ? 2 : 1; // 일반: 1칸(총 5), 강화: 2칸(총 9)
 
         // 2. targetPos 중심 +자 설치 (벽·범위 밖·기존 오브젝트 칸은 건너뜀)
         int placed = 0;
-
-        // 중심
-        PlaceIfValid(targetPos, ref placed, empowered);
-
-        // 4방향 × armLen칸
-        foreach (var dir in CardinalDirs)
-        {
-            for (int step = 1; step <= armLen; step++)
-                PlaceIfValid(targetPos + dir * step, ref placed, empowered);
-        }
+        foreach (var tile in GetPlacementTiles(targetPos, empowered))
+            Place(tile, ref placed, empowered);
 
         if (placed == 0)
         {
@@ -76,14 +68,29 @@ public class Skill_WhiteMagic : SkillBase
         return true;
     }
 
-    private static void PlaceIfValid(Vector2Int pos, ref int placed, bool empowered)
+    public static IEnumerable<Tile> GetPlacementTiles(Vector2Int center, bool empowered)
+    {
+        Tile primary = GetPlacementTile(center);
+        if (primary != null) yield return primary;
+
+        int armLen = empowered ? 2 : 1;
+        foreach (var dir in CardinalDirs)
+        for (int step = 1; step <= armLen; step++)
+        {
+            Tile tile = GetPlacementTile(center + dir * step);
+            if (tile != null) yield return tile;
+        }
+    }
+
+    private static Tile GetPlacementTile(Vector2Int pos)
     {
         Tile tile = BoardManager.Instance.GetTile(pos);
-        if (tile == null || tile.IsWall) return;
+        return tile != null && !tile.IsWall && FloorObjectManager.Instance?.GetAt(pos) == null ? tile : null;
+    }
 
-        // 기존 바닥 오브젝트가 있으면 덮어쓰지 않음 (함정 등 보존)
-        if (FloorObjectManager.Instance?.GetAt(pos) != null) return;
-
+    private static void Place(Tile tile, ref int placed, bool empowered)
+    {
+        Vector2Int pos = tile.GridPos;
         FloorObject holy = FloorObjectManager.Instance?.Spawn(FloorObject.ObjectType.HolyGround, pos);
         if (holy == null) return;   // 매니저 부재·스폰 실패 — 설치 수에 포함하지 않음
         EffectManager.Instance?.PlayHolyGroundPlacement(

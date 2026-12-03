@@ -13,6 +13,52 @@ public abstract class PlayerUnit : Unit
     protected SkillBase skill2;
     private int visualStage = 1;
 
+    /// <summary>첫 턴 자동 갱신 직전의 자원으로, 재도전에서 새 플레이어에게 적용한다.</summary>
+    internal sealed class MapEntryResources
+    {
+        private readonly System.Type playerType;
+        private readonly (int Current, int Maximum) health;
+        private readonly (int Q, int E) skillCooldowns;
+        private readonly (int BurnDamage, int BurnTurns, bool Conductive) effects;
+        private readonly ElementalPlayerUnit.Element element;
+        private readonly (int Fire, int Earth, int Wood, int Water) elementCooldowns;
+        private readonly (BlackWhitePlayerUnit.Mode Mode, float Gauge) balance;
+        private readonly (int Charges, int RechargeTurns) teleport;
+
+        internal MapEntryResources(PlayerUnit player)
+        {
+            playerType = player.GetType();
+            health = (player.currentHp, player.maxHp);
+            skillCooldowns = (player.skill1?.currentCooldown ?? 0, player.skill2?.currentCooldown ?? 0);
+            effects = player.GetComponent<StatusEffectHandler>()?.CaptureMapEntryEffects() ?? default;
+            if (player is ElementalPlayerUnit elemental) element = elemental.CurrentElement;
+            if (player.skill1 is Skill_ElementPlace placement) elementCooldowns = placement.CaptureMapEntryCooldowns();
+            if (player is BlackWhitePlayerUnit blackWhite) balance = (blackWhite.CurrentMode, blackWhite.Gauge);
+            if (player.skill1 is Skill_Teleport blink) teleport = blink.CaptureMapEntryCharges();
+        }
+
+        internal void ApplyTo(PlayerUnit player)
+        {
+            if (player.GetType() != playerType)
+                throw new System.ArgumentException("Map entry resources belong to a different player class.", nameof(player));
+
+            player.maxHp = health.Maximum;
+            player.currentHp = health.Current;
+            player.skill1?.RestoreMapEntryCooldown(skillCooldowns.Q);
+            player.skill2?.RestoreMapEntryCooldown(skillCooldowns.E);
+            if (player is ElementalPlayerUnit elemental) elemental.RestoreMapEntryElement(element);
+            if (player.skill1 is Skill_ElementPlace placement) placement.RestoreMapEntryCooldowns(elementCooldowns);
+            if (player is BlackWhitePlayerUnit blackWhite) blackWhite.RestoreMapEntryBalance(balance.Mode, balance.Gauge);
+            if (player.skill1 is Skill_Teleport blink) blink.RestoreMapEntryCharges(teleport);
+            player.GetComponent<StatusEffectHandler>()?.RestoreMapEntryEffects(effects);
+            player.RefreshBoardSprite();
+        }
+    }
+
+    internal MapEntryResources CaptureMapEntryResources() => new MapEntryResources(this);
+
+    internal void RestoreMapEntryResources(MapEntryResources resources) => resources.ApplyTo(this);
+
     // ── 턴 행동 추적 ─────────────────────────────────────────────────────
     protected bool hasMovedThisTurn     = false;
     protected bool hasAttackedThisTurn  = false;
@@ -130,7 +176,17 @@ public abstract class PlayerUnit : Unit
 
     private void PresentSkillUse(SkillBase skill, int skillIndex)
     {
-        AudioManager.Instance?.PlaySFX(skillIndex == 1 ? "SFX_Skill_Q" : "SFX_Skill_E");
+        string cue = skill switch
+        {
+            Skill_ElementPlace when this is ElementalPlayerUnit elemental => $"SFX_Cast_{elemental.CurrentElement}",
+            Skill_ElementChange when this is ElementalPlayerUnit elemental => $"SFX_Attune_{elemental.CurrentElement}",
+            Skill_BlackMagic => "SFX_Cast_BlackMagic",
+            Skill_WhiteMagic => "SFX_Cast_WhiteMagic",
+            Skill_Teleport => "SFX_Cast_Teleport",
+            Skill_ArcaneBlast => "SFX_Cast_ArcaneBlast",
+            _ => skillIndex == 1 ? "SFX_Skill_Q" : "SFX_Skill_E"
+        };
+        AudioManager.Instance?.PlaySFX(cue);
         GameUI.Instance?.ShowSkillCast(skill.skillName, skillIndex);
         EffectManager.Instance?.PlaySkillCast(transform.position, skillIndex);
     }

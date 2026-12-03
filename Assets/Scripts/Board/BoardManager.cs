@@ -12,6 +12,9 @@ public class BoardManager : MonoBehaviour
 
     public int Width  => width;
     public int Height => height;
+    internal int LayoutVersion { get; private set; }
+
+    internal void NotifyLayoutChanged() => LayoutVersion++;
 
     [Header("Prefabs")]
     [SerializeField] private GameObject tilePrefab;
@@ -50,6 +53,7 @@ public class BoardManager : MonoBehaviour
         }
 
         CenterCamera();
+        NotifyLayoutChanged();
         Debug.Log($"[BoardManager] {width}x{height} 보드 생성 완료");
     }
 

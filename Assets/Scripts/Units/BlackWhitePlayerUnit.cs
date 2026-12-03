@@ -28,6 +28,12 @@ public class BlackWhitePlayerUnit : PlayerUnit
     /// <summary>0 = 완전 흑 (BlackEmpowered), 100 = 완전 백 (WhiteEmpowered), 초기 50</summary>
     public float Gauge { get; private set; } = 50f;
 
+    internal void RestoreMapEntryBalance(Mode mode, float gauge)
+    {
+        CurrentMode = mode;
+        Gauge = gauge;
+    }
+
     /// <summary>스킬·평타 1회당 게이지 이동량. 중립(50)에서 양 끝까지 2회가 걸린다.</summary>
     public const float GaugeStep = 25f;
 

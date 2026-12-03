@@ -50,12 +50,11 @@ public class GoblinUnit : EnemyUnit
         // 이동하는 겹침 버그를 막기 위해, 논리 위치를 먼저 최종 목적지로 확정한다.
         Vector2Int originalPos = GridPos;               // 방향 계산을 위해 저장
         Vector2Int dest = path[path.Count - 1];
-        BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
-        GridPos = dest;
-        BoardManager.Instance.GetTile(dest)?.SetUnit(this);
+        int motion = BeginBoardMotion();
+        SetBoardPosition(dest);
 
         // ── 시각적 이동 코루틴 ─────────────────────────────────────────
-        StartCoroutine(VisualMoveAlongPath(path, originalPos));
+        StartCoroutine(VisualMoveAlongPath(motion, path, originalPos));
     }
 
     // ── 최대 N칸 이동 경로 계산 (타일 상태 부작용 없음) ─────────────────
@@ -99,13 +98,13 @@ public class GoblinUnit : EnemyUnit
     // 논리 위치(GridPos)와 타일 점유는 ExecuteTurn에서 이미 확정됨.
     // 이 코루틴은 transform.position만 부드럽게 이동시키며, 방향도 갱신한다.
 
-    private IEnumerator VisualMoveAlongPath(List<Vector2Int> path, Vector2Int startGridPos)
+    private IEnumerator VisualMoveAlongPath(int motion, List<Vector2Int> path, Vector2Int startGridPos)
     {
         const float stepDuration = 0.12f;
         Vector2Int prevPos = startGridPos;
         foreach (var pos in path)
         {
-            if (this == null || !gameObject.activeInHierarchy) yield break;
+            if (!OwnsBoardMotion(motion)) yield break;
 
             UpdateFacing(prevPos, pos);
 
@@ -117,7 +116,7 @@ public class GoblinUnit : EnemyUnit
             float elapsed = 0f;
             while (elapsed < stepDuration)
             {
-                if (this == null || !gameObject.activeInHierarchy) yield break;
+                if (!OwnsBoardMotion(motion)) yield break;
                 float t = Mathf.Clamp01(elapsed / stepDuration);
                 float eased = t * t * (3f - 2f * t);
                 transform.position = Vector3.Lerp(startPos, targetPos, eased)
@@ -125,11 +124,12 @@ public class GoblinUnit : EnemyUnit
                 elapsed += Time.deltaTime;
                 yield return null;
             }
+            if (!OwnsBoardMotion(motion)) yield break;
             transform.position = targetPos;
             prevPos = pos;
         }
 
         // 최종 위치(이미 GridPos에 확정됨)에서 바닥 오브젝트 발동
-        FloorObjectManager.Instance?.OnUnitEnterTile(this, GridPos);
+        if (CompleteBoardMotion(motion)) ActivateLandingTile(prevPos);
     }
 }

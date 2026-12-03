@@ -163,10 +163,11 @@ public class CentaurusUnit : EnemyUnit
         bool        finalHitPlayer = hitPlayer;
         FloorObject finalWaterObj  = waterObj;
         PlayerUnit  capturedPlayer = player;
+        Vector2Int  targetedTile   = player.GridPos;
 
-        StartCoroutine(ChargeCoroutine(chargePath, () =>
+        StartCoroutine(ChargeCoroutine(BeginBoardMotion(), chargePath, () =>
         {
-            if (finalHitPlayer && capturedPlayer != null && capturedPlayer.IsAlive)
+            if (finalHitPlayer && capturedPlayer != null && capturedPlayer.IsAlive && capturedPlayer.GridPos == targetedTile)
             {
                 // 돌진은 Attack()을 우회하므로 여기서 직접 킬러 이름 기록
                 GameManager.LastKillerName = gameObject.name.Replace(" ", "");
@@ -175,42 +176,41 @@ public class CentaurusUnit : EnemyUnit
                 EffectManager.Instance?.PlayExplosion(capturedPlayer.transform.position);
                 GameUI.Instance?.ShowNotify($"💥 {name} 돌진 충돌! -{attackDamage}", 1.2f);
             }
-            if (finalWaterObj != null)
-                finalWaterObj.TryActivate(this);
+            if (finalWaterObj != null && FloorObjectManager.Instance?.GetAt(GridPos) == finalWaterObj)
+                ActivateLandingTile(finalWaterObj.GridPos);
         }));
 
         chargeDir = Vector2Int.zero;
     }
 
-    private IEnumerator ChargeCoroutine(List<Vector2Int> path, System.Action onComplete)
+    private IEnumerator ChargeCoroutine(int motion, List<Vector2Int> path, System.Action onComplete)
     {
         const float stepDuration = 0.065f;
         Vector2Int prevPos = GridPos;
         foreach (var pos in path)
         {
-            if (this == null || !gameObject.activeInHierarchy) yield break;
+            if (!OwnsBoardMotion(motion)) yield break;
 
             UpdateFacing(prevPos, pos);
 
             Vector3 startPos  = transform.position;
             Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
 
-            BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
-            GridPos = pos;
-            BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+            SetBoardPosition(pos);
 
             float elapsed = 0f;
             while (elapsed < stepDuration)
             {
-                if (this == null || !gameObject.activeInHierarchy) yield break;
+                if (!OwnsBoardMotion(motion)) yield break;
                 transform.position = Vector3.Lerp(startPos, targetPos, elapsed / stepDuration);
                 elapsed += Time.deltaTime;
                 yield return null;
             }
+            if (!OwnsBoardMotion(motion)) yield break;
             transform.position = targetPos;
             prevPos = pos;
         }
-        onComplete?.Invoke();
+        if (CompleteBoardMotion(motion)) onComplete?.Invoke();
     }
 
     // ── 예고 하이라이트 관리 ─────────────────────────────────────────────

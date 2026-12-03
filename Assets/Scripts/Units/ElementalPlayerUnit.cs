@@ -11,7 +11,7 @@ using UnityEngine;
 /// [원소 포설 효과] — 유닛이 밟는 순간 발동 후 사라짐
 ///   불  → 화상(DoT 2턴)
 ///   땅  → 스턴(1턴 이동 불가)
-///   나무 → 속박(2턴 이동 불가)
+///   나무 → 전도(다음 원소 바닥 효과 2배)
 ///   물  → 전도(다음 원소 효과 2배)
 /// </summary>
 public class ElementalPlayerUnit : PlayerUnit
@@ -19,6 +19,8 @@ public class ElementalPlayerUnit : PlayerUnit
     public enum Element { Fire, Earth, Wood, Water }
 
     public Element CurrentElement { get; private set; } = Element.Fire;
+
+    internal void RestoreMapEntryElement(Element element) => CurrentElement = element;
 
     // 투사체 색상 — 원소별
     protected override Color AttackColor => CurrentElement switch
