@@ -1004,27 +1004,30 @@ public class PlayerInputController : MonoBehaviour
 
     private void UpdateTargetPreview(SkillBase skill, Vector2Int target, bool layoutChanged)
     {
+        bool teleport = skill is Skill_Teleport;
+        var landingHighlight = teleport ? Tile.HighlightType.TeleportLanding : Tile.HighlightType.Move;
         if (layoutChanged)
         {
             ClearSkillPreview();
-            if (skill is not Skill_ElementPlace) ShowTargetRange(skill);
+            if (skill is not Skill_ElementPlace) ShowTargetRange(skill, landingHighlight);
         }
         if (!layoutChanged && target == lastPreviewTarget) return;
 
         var board = BoardManager.Instance;
         board.GetTile(lastPreviewTarget)?.SetHighlight(targetRangeTiles.Contains(lastPreviewTarget)
-            ? Tile.HighlightType.Move : Tile.HighlightType.None);
+            ? landingHighlight : Tile.HighlightType.None);
         lastPreviewTarget = target;
 
         Tile tile = board.GetTile(target);
         if (tile == null) return;
 
         bool valid = skill.GetTargetError(player, tile) == null;
-        tile.SetHighlight(valid ? Tile.HighlightType.Selected : Tile.HighlightType.InvalidTarget);
+        var selectedHighlight = teleport ? Tile.HighlightType.TeleportTarget : Tile.HighlightType.Selected;
+        tile.SetHighlight(valid ? selectedHighlight : Tile.HighlightType.InvalidTarget);
         tile.ApplyHighlightImmediately();
     }
 
-    private void ShowTargetRange(SkillBase skill)
+    private void ShowTargetRange(SkillBase skill, Tile.HighlightType highlight)
     {
         var board = BoardManager.Instance;
         for (int x = 0; x < board.Width; x++)
@@ -1033,7 +1036,7 @@ public class PlayerInputController : MonoBehaviour
             var pos = new Vector2Int(x, y);
             Tile tile = board.GetTile(pos);
             if (tile == null || skill.GetTargetError(player, tile) != null) continue;
-            tile.SetHighlight(Tile.HighlightType.Move);
+            tile.SetHighlight(highlight);
             targetRangeTiles.Add(pos);
         }
     }

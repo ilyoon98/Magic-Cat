@@ -72,11 +72,13 @@ public class GameUI : MonoBehaviour
     private Coroutine screenFlashRoutine;
 
     // 보드 타일 호버 정보 — 전투 화면을 가리지 않도록 커서 주변에만 잠시 표시한다.
+    private Canvas hudCanvas;
     private RectTransform canvasRect;
     private GameObject tileInfoPanel;
     private RectTransform tileInfoRect;
     private Text tileInfoTitle;
     private Text tileInfoBody;
+    private Vector2 tileInfoScreenPosition;
 
     // 인게임 메뉴 패널
     private GameObject inGameMenuPanel;
@@ -133,6 +135,7 @@ public class GameUI : MonoBehaviour
 
     public void Build(Canvas canvas)
     {
+        hudCanvas = canvas;
         canvasRect = canvas.transform as RectTransform;
         BuildScreenFlash(canvas.transform);
 
@@ -638,23 +641,63 @@ public class GameUI : MonoBehaviour
 
         tileInfoTitle.text = title;
         tileInfoBody.text = body ?? "";
-
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            canvasRect, screenPosition, null, out Vector2 localPoint);
-
-        const float gap = 24f;
-        Vector2 size = tileInfoRect.sizeDelta;
-        float halfWidth = canvasRect.rect.width * 0.5f;
-        float halfHeight = canvasRect.rect.height * 0.5f;
-        float x = localPoint.x + gap;
-        if (x + size.x > halfWidth - 18f)
-            x = localPoint.x - size.x - gap;
-        float y = Mathf.Clamp(localPoint.y - gap,
-            -halfHeight + size.y + 18f, halfHeight - 18f);
-        tileInfoRect.anchoredPosition = new Vector2(x, y);
-
+        tileInfoScreenPosition = screenPosition;
         tileInfoPanel.SetActive(true);
         tileInfoPanel.transform.SetAsLastSibling();
+        PositionTileInfo();
+    }
+
+    private void LateUpdate()
+    {
+        if (tileInfoPanel != null && tileInfoPanel.activeSelf)
+            PositionTileInfo();
+    }
+
+    private void PositionTileInfo()
+    {
+        Camera camera = hudCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : hudCanvas.worldCamera;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            canvasRect, tileInfoScreenPosition, camera, out Vector2 anchor)) return;
+
+        const float pointerGap = 24f;
+        const float edgeGap = 18f;
+        const float panelGap = 12f;
+        Vector2 size = tileInfoRect.rect.size;
+        Rect bounds = canvasRect.rect;
+        Vector2 center = bounds.center;
+        float minX = bounds.xMin + edgeGap;
+        float maxX = Mathf.Max(minX, bounds.xMax - edgeGap - size.x);
+        float maxY = bounds.yMax - edgeGap;
+        float minY = Mathf.Min(maxY, bounds.yMin + edgeGap + size.y);
+        float x = anchor.x + pointerGap;
+        if (x > maxX) x = anchor.x - pointerGap - size.x;
+        x = Mathf.Clamp(x, minX, maxX);
+        float y = Mathf.Clamp(anchor.y - pointerGap, minY, maxY);
+
+        if (bossCastPanel != null && bossCastPanel.activeSelf)
+        {
+            var bossRect = (RectTransform)bossCastPanel.transform;
+            Vector2 bossMin = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.min));
+            Vector2 bossMax = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.max));
+            var reserved = Rect.MinMaxRect(bossMin.x - panelGap, bossMin.y - panelGap,
+                bossMax.x + panelGap, bossMax.y + panelGap);
+            if (new Rect(x, y - size.y, size.x, size.y).Overlaps(reserved))
+            {
+                // 카운트다운 아래 오른쪽 여백을 써서 툴팁이 보드 쪽으로 퍼지지 않게 한다.
+                if (reserved.yMin >= minY)
+                {
+                    x = Mathf.Clamp(Mathf.Max(x, bossMax.x - size.x), minX, maxX);
+                    y = reserved.yMin;
+                }
+                else if (reserved.xMin - size.x >= minX) x = reserved.xMin - size.x;
+                else if (reserved.yMax + size.y <= maxY) y = reserved.yMax + size.y;
+                else if (reserved.xMax <= maxX) x = reserved.xMax;
+                else if (tileInfoPanel.transform.GetSiblingIndex() > bossRect.GetSiblingIndex())
+                    tileInfoPanel.transform.SetSiblingIndex(bossRect.GetSiblingIndex());
+            }
+        }
+
+        tileInfoRect.anchoredPosition = new Vector2(x, y) - center;
     }
 
     public void HideTileInfo()
