@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum EnemyAttackVisual
+{
+    Generic, GoblinSlash, OrcCleave, BriarLash, SlimeLunge, SmallSlimePounce, EyeballRay,
+    ShadowClaw, MartenArc, StarMothPrism, OwlPulse, DoppelgangerBeam, GolemQuake,
+    CentaurusCharge, ArchmageRitual
+}
+
+internal interface IEnemyPresentationEffects
+{
+    void PlayEnemyAttackVisual(EnemyAttackVisual visual, Vector3 from, Vector3 to);
+    void PlayEnemyMoveVisual(EnemyAttackVisual visual, Vector3 from, Vector3 to);
+    void PlayEnemySpawnVisual(EnemyAttackVisual visual, Vector3 position);
+}
+
+internal readonly struct AttackMotion
+{
+    internal readonly float Width, Height, Tilt, Duration, Windup;
+
+    internal AttackMotion(float width, float height, float tilt, float duration, float windup)
+    {
+        Width = width;
+        Height = height;
+        Tilt = tilt;
+        Duration = duration;
+        Windup = windup;
+    }
+}
+
+internal sealed class UnitMotionProfile
+{
+    internal static UnitMotionProfile Default { get; } = new();
+    internal readonly (float Time, float Arc, bool EffectOnLanding) Move;
+    internal readonly (float Scale, float Time, float Lift, float Tilt, float Wobble) Spawn;
+    private readonly AttackMotion attack;
+
+    internal UnitMotionProfile(AttackMotion attack = default,
+        (float Time, float Arc, bool EffectOnLanding)? move = null,
+        (float Scale, float Time, float Lift, float Tilt, float Wobble)? spawn = null)
+    {
+        this.attack = attack;
+        Move = move ?? (0.15f, 0.075f, false);
+        Spawn = spawn ?? (0.56f, 0.26f, 0f, 0f, 0f);
+    }
+
+    internal AttackMotion GetAttack(bool heavy) => attack.Duration > 0f ? attack : heavy
+        ? new AttackMotion(0.16f, -0.12f, 7f, 0.24f, 0.16f)
+        : new AttackMotion(0.10f, -0.07f, 4f, 0.18f, 0.12f);
+}
+
+/// <summary>몬스터가 생성될 때 AI 유형과 전투 표현을 한 번 연결한다.</summary>
+internal sealed class EnemyArchetype
+{
+    private static readonly EnemyArchetype Default = new(Use<EnemyUnit>, EnemyAttackVisual.Generic,
+        UnitMotionProfile.Default, new Color(1f, 0.58f, 0.33f));
+
+    private static readonly Dictionary<int, EnemyArchetype> ByIndex = new()
+    {
+        [1] = Make<GoblinUnit>(EnemyAttackVisual.GoblinSlash, new Color(1f, 0.61f, 0.22f),
+            new AttackMotion(0.18f, -0.14f, 20f, 0.19f, 0.18f),
+            move: (0.12f, 0.13f, false), spawn: (0.42f, 0.24f, 0.18f, -8f, 0f)),
+        [2] = Make<EnemyUnit>(EnemyAttackVisual.OrcCleave, new Color(1f, 0.40f, 0.21f),
+            new AttackMotion(0.25f, -0.13f, 32f, 0.29f, 0.28f)),
+        [3] = Make<CentaurusUnit>(EnemyAttackVisual.CentaurusCharge, new Color(1f, 0.70f, 0.21f),
+            new AttackMotion(0.28f, -0.10f, 14f, 0.26f, 0.22f),
+            spawn: (0.50f, 0.34f, 0.18f, -6f, 0f)),
+        [4] = Make<SlimeUnit>(EnemyAttackVisual.SlimeLunge, new Color(0.30f, 0.84f, 1f),
+            new AttackMotion(0.35f, -0.26f, 5f, 0.24f, 0.26f)),
+        [5] = Make<SmallSlimeUnit>(EnemyAttackVisual.SmallSlimePounce, new Color(0.55f, 0.95f, 1f),
+            new AttackMotion(-0.16f, 0.36f, 8f, 0.18f, 0.24f)),
+        [6] = Make<GolemUnit>(EnemyAttackVisual.GolemQuake, new Color(1f, 0.66f, 0.28f),
+            new AttackMotion(0.32f, -0.31f, 9f, 0.32f, 0.34f),
+            move: (0.22f, 0.025f, true), spawn: (1.18f, 0.38f, 0.30f, 0f, 0f)),
+        [7] = Make<EyeballUnit>(EnemyAttackVisual.EyeballRay, new Color(1f, 0.74f, 0.32f),
+            new AttackMotion(-0.15f, 0.21f, 3f, 0.24f, 0.25f)),
+        [8] = Make<ShadowHandUnit>(EnemyAttackVisual.ShadowClaw, new Color(0.80f, 0.40f, 1f),
+            new AttackMotion(-0.15f, 0.28f, 24f, 0.24f, 0.27f),
+            move: (0.10f, 0.01f, false), spawn: (0.68f, 0.30f, -0.22f, 0f, 0f)),
+        [9] = Make<StarMothUnit>(EnemyAttackVisual.StarMothPrism, new Color(0.54f, 1f, 0.91f),
+            new AttackMotion(0.34f, 0.06f, 7f, 0.25f, 0.17f),
+            move: (0.11f, 0.17f, false), spawn: (0.72f, 0.34f, 0.34f, 10f, 0f)),
+        [10] = Make<DoppelgangerUnit>(EnemyAttackVisual.DoppelgangerBeam, new Color(0.71f, 0.44f, 1f),
+            new AttackMotion(-0.12f, 0.24f, 18f, 0.29f, 0.24f),
+            spawn: (0.34f, 0.36f, -0.08f, 0f, 0.24f)),
+        [11] = Make<ArchmageUnit>(EnemyAttackVisual.ArchmageRitual, new Color(0.82f, 0.49f, 1f),
+            new AttackMotion(0.17f, 0.24f, 14f, 0.40f, 0.32f),
+            spawn: (0.62f, 0.48f, 0.12f, 14f, 0f)),
+        [12] = Make<EnemyUnit>(EnemyAttackVisual.MartenArc, new Color(0.90f, 0.63f, 1f),
+            new AttackMotion(0.22f, -0.06f, 25f, 0.21f, 0.17f)),
+        [13] = Make<EnemyUnit>(EnemyAttackVisual.BriarLash, new Color(0.68f, 0.92f, 0.36f),
+            new AttackMotion(-0.14f, 0.23f, 25f, 0.25f, 0.29f)),
+        [14] = Make<EnemyUnit>(EnemyAttackVisual.OwlPulse, new Color(0.53f, 0.87f, 1f),
+            new AttackMotion(0.30f, 0.12f, 5f, 0.29f, 0.20f)),
+    };
+
+    internal readonly Func<GameObject, EnemyUnit> Create;
+    internal readonly EnemyAttackVisual Visual;
+    internal readonly UnitMotionProfile Motion;
+    internal readonly Color Accent;
+
+    private EnemyArchetype(Func<GameObject, EnemyUnit> create, EnemyAttackVisual visual,
+        UnitMotionProfile motion, Color accent)
+    {
+        Create = create;
+        Visual = visual;
+        Motion = motion;
+        Accent = accent;
+    }
+
+    internal static EnemyArchetype Find(int index) => ByIndex.TryGetValue(index, out var archetype) ? archetype : Default;
+
+    private static EnemyUnit Use<T>(GameObject owner) where T : EnemyUnit =>
+        owner.TryGetComponent<T>(out var existing) ? existing : owner.AddComponent<T>();
+
+    private static EnemyArchetype Make<T>(EnemyAttackVisual visual, Color accent, AttackMotion attack,
+        (float Time, float Arc, bool EffectOnLanding)? move = null,
+        (float Scale, float Time, float Lift, float Tilt, float Wobble)? spawn = null) where T : EnemyUnit =>
+        new(Use<T>, visual, new UnitMotionProfile(attack, move, spawn), accent);
+}

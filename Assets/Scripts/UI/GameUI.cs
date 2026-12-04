@@ -15,20 +15,24 @@ public class GameUI : MonoBehaviour
 {
     public static GameUI Instance { get; private set; }
 
-    private Text   turnText;
+    private TurnDisplay turnDisplay;
     private Text   actionAttackText;
     private Text   actionMoveText;
     private Text   actionSkillText;
     private Button endTurnButton;
+    private Text endTurnLabel;
     private Text   actionCountText;
-    private Text   actionPromptText;
+    internal enum ActionAim { None, Attack, Skill }
+    private ActionAim actionAim;
+    private readonly Image[] actionIcons = new Image[3];
+    private readonly AtlasUI.Shape[] actionShapes = { AtlasUI.Shape.Move, AtlasUI.Shape.Attack, AtlasUI.Shape.Spell };
+    internal Vector2Int? OpeningPracticeCell { get; private set; }
     private readonly Image[] actionPips = new Image[2];
     private readonly float[] actionPipFeedback = new float[2];
     private int displayedRemainingActions = -1;
     private PlayerUnit actionPanelPlayer;
     private Text   notifyText;
     private GameObject notifyPanel;
-    private RectTransform notifyRect;
     private CanvasGroup notifyGroup;
     private float  notifyTimer;
     private readonly List<NotifyEntry> notifyHistory = new List<NotifyEntry>();
@@ -61,16 +65,9 @@ public class GameUI : MonoBehaviour
     private Text bossCastCountText;
     private Text bossCastTitleText;
     private Text bossCastStatusText;
-    private Image[] bossCastPips;
     private int bossCastTurnsLeft;
+    private string bossCastInstruction;
 
-    // 짧은 전환/스킬 피드백
-    private GameObject turnBanner;
-    private RectTransform turnBannerRect;
-    private CanvasGroup turnBannerGroup;
-    private Image turnBannerImage;
-    private Text turnBannerText;
-    private Coroutine turnBannerRoutine;
     private Image screenFlash;
     private Coroutine screenFlashRoutine;
 
@@ -123,9 +120,6 @@ public class GameUI : MonoBehaviour
                     : 1f;
                 notifyGroup.alpha = Mathf.MoveTowards(
                     notifyGroup.alpha, targetAlpha, Time.unscaledDeltaTime * 9f);
-                if (notifyRect != null)
-                    notifyRect.anchoredPosition = Vector2.Lerp(
-                        new Vector2(0f, -96f), new Vector2(0f, -108f), notifyGroup.alpha);
             }
 
             if (notifyTimer <= 0f)
@@ -154,20 +148,19 @@ public class GameUI : MonoBehaviour
         var portraitPanel = portraitPanelGo.AddComponent<PortraitPanel>();
         portraitPanel.Build(canvas.transform, topPanel.transform);
 
-        // 턴 표시 (상단 바 우측 58%)
-        turnText = MakeText(topPanel.transform, "TurnText",
-            new Vector2(0.42f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
-            "플레이어 턴", 38, Color.white, TextAnchor.MiddleCenter);
+        turnDisplay = topPanel.gameObject.AddComponent<TurnDisplay>();
+        turnDisplay.Build(topPanel.transform, canvasRect);
 
         BuildActionPanel(canvas.transform);
 
         // ━━━ 좌측 하단: 턴 종료 버튼 (SkillBar 위) ━━━━━━━━━━━━━━━━━━━━━━━━━
         endTurnButton = MakeButton(canvas.transform, "EndTurnBtn",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(150f, 314f), new Vector2(276f, 128f),
+            new Vector2(150f, 309f), new Vector2(254f, 98f),
             new Color(0.2f, 0.5f, 0.95f));
-        endTurnButton.GetComponentInChildren<Text>().text = "턴 종료\nSpace / X·□";
-        endTurnButton.GetComponentInChildren<Text>().fontSize = 34;
+        endTurnLabel = endTurnButton.GetComponentInChildren<Text>();
+        SetEndTurnInput(false);
+        endTurnLabel.fontSize = 28;
         endTurnButton.navigation = new Navigation { mode = Navigation.Mode.None };
         endTurnButton.onClick.AddListener(() => TurnManager.Instance?.SkipTurn());
 
@@ -183,96 +176,143 @@ public class GameUI : MonoBehaviour
 
         // ━━━ 중앙: 이벤트 알림 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var notifyPanelImage = MakePanel(canvas.transform, "NotifyPanel",
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -162f), new Vector2(720f, 118f),
-            new Color(0.04f, 0.05f, 0.10f, 0.94f));
-        MakeHudAccent(notifyPanelImage.transform, "NotifyAccent", new Color(1f, 0.64f, 0.24f));
+            new Vector2(0.42f, 1f), new Vector2(0.83f, 1f),
+            new Vector2(0f, -80f), new Vector2(0f, 30f), Color.clear);
         notifyPanel = notifyPanelImage.gameObject;
-        notifyRect = notifyPanelImage.rectTransform;
         notifyGroup = notifyPanel.AddComponent<CanvasGroup>();
         notifyGroup.interactable = false;
         notifyGroup.blocksRaycasts = false;
         notifyGroup.alpha = 0f;
         notifyText = MakeText(notifyPanel.transform, "NotifyText",
-            Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-76f, -18f),
-            "", 25, new Color(1f, 0.82f, 0.56f), TextAnchor.MiddleLeft);
+            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            "", 24, new Color(1f, 0.84f, 0.62f), TextAnchor.MiddleCenter);
+        notifyText.resizeTextForBestFit = true;
+        notifyText.resizeTextMinSize = 18;
+        notifyText.resizeTextMaxSize = 24;
+        notifyText.font = UITheme.StrongFont;
         notifyPanel.SetActive(false);
 
         BuildBossCastIndicator(canvas.transform);
 
         BuildEnemyTracker(canvas.transform);
 
-        BuildTurnBanner(canvas.transform);
-
         BuildTileInspector(canvas.transform);
 
         // ━━━ 인게임 메뉴 패널 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         BuildInGameMenu(canvas.transform);
+        ElementPicker.Build(canvas.transform);
+    }
+
+    internal void SetEndTurnInput(bool gamepad)
+    {
+        if (endTurnLabel != null)
+            endTurnLabel.text = gamepad ? "턴 넘기기\n패드 왼쪽 버튼" : "턴 넘기기\nSpace";
     }
 
     private void BuildActionPanel(Transform canvasRoot)
     {
         var panel = MakePanel(canvasRoot, "ActionPanel",
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 66f), new Vector2(460f, 108f),
-            new Color(0.015f, 0.035f, 0.065f, 0.92f));
+            new Vector2(0f, 66f), new Vector2(536f, 120f), AtlasUI.Charcoal);
         panel.raycastTarget = false;
-        MakeHudAccent(panel.transform, "ActionAccent", UITheme.RuneCyan);
+        AtlasUI.Surface(panel, AtlasUI.Shape.Paper, AtlasUI.Charcoal);
 
         actionCountText = MakeText(panel.transform, "ActionCount",
-            new Vector2(0.045f, 0.58f), new Vector2(0.68f, 0.94f),
-            Vector2.zero, Vector2.zero, "행동 대기", 22, UITheme.MutedText, TextAnchor.MiddleLeft);
+            new Vector2(0.08f, 0.55f), new Vector2(0.68f, 0.96f),
+            Vector2.zero, Vector2.zero, "남은 행동", 29, AtlasUI.Paper, TextAnchor.MiddleLeft);
         actionCountText.font = UITheme.StrongFont;
         actionCountText.raycastTarget = false;
 
         for (int i = 0; i < actionPips.Length; i++)
         {
-            var pip = MakePanel(panel.transform, $"ActionSlot{i + 1}",
-                new Vector2(1f, 0.76f), new Vector2(1f, 0.76f),
-                new Vector2(-86f + i * 45f, 0f), new Vector2(35f, 10f), UITheme.CardSoft);
+            var frame = MakePanel(panel.transform, $"ActionSlot{i + 1}",
+                new Vector2(1f, 0.735f), new Vector2(1f, 0.735f),
+                new Vector2(-136f + i * 66f, 0f), new Vector2(56f, 44f), AtlasUI.Paper);
+            frame.raycastTarget = false;
+            AtlasUI.Surface(frame, AtlasUI.Shape.Seal, new Color(0.52f, 0.41f, 0.25f));
+            var pip = MakePanel(frame.transform, "Fill", Vector2.one * 0.5f, Vector2.one * 0.5f,
+                Vector2.zero, new Vector2(45f, 34f), AtlasUI.Ink);
+            AtlasUI.Surface(pip, AtlasUI.Shape.Seal, AtlasUI.Ink);
             pip.raycastTarget = false;
             actionPips[i] = pip;
         }
 
         var divider = MakePanel(panel.transform, "ActionDivider",
-            new Vector2(0.045f, 0.57f), new Vector2(0.955f, 0.57f),
-            Vector2.zero, new Vector2(0f, 1f), new Color(0.47f, 0.64f, 0.76f, 0.28f));
+            new Vector2(0.06f, 0.49f), new Vector2(0.94f, 0.49f),
+            Vector2.zero, new Vector2(0f, 2f), new Color(0.85f, 0.73f, 0.54f, 0.28f));
         divider.raycastTarget = false;
 
-        actionMoveText = BuildActionLabel(panel.transform, "MoveText", 0, "이동");
-        actionAttackText = BuildActionLabel(panel.transform, "AtkText", 1, "공격");
-        actionSkillText = BuildActionLabel(panel.transform, "SkillText", 2, "스킬 행동");
-
-        actionPromptText = MakeText(panel.transform, "ActionPrompt",
-            new Vector2(0.045f, 0.02f), new Vector2(0.955f, 0.56f),
-            Vector2.zero, Vector2.zero, "", 22, UITheme.FrostText, TextAnchor.MiddleCenter);
-        actionPromptText.raycastTarget = false;
-        actionPromptText.resizeTextForBestFit = true;
-        actionPromptText.resizeTextMinSize = 16;
-        actionPromptText.resizeTextMaxSize = 22;
-        actionPromptText.enabled = false;
+        actionMoveText = BuildActionLabel(panel.transform, "MoveText", 0, "이동", AtlasUI.Shape.Move);
+        actionAttackText = BuildActionLabel(panel.transform, "AtkText", 1, "공격", AtlasUI.Shape.Attack);
+        actionSkillText = BuildActionLabel(panel.transform, "SkillText", 2, "스킬", AtlasUI.Shape.Spell);
     }
 
-    private Text BuildActionLabel(Transform parent, string name, int column, string label)
+    private Text BuildActionLabel(Transform parent, string name, int column, string label, AtlasUI.Shape glyph)
     {
+        Vector2 origin = new Vector2((column + 0.5f) / 3f, 0.25f);
+        var icon = MakePanel(parent, name + "Glyph", origin, origin,
+            new Vector2(-46f, 0f), new Vector2(34f, 34f), AtlasUI.Paper);
+        AtlasUI.Surface(icon, glyph, AtlasUI.Paper);
+        icon.raycastTarget = false;
+        actionIcons[column] = icon;
         var text = MakeText(parent, name,
-            new Vector2(column / 3f, 0.02f), new Vector2((column + 1) / 3f, 0.56f),
-            Vector2.zero, Vector2.zero, label, 22, UITheme.MutedText, TextAnchor.MiddleCenter);
+            origin, origin, new Vector2(12f, 0f), new Vector2(92f, 46f), label, 22, AtlasUI.Paper, TextAnchor.MiddleCenter);
         text.raycastTarget = false;
         return text;
     }
 
-    public void SetActionPrompt(string prompt)
+    internal void SetActionAim(ActionAim aim)
     {
-        if (actionPromptText == null) return;
-        bool aiming = !string.IsNullOrEmpty(prompt);
-        if (aiming == actionPromptText.enabled && (!aiming || actionPromptText.text == prompt)) return;
+        if (actionAim == aim) return;
+        actionAim = aim;
+        RefreshActionSymbols();
+    }
 
-        actionPromptText.text = prompt ?? "";
-        actionPromptText.enabled = aiming;
-        actionMoveText.enabled = !aiming;
-        actionAttackText.enabled = !aiming;
-        actionSkillText.enabled = !aiming;
+    private void RefreshActionSymbols()
+    {
+        var player = actionPanelPlayer;
+        bool active = player != null && player.IsAlive && displayedRemainingActions > 0;
+        SetActionState(0, actionMoveText, "이동", player?.HasMovedThisTurn == true, active && player.CanMove, false);
+        SetActionState(1, actionAttackText, "공격", player?.HasAttackedThisTurn == true, active && player.CanAttack, actionAim == ActionAim.Attack);
+        SetActionState(2, actionSkillText, "스킬", player?.HasUsedSkillThisTurn == true, active && player.CanUseSkill, actionAim == ActionAim.Skill);
+    }
+
+    private void SetActionState(int index, Text label, string action, bool spent, bool available, bool aiming)
+    {
+        if (label == null) return;
+        label.text = spent ? $"{action} 완료" : action;
+        label.color = spent ? new Color(0.61f, 0.86f, 0.73f) : aiming ? UITheme.SpellGold
+            : available ? new Color(0.96f, 0.85f, 0.63f) : new Color(0.49f, 0.43f, 0.35f);
+        AtlasUI.Surface(actionIcons[index], spent ? AtlasUI.Shape.Check : actionShapes[index], label.color);
+    }
+
+    private void RefreshOpeningMarker(PlayerUnit player, bool canAct, int mapTurn)
+    {
+        OpeningPracticeCell = null;
+        var stage = StageManager.Instance;
+        if (!canAct || mapTurn != 1 || player.ActionsUsed != 0
+            || stage == null || stage.CurrentStage != 1 || stage.CurrentMap != 1
+            || ProgressManager.IsMapCleared(1, 1))
+            return;
+
+        var board = BoardManager.Instance;
+        if (board == null || board.GetTile(player.GridPos)?.IsDanger == true) return;
+        var goblin = EnemyManager.Instance.GetActiveEnemies().Find(enemy => enemy.EnemyIndex == 1);
+        if (goblin != null && goblin.GridPos.y == player.GridPos.y)
+        {
+            Vector2Int direction = GridUtil.SnapToCardinal(goblin.GridPos - player.GridPos);
+            Tile cell = board.GetTile(player.GridPos + direction);
+            if (cell != null && !cell.IsWall && !cell.IsOccupied && !cell.IsDanger)
+                OpeningPracticeCell = cell.GridPos;
+        }
+    }
+
+    public void RefreshTacticalGuidance()
+    {
+        var player = TurnManager.Instance?.GetPlayer();
+        bool canAct = GameManager.Instance?.CurrentState == GameManager.GameState.PlayerTurn
+            && player != null && player.IsAlive && !GameManager.IsResolvingVictory;
+        RefreshOpeningMarker(player, canAct, StageManager.Instance?.CurrentMapTurns ?? 0);
     }
 
     private void RefreshActionPips(int remaining, bool canAct, bool isEnemyTurn, PlayerUnit player)
@@ -308,7 +348,7 @@ public class GameUI : MonoBehaviour
         var pip = actionPips[index];
         bool available = index < displayedRemainingActions;
         float feedback = actionPipFeedback[index];
-        Color restColor = available ? actionCountText.color : UITheme.CardSoft;
+        Color restColor = available ? UITheme.SpellGold : AtlasUI.Ink;
         Color flashColor = available ? UITheme.FrostText : UITheme.SpellGold;
         pip.color = Color.Lerp(restColor, flashColor, feedback * 0.72f);
         float scaleY = 1f + (available ? 0.24f : -0.24f) * feedback * CombatPresentationSettings.MotionScale;
@@ -340,7 +380,7 @@ public class GameUI : MonoBehaviour
         var title = MakeText(panel.transform, "ThreatTitle",
             new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(98f, -31f), new Vector2(126f, 38f),
-            "남은 위협", 22, UITheme.FrostText, TextAnchor.MiddleLeft);
+            "남은 적", 22, UITheme.FrostText, TextAnchor.MiddleLeft);
         title.font = UITheme.StrongFont;
         title.raycastTarget = false;
 
@@ -492,7 +532,7 @@ public class GameUI : MonoBehaviour
         Text collection = MakeText(row.transform, "CollectionState",
             new Vector2(0f, 0f), new Vector2(1f, 0.48f),
             new Vector2(32f, 0f), new Vector2(-126f, -1f),
-            collected ? "기록 수집됨" : "미수집 기록",
+            collected ? "장면 발견" : "미발견 패배 장면",
             15,
             collected ? new Color(0.45f, 0.88f, 0.78f) : new Color(0.96f, 0.70f, 0.34f),
             TextAnchor.MiddleLeft);
@@ -637,47 +677,6 @@ public class GameUI : MonoBehaviour
         go.transform.SetAsFirstSibling();
     }
 
-    private void BuildTurnBanner(Transform canvasRoot)
-    {
-        turnBanner = new GameObject("TurnBanner");
-        turnBanner.transform.SetParent(canvasRoot, false);
-        turnBannerRect = turnBanner.AddComponent<RectTransform>();
-        turnBannerRect.anchorMin = turnBannerRect.anchorMax = new Vector2(0.5f, 0.5f);
-        turnBannerRect.sizeDelta = new Vector2(640f, 116f);
-        turnBannerRect.anchoredPosition = new Vector2(0f, 120f);
-
-        turnBannerImage = turnBanner.AddComponent<Image>();
-        turnBannerImage.color = new Color(0.04f, 0.08f, 0.16f, 0.94f);
-        turnBannerImage.raycastTarget = false;
-
-        // 위/아래 얇은 강조선
-        MakeBannerLine(turnBanner.transform, "TopLine", 0.96f, 1f);
-        MakeBannerLine(turnBanner.transform, "BottomLine", 0f, 0.04f);
-
-        turnBannerText = MakeText(turnBanner.transform, "TurnBannerText",
-            Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-36f, -12f),
-            "PLAYER TURN", 42, Color.white, TextAnchor.MiddleCenter);
-        turnBannerText.raycastTarget = false;
-
-        turnBannerGroup = turnBanner.AddComponent<CanvasGroup>();
-        turnBannerGroup.interactable = false;
-        turnBannerGroup.blocksRaycasts = false;
-        turnBanner.SetActive(false);
-    }
-
-    private void MakeBannerLine(Transform parent, string name, float minY, float maxY)
-    {
-        var line = new GameObject(name);
-        line.transform.SetParent(parent, false);
-        var rt = line.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0f, minY);
-        rt.anchorMax = new Vector2(1f, maxY);
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
-        var image = line.AddComponent<Image>();
-        image.color = new Color(0.42f, 0.78f, 1f, 0.8f);
-        image.raycastTarget = false;
-    }
-
     private void MakeHudAccent(Transform parent, string name, Color color)
     {
         var accent = new GameObject(name);
@@ -692,66 +691,12 @@ public class GameUI : MonoBehaviour
         image.raycastTarget = false;
     }
 
-    public void ShowTurnBanner(bool playerTurn, int turnCount)
+    public void ShowTurnBanner(bool playerTurn)
     {
-        if (turnBanner == null) return;
-        if (turnBannerRoutine != null) StopCoroutine(turnBannerRoutine);
+        if (turnDisplay == null || GameManager.IsResolvingVictory) return;
         AudioManager.Instance?.PlaySFX(playerTurn ? "SFX_Turn_Player" : "SFX_Turn_Enemy");
-
-        Color accent = playerTurn
-            ? new Color(0.32f, 0.75f, 1f)
-            : new Color(1f, 0.30f, 0.24f);
-        turnBannerImage.color = playerTurn
-            ? new Color(0.025f, 0.09f, 0.17f, 0.94f)
-            : new Color(0.17f, 0.035f, 0.045f, 0.94f);
-        int currentMapTurn = StageManager.Instance?.CurrentMapTurns ?? turnCount;
-        turnBannerText.text = playerTurn
-            ? $"PLAYER TURN  ·  {currentMapTurn}"
-            : "ENEMY TURN";
-        turnBannerText.color = Color.Lerp(Color.white, accent, 0.22f);
-
-        foreach (var image in turnBanner.GetComponentsInChildren<Image>())
-            if (image.gameObject != turnBanner) image.color = new Color(accent.r, accent.g, accent.b, 0.85f);
-
-        turnBanner.transform.SetAsLastSibling();
-        turnBannerRoutine = StartCoroutine(AnimateTurnBanner());
-    }
-
-    public void ShowSkillCast(string skillName, int skillIndex) =>
-        ShowNotify($"✦ [{(skillIndex == 1 ? "Q" : "E")}]  {skillName}", 0.9f);
-
-    private IEnumerator AnimateTurnBanner()
-    {
-        turnBanner.SetActive(true);
-        const float enter = 0.16f;
-        const float hold = 0.38f;
-        const float exit = 0.26f;
-        float elapsed = 0f;
-
-        while (elapsed < enter)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / enter);
-            float eased = 1f - Mathf.Pow(1f - t, 3f);
-            turnBannerGroup.alpha = eased;
-            turnBannerRect.anchoredPosition = Vector2.Lerp(new Vector2(0f, 172f), new Vector2(0f, 120f), eased);
-            turnBannerRect.localScale = Vector3.one * Mathf.Lerp(0.88f, 1f, eased);
-            yield return null;
-        }
-
-        yield return new WaitForSecondsRealtime(hold);
-        elapsed = 0f;
-        while (elapsed < exit)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / exit);
-            turnBannerGroup.alpha = 1f - t;
-            turnBannerRect.anchoredPosition = Vector2.Lerp(new Vector2(0f, 120f), new Vector2(0f, 92f), t);
-            yield return null;
-        }
-
-        turnBanner.SetActive(false);
-        turnBannerRoutine = null;
+        if (playerTurn) turnDisplay.ShowBanner();
+        else turnDisplay.HideBanner();
     }
 
     /// <summary>피격·폭발·회복에서 공용으로 사용하는 짧은 화면 색상 피드백.</summary>
@@ -762,11 +707,18 @@ public class GameUI : MonoBehaviour
         screenFlashRoutine = StartCoroutine(AnimateScreenFlash(color, Mathf.Max(0.08f, duration)));
     }
 
+    internal void ClearImpactFlash()
+    {
+        if (screenFlashRoutine != null) StopCoroutine(screenFlashRoutine);
+        screenFlashRoutine = null;
+        if (screenFlash != null) screenFlash.color = Color.clear;
+    }
+
     private void BuildBossCastIndicator(Transform canvasRoot)
     {
         var panel = MakePanel(canvasRoot, "BossCastIndicator",
             Vector2.one, Vector2.one,
-            new Vector2(-232f, -154f), new Vector2(420f, 92f),
+            new Vector2(-207f, -166f), new Vector2(370f, 118f),
             new Color(0.025f, 0.055f, 0.11f, 0.96f));
         bossCastPanel = panel.gameObject;
         MakeHudAccent(panel.transform, "AstralAccent", new Color(0.48f, 0.38f, 0.90f));
@@ -801,29 +753,15 @@ public class GameUI : MonoBehaviour
         UITheme.StyleText(bossCastCountText, true);
 
         bossCastTitleText = MakeText(panel.transform, "CastTitle",
-            new Vector2(0f, 0.46f), new Vector2(1f, 1f),
-            new Vector2(48f, 0f), new Vector2(-126f, -4f),
-            "인형화 파동", 25, UITheme.FrostText, TextAnchor.MiddleLeft);
+            new Vector2(0.24f, 0.65f), new Vector2(0.96f, 0.98f),
+            Vector2.zero, Vector2.zero,
+            "인형화 파동", 23, UITheme.FrostText, TextAnchor.MiddleLeft);
         UITheme.StyleText(bossCastTitleText, true);
 
         bossCastStatusText = MakeText(panel.transform, "CastStatus",
-            new Vector2(0f, 0f), new Vector2(1f, 0.48f),
-            new Vector2(48f, 0f), new Vector2(-126f, 0f),
-            "발동까지 3턴", 19, UITheme.MutedText, TextAnchor.MiddleLeft);
-
-        bossCastPips = new Image[3];
-        for (int i = 0; i < bossCastPips.Length; i++)
-        {
-            var pip = new GameObject($"OrbitPip{i + 1}");
-            pip.transform.SetParent(panel.transform, false);
-            var pipRt = pip.AddComponent<RectTransform>();
-            pipRt.anchorMin = pipRt.anchorMax = new Vector2(1f, 0.5f);
-            pipRt.anchoredPosition = new Vector2(-28f - i * 24f, -17f);
-            pipRt.sizeDelta = new Vector2(12f, 12f);
-            bossCastPips[i] = pip.AddComponent<Image>();
-            bossCastPips[i].sprite = UnitSpriteCache.CircleSprite;
-            bossCastPips[i].raycastTarget = false;
-        }
+            new Vector2(0.24f, 0.04f), new Vector2(0.96f, 0.65f),
+            Vector2.zero, Vector2.zero,
+            "", 17, UITheme.FrostText, TextAnchor.MiddleLeft);
 
         bossCastPanel.SetActive(false);
     }
@@ -834,26 +772,22 @@ public class GameUI : MonoBehaviour
 
         bossCastTurnsLeft = Mathf.Clamp(turnsLeft, 0, Mathf.Max(1, maximum));
         bool imminent = bossCastTurnsLeft <= 1;
-        Color active = imminent
-            ? new Color(1f, 0.34f, 0.38f)
-            : new Color(0.48f, 0.38f, 0.92f);
-
         bossCastCountText.text = bossCastTurnsLeft.ToString();
         bossCastCountText.color = imminent ? new Color(1f, 0.78f, 0.72f) : UITheme.FrostText;
-        bossCastTitleText.text = imminent ? "인형화 파동 · 임박" : "인형화 파동";
-        bossCastStatusText.text = $"노출 시 즉사 · 방패 칸 안전  ·  주문 취소 {accumulatedDamage}/{cancelDamage}";
-
-        for (int i = 0; i < bossCastPips.Length; i++)
-        {
-            int filledPips = Mathf.CeilToInt(
-                (float)bossCastTurnsLeft / Mathf.Max(1, maximum) * bossCastPips.Length);
-            bool filled = i < filledPips;
-            bossCastPips[i].color = filled
-                ? active
-                : new Color(0.22f, 0.26f, 0.34f, 0.72f);
-        }
+        bossCastTitleText.text = "대마법사의 인형화 파동";
+        string timing = imminent ? "다음 적 턴에 즉사 파동" : $"적 턴 {bossCastTurnsLeft}번 뒤 즉사 파동";
+        bossCastInstruction = $"{timing}\n대마법사 피해 {accumulatedDamage}/{cancelDamage} → 주문 취소";
 
         bossCastPanel.SetActive(true);
+        RefreshBossShelterHint();
+    }
+
+    private void RefreshBossShelterHint()
+    {
+        if (bossCastPanel == null || !bossCastPanel.activeSelf) return;
+        var player = TurnManager.Instance?.GetPlayer();
+        bool sheltered = player != null && BoardManager.Instance?.GetTile(player.GridPos)?.IsWaveShelter == true;
+        bossCastStatusText.text = $"{bossCastInstruction}\n{(sheltered ? "내 칸 · 파동 안전" : "내 칸 위험 · 방패 칸으로 피하기")}";
     }
 
     public void HideBossCountdown()
@@ -896,7 +830,7 @@ public class GameUI : MonoBehaviour
         crt.sizeDelta = new Vector2(600f, 680f);
         crt.anchoredPosition = Vector2.zero;
         var cardImage = card.AddComponent<Image>();
-        cardImage.color = new Color(0.035f, 0.055f, 0.09f, 0.98f);
+        AtlasUI.Surface(cardImage, AtlasUI.Shape.Paper, AtlasUI.Charcoal);
 
         // 제목
         MakeText(card.transform, "MenuTitle",
@@ -914,17 +848,25 @@ public class GameUI : MonoBehaviour
         // ── 계속하기 버튼
         var resumeBtn = MakeButton(card.transform, "ResumeBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 135f), new Vector2(420f, 76f),
+            new Vector2(0f, 158f), new Vector2(420f, 66f),
             new Color(0.15f, 0.55f, 0.95f));
         resumeBtn.GetComponentInChildren<Text>().text = "계속하기";
         resumeBtn.GetComponentInChildren<Text>().fontSize = 29;
         resumeBtn.onClick.AddListener(CloseMenu);
         resumeMenuButton = resumeBtn;
 
+        var retryBtn = MakeButton(card.transform, "RetryMapBtn",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 76f), new Vector2(420f, 66f),
+            new Color(0.41f, 0.34f, 0.24f));
+        retryBtn.GetComponentInChildren<Text>().text = "다시 시작";
+        retryBtn.GetComponentInChildren<Text>().fontSize = 27;
+        retryBtn.onClick.AddListener(RetryMap);
+
         // ── 게임 방법 버튼
         var guideBtn = MakeButton(card.transform, "HowToPlayBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 45f), new Vector2(420f, 76f),
+            new Vector2(0f, -6f), new Vector2(420f, 66f),
             new Color(0.20f, 0.42f, 0.54f));
         guideBtn.GetComponentInChildren<Text>().text = "게임 방법";
         guideBtn.GetComponentInChildren<Text>().fontSize = 27;
@@ -933,32 +875,33 @@ public class GameUI : MonoBehaviour
         // ── 화면/사운드 설정 버튼
         var settingsBtn = MakeButton(card.transform, "SettingsBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -45f), new Vector2(420f, 76f),
+            new Vector2(0f, -88f), new Vector2(420f, 66f),
             new Color(0.24f, 0.48f, 0.56f));
-        settingsBtn.GetComponentInChildren<Text>().text = "화면과 사운드";
+        settingsBtn.GetComponentInChildren<Text>().text = "설정";
         settingsBtn.GetComponentInChildren<Text>().fontSize = 27;
         settingsBtn.onClick.AddListener(() => SettingsPanel.Instance?.Show());
 
         // ── 스테이지 선택 버튼
         var selectBtn = MakeButton(card.transform, "SelectBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -135f), new Vector2(420f, 76f),
+            new Vector2(0f, -170f), new Vector2(420f, 66f),
             new Color(0.22f, 0.28f, 0.40f));
-        selectBtn.GetComponentInChildren<Text>().text = "스테이지 선택";
+        selectBtn.GetComponentInChildren<Text>().text = "전장 선택";
         selectBtn.GetComponentInChildren<Text>().fontSize = 27;
         selectBtn.onClick.AddListener(GoStageSelect);
 
         // ── 타이틀로 버튼
         var titleBtn = MakeButton(card.transform, "TitleBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -225f), new Vector2(420f, 76f),
+            new Vector2(0f, -252f), new Vector2(420f, 66f),
             new Color(0.32f, 0.25f, 0.34f));
         titleBtn.GetComponentInChildren<Text>().text = "타이틀로 돌아가기";
         titleBtn.GetComponentInChildren<Text>().fontSize = 27;
         titleBtn.onClick.AddListener(GoTitle);
 
-        MenuFocusOutline.Connect(resumeBtn, up: titleBtn, down: guideBtn, cancel: CloseMenu);
-        MenuFocusOutline.Connect(guideBtn, up: resumeBtn, down: settingsBtn, cancel: CloseMenu);
+        MenuFocusOutline.Connect(resumeBtn, up: titleBtn, down: retryBtn, cancel: CloseMenu);
+        MenuFocusOutline.Connect(retryBtn, up: resumeBtn, down: guideBtn, cancel: CloseMenu);
+        MenuFocusOutline.Connect(guideBtn, up: retryBtn, down: settingsBtn, cancel: CloseMenu);
         MenuFocusOutline.Connect(settingsBtn, up: guideBtn, down: selectBtn, cancel: CloseMenu);
         MenuFocusOutline.Connect(selectBtn, up: settingsBtn, down: titleBtn, cancel: CloseMenu);
         MenuFocusOutline.Connect(titleBtn, up: selectBtn, down: resumeBtn, cancel: CloseMenu);
@@ -975,18 +918,14 @@ public class GameUI : MonoBehaviour
     public void OpenMenu()
     {
         var game = GameManager.Instance;
-        if (game == null || MenuClosedThisFrame || ResultScreen.BlocksGameplayInput
+        if (game == null || MenuClosedThisFrame || ResultScreen.BlocksGameplayInput || GameManager.IsResolvingVictory
             || SpecialSceneController.Instance?.IsTransitioning == true
             || game.CurrentState is not (GameManager.GameState.PlayerTurn or GameManager.GameState.EnemyTurn))
             return;
         game.Pause();
+        ElementPicker.Instance?.Close();
         HideTileInfo();
-        if (turnBannerRoutine != null)
-        {
-            StopCoroutine(turnBannerRoutine);
-            turnBannerRoutine = null;
-        }
-        turnBanner?.SetActive(false);
+        turnDisplay.HideBanner();
         inGameMenuPanel.transform.SetAsLastSibling();
         inGameMenuPanel.SetActive(true);
         MenuFocusOutline.Select(resumeMenuButton);
@@ -1003,6 +942,12 @@ public class GameUI : MonoBehaviour
         MenuFocusOutline.ClearWithin(inGameMenuPanel);
         inGameMenuPanel.SetActive(false);
         menuClosedFrame = Time.frameCount;
+    }
+
+    private void RetryMap()
+    {
+        if (GameManager.Instance?.TryRetryCurrentMap() != true) return;
+        HideInGameMenu();
     }
 
     private void GoTitle()
@@ -1031,69 +976,39 @@ public class GameUI : MonoBehaviour
         if (turnManager == null) return;
 
         RefreshEnemyTracker();
+        RefreshBossShelterHint();
 
         var gameState = GameManager.Instance?.CurrentState;
         bool isPlayerTurn = turnManager.CurrentPhase == TurnManager.TurnPhase.PlayerTurn
                          && gameState == GameManager.GameState.PlayerTurn;
         bool isEnemyTurn = gameState == GameManager.GameState.EnemyTurn;
+        bool awaitingVictory = (isPlayerTurn || isEnemyTurn) && GameManager.IsResolvingVictory;
         var player = turnManager.GetPlayer();
-        bool canAct = isPlayerTurn && player != null && player.IsAlive;
+        bool playerChanged = actionPanelPlayer != player;
+        bool canAct = isPlayerTurn && !awaitingVictory && player != null && player.IsAlive;
         int remaining = canAct ? Mathf.Clamp(actionPips.Length - player.ActionsUsed, 0, actionPips.Length) : 0;
 
-        turnText.color = isEnemyTurn ? new Color(1f, 0.61f, 0.55f) : UITheme.FrostText;
         int currentMapTurn = StageManager.Instance?.CurrentMapTurns ?? turnManager.TurnCount;
-        turnText.text = isPlayerTurn
-            ? $"내 턴  ·  {currentMapTurn}"
-            : isEnemyTurn ? "적 턴" : "";
+        turnDisplay.ShowPhase(isPlayerTurn, isEnemyTurn, awaitingVictory, currentMapTurn);
 
-        actionCountText.text = canAct
-            ? $"남은 행동  {remaining} / {actionPips.Length}"
-            : isEnemyTurn ? "내 턴까지 대기" : "행동 대기";
-        actionCountText.color = remaining switch
-        {
-            2 => UITheme.RuneCyan,
-            1 => UITheme.SpellGold,
-            _ => UITheme.MutedText
-        };
-        if (!canAct || actionPanelPlayer != player)
-            SetActionPrompt(null);
-        RefreshActionPips(remaining, canAct, isEnemyTurn, player);
+        if (!canAct || playerChanged)
+            actionAim = ActionAim.None;
+        RefreshActionPips(remaining, canAct, isEnemyTurn && !awaitingVictory, player);
+        RefreshOpeningMarker(player, canAct, currentMapTurn);
 
-        bool showAvailability = canAct && remaining > 0;
-        SetActionText(actionMoveText, "이동", showAvailability, canAct && player.CanMove);
-        SetActionText(actionAttackText, "공격", showAvailability, canAct && player.CanAttack);
-        SetActionText(actionSkillText, "스킬 행동", showAvailability, canAct && player.CanUseSkill);
+        RefreshActionSymbols();
 
         endTurnButton.interactable = canAct;
+        endTurnLabel.color = OpeningPracticeCell.HasValue ? UITheme.MutedText : UITheme.FrostText;
 
-        // EndTurnBtn 색: 남은 행동 수에 따라 변경
-        if (!canAct)
-        {
-            UITheme.SetButtonAccent(endTurnButton.GetComponent<Image>(), new Color(0.18f, 0.18f, 0.22f));
-        }
-        else
-        {
-            UITheme.SetButtonAccent(endTurnButton.GetComponent<Image>(), remaining switch
-            {
-                2 => new Color(0.22f, 0.38f, 0.68f), // 2개 남음 — 어두운 파랑
-                1 => new Color(0.78f, 0.50f, 0.10f), // 1개 남음 — 주황
-                _ => new Color(0.18f, 0.62f, 0.28f), // 0개 남음 — 초록 (턴 종료 유도)
-            });
-        }
+        AtlasUI.Surface(endTurnButton.image, AtlasUI.Shape.Tab, !canAct ? AtlasUI.Ink
+            : remaining == 1 ? new Color(0.46f, 0.31f, 0.17f) : AtlasUI.Charcoal);
 
         endTurnButton.GetComponent<UIButtonFeedback>()?.SetAttention(
             canAct && remaining == 0);
 
         if (player != null)
             PortraitPanel.Instance?.Refresh(player);
-    }
-
-    private void SetActionText(Text text, string label, bool showAvailability, bool available)
-    {
-        text.text = showAvailability
-            ? $"{label}\n<size=16>{(available ? "남음" : "소진")}</size>"
-            : label;
-        text.color = showAvailability && available ? UITheme.FrostText : UITheme.MutedText;
     }
 
     /// <param name="onlyIfIdle">
@@ -1106,8 +1021,7 @@ public class GameUI : MonoBehaviour
         if (onlyIfIdle && notifyTimer > 0f) return;
         if (string.IsNullOrWhiteSpace(msg)) return;
 
-        // 적 여러 마리가 같은 프레임에 행동하면 기존 단일 문구는 마지막 사건만 남았다.
-        // 최근 사건을 세 줄까지 유지하고 같은 문구는 짧은 시간 안에 횟수로 합친다.
+        // 보드를 가리지 않고 상단 안내 한 줄을 사용한다.
         float now = Time.unscaledTime;
         NotifyEntry matching = notifyHistory.Find(entry =>
             entry.Message == msg && now - entry.CreatedAt <= 0.35f);
@@ -1137,27 +1051,23 @@ public class GameUI : MonoBehaviour
             bool wasHidden = !notifyPanel.activeSelf;
             notifyPanel.SetActive(true);
             if (wasHidden && notifyGroup != null)
-            {
-                notifyGroup.alpha = 0f;
-                if (notifyRect != null) notifyRect.anchoredPosition = new Vector2(0f, -96f);
-            }
+                notifyGroup.alpha = 1f;
         }
     }
 
     private void RebuildNotifyText()
     {
-        if (notifyText == null) return;
+        if (notifyText == null || notifyHistory.Count == 0) return;
+        NotifyEntry entry = notifyHistory[0];
+        notifyText.text = entry.Count > 1 ? $"{entry.Message} ×{entry.Count}" : entry.Message;
+    }
 
-        var lines = new List<string>(notifyHistory.Count);
-        for (int i = 0; i < notifyHistory.Count; i++)
-        {
-            NotifyEntry entry = notifyHistory[i];
-            string count = entry.Count > 1 ? $"  ×{entry.Count}" : "";
-            lines.Add(i == 0
-                ? $"<color=#FFD38A>{entry.Message}{count}</color>"
-                : $"<color=#8297A8>· {entry.Message}{count}</color>");
-        }
-        notifyText.text = string.Join("\n", lines);
+    public void ClearCombatNotifications()
+    {
+        notifyHistory.Clear();
+        notifyTimer = 0f;
+        if (notifyPanel != null) notifyPanel.SetActive(false);
+        if (notifyGroup != null) notifyGroup.alpha = 0f;
     }
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
@@ -1387,6 +1297,7 @@ public static class UITheme
         if (boundScaler == null) return;
         float scale = UIScales[uiScaleStep];
         boundScaler.referenceResolution = new Vector2(1920f / scale, 1080f / scale);
+        BoardManager.Instance?.SetHudScale(scale);
     }
 
     private static void EnsureLoaded()

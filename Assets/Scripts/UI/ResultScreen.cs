@@ -15,7 +15,11 @@ public class ResultScreen : MonoBehaviour
 
     private GameObject panel;
     private Image      bgImage;
-    private Text       emojiText;
+    private CanvasGroup resultPage;
+    private Image resultGlyph;
+    private GameObject route;
+    private readonly Image[] milestones = new Image[3];
+    private float openedAt;
     private Text       mainText;
     private Text       subText;
     private Text       recordText;
@@ -35,6 +39,10 @@ public class ResultScreen : MonoBehaviour
     {
         if (!IsOpen) return;
 
+        float progress = Mathf.Clamp01((Time.unscaledTime - openedAt) / 0.22f);
+        float ease = 1f - Mathf.Pow(1f - progress, 3f);
+        resultPage.alpha = ease;
+        ((RectTransform)resultPage.transform).anchoredPosition = Vector2.down * (28f * (1f - ease));
         var current = MenuFocusOutline.Current;
         if (!MenuFocusOutline.IsWithin(current, panel) || !MenuFocusOutline.CanSelect(current))
             MenuFocusOutline.Select(primaryBtn);
@@ -50,40 +58,53 @@ public class ResultScreen : MonoBehaviour
         rt.sizeDelta = Vector2.zero;
 
         bgImage = panel.AddComponent<Image>();
-        UITheme.ApplyScreen(bgImage, new Color(0.015f, 0.035f, 0.055f, 0.96f));
-
-        // ── 이모지 ────────────────────────────────────────────────────────
-        emojiText = MakeText(panel.transform, "Emoji",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 190), new Vector2(520, 58),
-            "", 30, UITheme.RuneCyan, TextAnchor.MiddleCenter);
+        UITheme.ApplyScreen(bgImage, new Color(0.05f, 0.045f, 0.028f, 0.73f));
+        var page = MakeMark(panel.transform, "ResultPage", Vector2.zero, new Vector2(814f, 554f),
+            AtlasUI.Shape.Paper, new Color(0.26f, 0.21f, 0.145f));
+        var parent = page.transform;
+        resultPage = page.gameObject.AddComponent<CanvasGroup>();
+        var seal = MakeMark(parent, "ResultSeal", new Vector2(0f, 193f), new Vector2(102f, 102f),
+            AtlasUI.Shape.Seal, new Color(0.57f, 0.31f, 0.19f));
+        resultGlyph = MakeMark(seal.transform, "ResultGlyph", Vector2.zero, new Vector2(64f, 64f),
+            AtlasUI.Shape.Check, AtlasUI.Paper);
 
         // ── 메인 텍스트 ───────────────────────────────────────────────────
-        mainText = MakeText(panel.transform, "MainText",
+        mainText = MakeText(parent, "MainText",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 72), new Vector2(1100, 130),
+            new Vector2(0, 89), new Vector2(730, 96),
             "", 76, Color.white, TextAnchor.MiddleCenter);
         FitResultText(mainText, 42, 76);
 
         // ── 서브 텍스트 ───────────────────────────────────────────────────
-        subText = MakeText(panel.transform, "SubText",
+        subText = MakeText(parent, "SubText",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, -42), new Vector2(900, 66),
+            new Vector2(0, 20), new Vector2(730, 53),
             "", 30, UITheme.MutedText, TextAnchor.MiddleCenter);
         FitResultText(subText, 20, 30);
 
-        recordText = MakeText(panel.transform, "MapRecord",
+        var routeLine = MakeMark(parent, "Route", new Vector2(0f, -43f), new Vector2(235f, 4f),
+            AtlasUI.Shape.Tab, new Color(0.53f, 0.43f, 0.29f));
+        route = routeLine.gameObject;
+        for (int i = 0; i < milestones.Length; i++)
+        {
+            var stop = MakeMark(route.transform, $"RouteStop{i+1}", new Vector2((i - 1) * 110f, 0f),
+                new Vector2(41f, 41f), AtlasUI.Shape.Seal, AtlasUI.Ink);
+            milestones[i] = MakeMark(stop.transform, "Mark", Vector2.zero, new Vector2(29f, 29f),
+                AtlasUI.Shape.Portal, AtlasUI.Paper);
+        }
+
+        recordText = MakeText(parent, "MapRecord",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0, -108), new Vector2(720, 42),
             "", 26, UITheme.SpellGold, TextAnchor.MiddleCenter);
         recordText.raycastTarget = false;
 
         // ── 버튼 2개 ─────────────────────────────────────────────────────
-        primaryBtn   = MakeButton(panel.transform, "PrimaryBtn",   new Vector2(-165, -174));
-        secondaryBtn = MakeButton(panel.transform, "SecondaryBtn", new Vector2( 165, -174));
+        primaryBtn   = MakeButton(parent, "PrimaryBtn",   new Vector2(-165, -188));
+        secondaryBtn = MakeButton(parent, "SecondaryBtn", new Vector2( 165, -188));
 
         // 타이틀 버튼은 항상 고정
-        SetBtnStyle(secondaryBtn, "타이틀로", new Color(0.28f, 0.28f, 0.34f));
+        SetBtnStyle(secondaryBtn, "타이틀로", new Color(0.34f, 0.28f, 0.21f));
         secondaryBtn.onClick.RemoveAllListeners();
         secondaryBtn.onClick.AddListener(() => ConfirmResultAction(GoTitle));
 
@@ -96,6 +117,8 @@ public class ResultScreen : MonoBehaviour
     // ── 결과 타입에 따라 내용 세팅 후 표시 ───────────────────────────────
     public void Show(ResultType type, ProgressManager.MapClearRecord record = default)
     {
+        openedAt = Time.unscaledTime;
+        resultPage.alpha = 0f;
         panel.SetActive(true);
         recordText.text = DescribeMapRecord(record);
         recordText.color = record.IsNewBest ? UITheme.SpellGold : UITheme.FrostText;
@@ -104,17 +127,22 @@ public class ResultScreen : MonoBehaviour
         var sm       = StageManager.Instance;
         int   stage  = sm != null ? sm.CurrentStage : 1;
         string map   = sm != null ? sm.MapLabel     : "";
+        route.SetActive(type == ResultType.MapClear);
+        int cleared = sm?.CurrentMap ?? 1;
+        for (int i = 0; i < milestones.Length; i++)
+            AtlasUI.Surface(milestones[i], i < cleared ? AtlasUI.Shape.Check : AtlasUI.Shape.Spell,
+                i <= cleared ? AtlasUI.Paper : new Color(0.43f, 0.36f, 0.25f));
+        AtlasUI.Surface(resultGlyph, type == ResultType.GameOver ? AtlasUI.Shape.Spell : AtlasUI.Shape.Check, AtlasUI.Paper);
 
         switch (type)
         {
             // ── 일반 맵 클리어 ─────────────────────────────────────────
             case ResultType.MapClear:
-                bgImage.color   = new Color(0.03f, 0.09f, 0.18f, 0.90f);
-                emojiText.text  = "MAP COMPLETE";
-                mainText.text   = "MAP CLEAR!";
-                mainText.color  = new Color(0.40f, 1.00f, 0.55f);
-                subText.text    = $"Stage {stage} · {map} 클리어!";
-                SetPrimaryAction("다음 맵 →", new Color(0.15f, 0.55f, 0.95f), AdvanceMap);
+                bgImage.color   = new Color(0.08f, 0.07f, 0.045f, 0.72f);
+                mainText.text   = "전장 돌파";
+                mainText.color  = UITheme.FrostText;
+                subText.text    = StageManager.GetBattlefieldName(stage);
+                SetPrimaryAction("다음 전장 →", new Color(0.61f, 0.36f, 0.20f), AdvanceMap);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.8f);
                 AudioManager.Instance?.PlaySFX(record.IsNewBest ? "SFX_MapRecord" : "SFX_MapClear");
                 break;
@@ -122,7 +150,6 @@ public class ResultScreen : MonoBehaviour
             // ── 보스 맵(스테이지) 클리어 ──────────────────────────────
             case ResultType.StageClear:
                 bgImage.color   = new Color(0.10f, 0.08f, 0.01f, 0.92f);
-                emojiText.text  = "NEW PATH UNLOCKED";
                 mainText.text   = $"STAGE {stage} CLEAR!";
                 mainText.color  = new Color(1.00f, 0.88f, 0.25f);
                 subText.text    = "다음 스테이지가 해금됩니다";
@@ -134,7 +161,6 @@ public class ResultScreen : MonoBehaviour
             // ── 전체 클리어 ────────────────────────────────────────────
             case ResultType.AllClear:
                 bgImage.color   = new Color(0.06f, 0.02f, 0.14f, 0.93f);
-                emojiText.text  = "JOURNEY COMPLETE";
                 mainText.text   = "ALL CLEAR!!";
                 mainText.color  = new Color(1.00f, 0.82f, 0.30f);
                 subText.text    = "모든 스테이지를 클리어했습니다!";
@@ -146,7 +172,6 @@ public class ResultScreen : MonoBehaviour
             // ── 게임오버 ───────────────────────────────────────────────
             case ResultType.GameOver:
                 bgImage.color   = new Color(0.14f, 0.02f, 0.02f, 0.93f);
-                emojiText.text  = "THE SPELL BREAKS";
                 mainText.text   = "GAME OVER";
                 mainText.color  = new Color(1.00f, 0.28f, 0.28f);
                 subText.text    = $"Stage {stage} · {map}에서 쓰러졌습니다";
@@ -211,8 +236,21 @@ public class ResultScreen : MonoBehaviour
     // ── 버튼 스타일 적용 ─────────────────────────────────────────────────
     private void SetBtnStyle(Button btn, string label, Color color)
     {
-        UITheme.SetButtonAccent(btn.GetComponent<Image>(), color);
+        AtlasUI.Surface(btn.GetComponent<Image>(), AtlasUI.Shape.Tab, color);
         btn.GetComponentInChildren<Text>().text   = label;
+    }
+
+    private static Image MakeMark(Transform parent, string name, Vector2 position, Vector2 size,
+        AtlasUI.Shape shape, Color color)
+    {
+        var image = new GameObject(name).AddComponent<Image>();
+        image.transform.SetParent(parent, false);
+        image.rectTransform.anchorMin = image.rectTransform.anchorMax = Vector2.one * 0.5f;
+        image.rectTransform.anchoredPosition = position;
+        image.rectTransform.sizeDelta = size;
+        image.raycastTarget = false;
+        AtlasUI.Surface(image, shape, color);
+        return image;
     }
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────

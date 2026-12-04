@@ -21,11 +21,13 @@ using System.Collections.Generic;
 /// </summary>
 public class CentaurusUnit : EnemyUnit
 {
+    protected override string AttackIntentName => "돌진";
     private int        centaurusTurn = 0;
     private Vector2Int chargeDir     = Vector2Int.zero;
 
     // 예고 하이라이트 타일 목록 (warningTiles와 별도 관리)
     private readonly List<Vector2Int> chargeDangerTiles = new List<Vector2Int>();
+    private readonly List<Vector2Int> projectedChargeTiles = new List<Vector2Int>();
 
     protected override void Awake() { base.Awake(); }
 
@@ -62,34 +64,15 @@ public class CentaurusUnit : EnemyUnit
         if (!inLine)
         {
             // 일직선 아님 or 막힘 → BFS 1칸 이동으로 우회
-            Vector2Int? next = BFSNextStep(GridPos, player.GridPos);
-            if (next != null)
-            {
-                Tile tile = BoardManager.Instance.GetTile(next.Value);
-                if (tile != null && !tile.IsOccupied && !tile.IsWall)
-                    PlaceOnBoard(next.Value);
-            }
+            AdvanceOneTileToward(player.GridPos);
             return;
         }
 
         // 일직선 + 경로 열려있음 → 돌진 예고
         chargeDir = GridUtil.SnapToCardinal(player.GridPos - GridPos);
 
-        // 직선 경로 Danger 하이라이트
-        Vector2Int pos = GridPos + chargeDir;
-        while (BoardManager.Instance.IsInBounds(pos))
-        {
-            Tile tile = BoardManager.Instance.GetTile(pos);
-            if (tile == null || tile.IsWall) break;
-
-            tile.SetDanger(this, true, specialPattern: true);
-            chargeDangerTiles.Add(pos);
-
-            if (pos == player.GridPos) break;
-            if (tile.IsOccupied) break;
-
-            pos += chargeDir;
-        }
+        RefreshWarning();
+        ShowAttackIntent(true);
 
         GameUI.Instance?.ShowNotify($"⚡ {name} 돌진 예고!", 1.5f);
     }
@@ -100,87 +83,66 @@ public class CentaurusUnit : EnemyUnit
         if (chargeDir == Vector2Int.zero)
         {
             // 예고 없었음 → BFS 1칸 이동
-            Vector2Int? next = BFSNextStep(GridPos, player.GridPos);
-            if (next != null)
-            {
-                Tile tile = BoardManager.Instance.GetTile(next.Value);
-                if (tile != null && !tile.IsOccupied && !tile.IsWall)
-                    PlaceOnBoard(next.Value);
-            }
+            AdvanceOneTileToward(player.GridPos);
             return;
         }
 
         // 돌진 실행
         ClearChargeDanger();
 
-        var  chargePath  = new List<Vector2Int>();
-        bool hitPlayer   = false;
-        FloorObject waterObj = null;
-
-        Vector2Int cur = GridPos;
-        const int  maxSearch = 32;
-
-        for (int i = 0; i < maxSearch; i++)
-        {
-            Vector2Int next     = cur + chargeDir;
-            Tile       nextTile = BoardManager.Instance.GetTile(next);
-
-            if (nextTile == null) break;
-            if (nextTile.IsWall) break;
-
-            var floorObj = FloorObjectManager.Instance?.GetAt(next);
-            if (floorObj != null
-                && floorObj.Type    == FloorObject.ObjectType.Element
-                && floorObj.Element == FloorObject.ElementType.Water)
-            {
-                chargePath.Add(next);
-                waterObj = floorObj;
-                cur = next;
-                break;
-            }
-
-            if (next == player.GridPos)
-            {
-                hitPlayer = true;
-                break;
-            }
-
-            if (nextTile.IsOccupied) break;
-
-            chargePath.Add(next);
-            cur = next;
-        }
+        Vector2Int direction = chargeDir;
+        chargeDir = Vector2Int.zero;
+        var chargePath = new List<Vector2Int>();
+        TraceCharge(direction, false, chargePath, out var target, out var water);
 
         GameUI.Instance?.ShowNotify($"⚡ {name} 돌진!", 1.0f);
 
         Vector3 chargeEnd = chargePath.Count > 0
             ? BoardManager.Instance.GridToWorld(chargePath[chargePath.Count - 1])
-            : BoardManager.Instance.GridToWorld(GridPos + chargeDir);
-        if (hitPlayer) chargeEnd = player.transform.position;
-        EffectManager.Instance?.PlayEnemyAttackVisual(
-            EffectManager.EnemyAttackVisual.CentaurusCharge, transform.position, chargeEnd);
+            : BoardManager.Instance.GridToWorld(GridPos + direction);
+        if (target != null) chargeEnd = target.transform.position;
+        OnAttackPresented(chargeEnd, true);
 
-        bool        finalHitPlayer = hitPlayer;
-        FloorObject finalWaterObj  = waterObj;
-        PlayerUnit  capturedPlayer = player;
-        Vector2Int  targetedTile   = player.GridPos;
-
+        Vector2Int targetedTile = target != null ? target.GridPos : default;
         StartCoroutine(ChargeCoroutine(BeginBoardMotion(), chargePath, () =>
         {
-            if (finalHitPlayer && capturedPlayer != null && capturedPlayer.IsAlive && capturedPlayer.GridPos == targetedTile)
+            if (target != null && target.IsAlive && target.GridPos == targetedTile)
             {
-                // 돌진은 Attack()을 우회하므로 여기서 직접 킬러 이름 기록
-                GameManager.LastKillerName = gameObject.name.Replace(" ", "");
-                GameManager.LastKillerUnit = this;
-                capturedPlayer.TakeDamage(attackDamage);
-                EffectManager.Instance?.PlayExplosion(capturedPlayer.transform.position);
-                GameUI.Instance?.ShowNotify($"💥 {name} 돌진 충돌! -{attackDamage}", 1.2f);
+                target.TakeImpact(attackDamage, new CombatHitSource(this));
             }
-            if (finalWaterObj != null && FloorObjectManager.Instance?.GetAt(GridPos) == finalWaterObj)
-                ActivateLandingTile(finalWaterObj.GridPos);
+            if (water != null && FloorObjectManager.Instance?.GetAt(GridPos) == water)
+                ActivateLandingTile(water.GridPos);
         }));
+    }
 
-        chargeDir = Vector2Int.zero;
+    private void TraceCharge(Vector2Int direction, bool forecast, List<Vector2Int> path,
+        out PlayerUnit target, out FloorObject water)
+    {
+        target = null;
+        water = null;
+        var board = BoardManager.Instance;
+        for (Vector2Int pos = GridPos + direction; board.IsInBounds(pos); pos += direction)
+        {
+            Tile tile = board.GetTile(pos);
+            if (tile == null || tile.IsWall) break;
+            if (tile.IsOccupied)
+            {
+                if (!(tile.OccupiedUnit is PlayerUnit player) || !player.IsAlive) break;
+                if (!forecast)
+                {
+                    target = player;
+                    break;
+                }
+            }
+
+            path.Add(pos);
+            var floor = FloorObjectManager.Instance?.GetAt(pos);
+            if (floor != null && floor.Type == FloorObject.ObjectType.Element && floor.Element == FloorObject.ElementType.Water)
+            {
+                water = floor;
+                break;
+            }
+        }
     }
 
     private IEnumerator ChargeCoroutine(int motion, List<Vector2Int> path, System.Action onComplete)
@@ -225,10 +187,17 @@ public class CentaurusUnit : EnemyUnit
     /// <summary>TurnManager.RefreshAllEnemyWarnings에서 호출 — 예고 경로 재표시</summary>
     public override void RefreshWarning()
     {
-        base.RefreshWarning();
+        if (chargeDir == Vector2Int.zero || !IsAlive) return;
+
+        projectedChargeTiles.Clear();
+        TraceCharge(chargeDir, true, projectedChargeTiles, out _, out _);
         foreach (var pos in chargeDangerTiles)
+            if (!projectedChargeTiles.Contains(pos))
+                BoardManager.Instance.GetTile(pos)?.SetDanger(this, false, specialPattern: true);
+        foreach (var pos in projectedChargeTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(this, true, specialPattern: true);
-        if (chargeDangerTiles.Count > 0) ShowAttackIntent(true);
+        chargeDangerTiles.Clear();
+        chargeDangerTiles.AddRange(projectedChargeTiles);
     }
 
     protected override void OnDeath()

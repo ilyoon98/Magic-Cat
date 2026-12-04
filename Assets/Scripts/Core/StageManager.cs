@@ -21,12 +21,29 @@ public class StageManager : MonoBehaviour
     public int CurrentMapTurns => Mathf.Max(0, (TurnManager.Instance?.TurnCount ?? 0) - turnsBeforeMap);
 
     // 스테이지별 캐릭터 정보
-    private static readonly (string name, string portrait, Color color)[] StageCharacters =
+    private static readonly (string character, string battlefield, System.Func<GameObject, PlayerUnit> create)[] Stages =
     {
-        ("원소마법사", "🐱", new Color(0.35f, 0.65f, 1f)),   // Stage 1
-        ("흑백마법사", "🌓", new Color(0.7f,  0.35f, 1f)),   // Stage 2
-        ("비전마법사", "✨", new Color(0.95f, 0.85f, 0.3f)), // Stage 3
+        ("루미", "룬의 숲", owner => owner.AddComponent<ElementalPlayerUnit>()),
+        ("녹스", "월식 회랑", owner => owner.AddComponent<BlackWhitePlayerUnit>()),
+        ("아스터", "별빛 성채", owner => owner.AddComponent<ArcanePlayerUnit>()),
     };
+
+    private static int StageIndex(int stage) => Mathf.Clamp(stage, 1, Stages.Length) - 1;
+
+    internal static string GetCharacterName(int stage) => Stages[StageIndex(stage)].character;
+    internal static string GetBattlefieldName(int stage) => Stages[StageIndex(stage)].battlefield;
+
+    internal static PlayerUnit CreatePlayer(int stage)
+    {
+        int index = StageIndex(stage);
+        var owner = new GameObject("Player");
+        owner.AddComponent<SpriteRenderer>().sortingOrder = 5;
+        var player = Stages[index].create(owner);
+        player.SetVisualStage(index + 1);
+        owner.AddComponent<StatusEffectHandler>();
+        owner.AddComponent<PlayerInputController>().Init(player);
+        return player;
+    }
 
     private void Awake()
     {
@@ -100,6 +117,7 @@ public class StageManager : MonoBehaviour
 
     private void PrepareBoardForMap()
     {
+        EffectManager.Instance?.ClearBattleEffects();
         BoardManager.Instance?.ApplyStageVisual(CurrentStage);
         mapClearing = false;
         FloorObjectManager.Instance?.ClearAll();
@@ -107,6 +125,7 @@ public class StageManager : MonoBehaviour
         EnemyManager.Instance.Reset();
         BoardManager.Instance?.ClearAllHighlights();
         GameUI.Instance?.HideBossCountdown();
+        GameUI.Instance?.ClearCombatNotifications();
     }
 
     private MapLayout CreateMapLayout(Vector2Int? savedPosition)
@@ -128,6 +147,10 @@ public class StageManager : MonoBehaviour
         const int boardSize = 8;
         const int enemyMinDist = 4;
         var walls = GetWallPositions(CurrentStage, CurrentMap);
+        if (CurrentStage == 1 && CurrentMap == 1 && !ProgressManager.IsMapCleared(1, 1)
+            && enemyTypes.Contains(1) && enemyTypes.Contains(2))
+            return CreateOpeningLayout(enemyTypes, walls, boardSize, enemyMinDist);
+
         var occupied = new HashSet<Vector2Int>(walls);
         Vector2Int playerPos = savedPosition.HasValue && IsInsideBoard(savedPosition.Value, boardSize)
             && !occupied.Contains(savedPosition.Value)
@@ -142,6 +165,37 @@ public class StageManager : MonoBehaviour
         for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPositions.Count); i++)
             layout.Enemies.Add((enemyTypes[i], enemyPositions[i]));
         for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPositions.Count); i++)
+            layout.FloorObjects.Add((floorTypes[i], floorPositions[i]));
+        return layout;
+    }
+
+    private MapLayout CreateOpeningLayout(List<int> enemyTypes, List<Vector2Int> walls, int boardSize, int distance)
+    {
+        int orientation = Random.Range(0, 4);
+        Vector2Int Mirror(int x, int y) => new Vector2Int(
+            (orientation & 1) == 0 ? x : boardSize - 1 - x,
+            (orientation & 2) == 0 ? y : boardSize - 1 - y);
+
+        var layout = new MapLayout { PlayerPosition = Mirror(1, 2), Walls = walls };
+        // 고블린은 바로 맞힐 수 있고, 오크는 다른 축에서 접근한다.
+        layout.Enemies.Add((1, Mirror(5, 2)));
+        layout.Enemies.Add((2, Mirror(3, 6)));
+        var remaining = new List<int>(enemyTypes);
+        remaining.Remove(1);
+        remaining.Remove(2);
+
+        var occupied = new HashSet<Vector2Int>(walls) { layout.PlayerPosition };
+        foreach (var enemy in layout.Enemies) occupied.Add(enemy.Position);
+        foreach (var adjacent in BoardManager.Instance.GetAdjacentTiles(layout.PlayerPosition))
+            occupied.Add(adjacent.GridPos);
+
+        var additional = PickEnemyPositions(remaining.Count, layout.PlayerPosition, occupied, distance, boardSize);
+        for (int i = 0; i < additional.Count; i++)
+            layout.Enemies.Add((remaining[i], additional[i]));
+
+        var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
+        var floorPositions = PickRandomPositions(floorTypes.Count, occupied, boardSize);
+        for (int i = 0; i < floorPositions.Count; i++)
             layout.FloorObjects.Add((floorTypes[i], floorPositions[i]));
         return layout;
     }
@@ -166,9 +220,7 @@ public class StageManager : MonoBehaviour
         AudioManager.Instance?.CrossfadeBGM(bgmName, IsBossMap ? 1.1f : 0.7f);
         if (IsBossMap) AudioManager.Instance?.PlaySFX("SFX_BossWarning");
 
-        var (charName, portrait, _) = StageCharacters[CurrentStage - 1];
         PortraitPanel.Instance?.SetStage(CurrentStage);
-        PortraitPanel.Instance?.SetCharacterInfo(charName, portrait);
         GameUI.Instance?.Refresh();
     }
 
@@ -291,7 +343,7 @@ public class StageManager : MonoBehaviour
     // ── 특정 스테이지부터 초기화 (StageSelect에서 호출) ──────────────────
     public void InitStage(int stage)
     {
-        int clampedStage = Mathf.Clamp(stage, 1, StageCharacters.Length);
+        int clampedStage = StageIndex(stage) + 1;
         if (clampedStage != stage)
             Debug.LogWarning($"[StageManager] 잘못된 시작 스테이지 {stage} → {clampedStage}으로 보정");
 
@@ -403,32 +455,12 @@ public class StageManager : MonoBehaviour
             Destroy(oldPlayer.gameObject);
         }
 
-        // 새 플레이어 오브젝트 생성
-        var go = new GameObject("Player");
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sortingOrder = 5;
-
-        PlayerUnit newPlayer = stage switch
-        {
-            2 => go.AddComponent<BlackWhitePlayerUnit>(),
-            3 => go.AddComponent<ArcanePlayerUnit>(),
-            _ => go.AddComponent<ElementalPlayerUnit>()
-        };
-        newPlayer.SetVisualStage(stage);
-
-        newPlayer.maxHp        = 3;
-        newPlayer.currentHp    = 3;   // Awake 타이밍 문제 보정
-        newPlayer.attackDamage = 1;
-        if (stage < 3) newPlayer.attackRange = 2; // 3스테이지는 ArcanePlayerUnit.Awake에서 999 설정
-
-        go.AddComponent<StatusEffectHandler>();
-        go.AddComponent<PlayerInputController>().Init(newPlayer);
-
+        PlayerUnit newPlayer = CreatePlayer(stage);
         TurnManager.Instance.SetPlayer(newPlayer);
         // SpawnCurrentMap이 이전 맵 오브젝트를 모두 정리한 뒤 실제 위치에 처음 배치한다.
         // 여기서 (0,0)에 임시 배치하면 이전 맵 함정이 새 캐릭터에게 발동할 수 있다.
 
-        Debug.Log($"[StageManager] 플레이어 교체 → {StageCharacters[stage - 1].name}");
+        Debug.Log($"[StageManager] 플레이어 교체 → {GetCharacterName(stage)}");
     }
 
     // ── 스테이지/맵별 적 종류 정의 — EnemySpawnManager 미로드 시 폴백 ─────

@@ -20,10 +20,7 @@ public abstract class PlayerUnit : Unit
         private readonly (int Current, int Maximum) health;
         private readonly (int Q, int E) skillCooldowns;
         private readonly (int BurnDamage, int BurnTurns, bool Conductive) effects;
-        private readonly ElementalPlayerUnit.Element element;
-        private readonly (int Fire, int Earth, int Wood, int Water) elementCooldowns;
-        private readonly (BlackWhitePlayerUnit.Mode Mode, float Gauge) balance;
-        private readonly (int Charges, int RechargeTurns) teleport;
+        private readonly System.Action<PlayerUnit> restoreCharacterResources;
 
         internal MapEntryResources(PlayerUnit player)
         {
@@ -31,10 +28,7 @@ public abstract class PlayerUnit : Unit
             health = (player.currentHp, player.maxHp);
             skillCooldowns = (player.skill1?.currentCooldown ?? 0, player.skill2?.currentCooldown ?? 0);
             effects = player.GetComponent<StatusEffectHandler>()?.CaptureMapEntryEffects() ?? default;
-            if (player is ElementalPlayerUnit elemental) element = elemental.CurrentElement;
-            if (player.skill1 is Skill_ElementPlace placement) elementCooldowns = placement.CaptureMapEntryCooldowns();
-            if (player is BlackWhitePlayerUnit blackWhite) balance = (blackWhite.CurrentMode, blackWhite.Gauge);
-            if (player.skill1 is Skill_Teleport blink) teleport = blink.CaptureMapEntryCharges();
+            restoreCharacterResources = player.CaptureCharacterResources();
         }
 
         internal void ApplyTo(PlayerUnit player)
@@ -46,10 +40,7 @@ public abstract class PlayerUnit : Unit
             player.currentHp = health.Current;
             player.skill1?.RestoreMapEntryCooldown(skillCooldowns.Q);
             player.skill2?.RestoreMapEntryCooldown(skillCooldowns.E);
-            if (player is ElementalPlayerUnit elemental) elemental.RestoreMapEntryElement(element);
-            if (player.skill1 is Skill_ElementPlace placement) placement.RestoreMapEntryCooldowns(elementCooldowns);
-            if (player is BlackWhitePlayerUnit blackWhite) blackWhite.RestoreMapEntryBalance(balance.Mode, balance.Gauge);
-            if (player.skill1 is Skill_Teleport blink) blink.RestoreMapEntryCharges(teleport);
+            restoreCharacterResources?.Invoke(player);
             player.GetComponent<StatusEffectHandler>()?.RestoreMapEntryEffects(effects);
             player.RefreshBoardSprite();
         }
@@ -58,6 +49,14 @@ public abstract class PlayerUnit : Unit
     internal MapEntryResources CaptureMapEntryResources() => new MapEntryResources(this);
 
     internal void RestoreMapEntryResources(MapEntryResources resources) => resources.ApplyTo(this);
+
+    protected virtual System.Action<PlayerUnit> CaptureCharacterResources() => null;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        attackRange = 2;
+    }
 
     // ── 턴 행동 추적 ─────────────────────────────────────────────────────
     protected bool hasMovedThisTurn     = false;
@@ -72,6 +71,9 @@ public abstract class PlayerUnit : Unit
 
     public bool CanMove     => !hasMovedThisTurn     && ActionsUsed < 2;
     public bool CanAttack   => !hasAttackedThisTurn  && ActionsUsed < 2;
+    internal bool HasMovedThisTurn => hasMovedThisTurn;
+    internal bool HasAttackedThisTurn => hasAttackedThisTurn;
+    internal bool HasUsedSkillThisTurn => hasUsedSkillThisTurn;
     public bool CanUseSkill => !hasUsedSkillThisTurn && ActionsUsed < 2;
 
     /// <summary>스킬이 요구하는 행동 슬롯이 이번 턴에 남아 있는지 확인.</summary>
@@ -85,6 +87,7 @@ public abstract class PlayerUnit : Unit
     /// <summary>투사체 색상 — 캐릭터별 오버라이드</summary>
     protected virtual Color AttackColor => Color.white;
     protected virtual float AttackSpeed => 12f;
+    protected virtual System.Action<Unit> CaptureBasicAttackImpact() => Attack;
 
     /// <summary>평타 도달 거리. 0 = 방향 직선 무제한, 1 = 인접 1칸 등</summary>
     public virtual int AttackReach => 0;
@@ -105,7 +108,8 @@ public abstract class PlayerUnit : Unit
     // ── 이동 ─────────────────────────────────────────────────────────────
     public bool TryMove(Vector2Int direction)
     {
-        if (!CanMove) return false;
+        if (!CanMove || GameManager.IsResolvingVictory || !IsAlive) return false;
+        if (Mathf.Abs(direction.x) + Mathf.Abs(direction.y) != 1) return false;
 
         Vector2Int target = GridPos + direction;
         Tile targetTile = BoardManager.Instance.GetTile(target);
@@ -118,36 +122,46 @@ public abstract class PlayerUnit : Unit
         return true;
     }
 
-    // ── 평타 — 방향 직선 발사, 항상 턴 소모 ─────────────────────────────
-    public virtual bool TryAttackToward(Vector2Int targetPos)
-    {
-        if (!CanAttack) return false;
+    public EnemyUnit GetDirectionalAttackTarget(Vector2Int direction) =>
+        GridUtil.FindFirstEnemyInDir(GridPos, direction, AttackReach);
 
-        Vector2Int dir   = GridUtil.SnapToCardinal(targetPos - GridPos);
-        EnemyUnit  enemy = GridUtil.FindFirstEnemyInDir(GridPos, dir);
+    public bool TryAttackToward(Vector2Int targetPos)
+    {
+        if (!CanAttack || GameManager.IsResolvingVictory || !IsAlive || targetPos == GridPos) return false;
+        if (!LaunchBasicAttack(targetPos)) return false;
+        hasAttackedThisTurn = true;
+        ActionsUsed++;
+        OnBasicAttackCommitted();
+        return true;
+    }
+
+    protected virtual void OnBasicAttackCommitted() { }
+
+    protected virtual bool LaunchBasicAttack(Vector2Int targetPos)
+    {
+        Vector2Int dir = GridUtil.SnapToCardinal(targetPos - GridPos);
+        EnemyUnit enemy = GetDirectionalAttackTarget(dir);
+        if (enemy == null) return false;
 
         Vector3 from = BoardManager.Instance.GridToWorld(GridPos);
-        Vector3 to   = enemy != null
-            ? BoardManager.Instance.GridToWorld(enemy.GridPos)
-            : BoardManager.Instance.GridToWorld(GridUtil.GetFarEdge(GridPos, dir));
+        Vector3 to = BoardManager.Instance.GridToWorld(enemy.GridPos);
+        var applyImpact = CaptureBasicAttackImpact();
 
-        EnemyUnit captured = enemy;
         SkillProjectile.Fire(from, to, AttackColor, AttackSpeed, onHit: () =>
         {
-            if (captured != null && captured.IsAlive)
-                Attack(captured);
+            if (enemy != null && enemy.IsAlive)
+                applyImpact(enemy);
             else
                 EffectManager.Instance?.PlayAttack(to);
         });
 
-        hasAttackedThisTurn = true;
-        ActionsUsed++;
         return true;
     }
 
     // ── 스킬 ─────────────────────────────────────────────────────────────
     public bool TryUseSkill(int skillIndex, Vector2Int targetPos)
     {
+        if (GameManager.IsResolvingVictory || !IsAlive) return false;
         SkillBase skill = skillIndex == 1 ? skill1 : skill2;
         if (skill == null || !skill.CanUse()) return false;
 
@@ -174,7 +188,7 @@ public abstract class PlayerUnit : Unit
         return true;
     }
 
-    private void PresentSkillUse(SkillBase skill, int skillIndex)
+    protected void PresentSkillUse(SkillBase skill, int skillIndex)
     {
         string cue = skill switch
         {
@@ -187,7 +201,6 @@ public abstract class PlayerUnit : Unit
             _ => skillIndex == 1 ? "SFX_Skill_Q" : "SFX_Skill_E"
         };
         AudioManager.Instance?.PlaySFX(cue);
-        GameUI.Instance?.ShowSkillCast(skill.skillName, skillIndex);
         EffectManager.Instance?.PlaySkillCast(transform.position, skillIndex);
     }
 

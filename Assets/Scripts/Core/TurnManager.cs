@@ -25,6 +25,19 @@ public class TurnManager : MonoBehaviour
 
     private PlayerUnit player;
     private bool isProcessing; // 적 처리 중 중복 입력 방지
+    private int forecastLayoutVersion = -1;
+
+    private void LateUpdate()
+    {
+        var board = BoardManager.Instance;
+        if (board == null || GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn
+            || GameManager.IsResolvingVictory || forecastLayoutVersion == board.ThreatLayoutVersion)
+            return;
+
+        RefreshAllEnemyWarnings();
+        GameUI.Instance?.RefreshTacticalGuidance();
+        GameManager.Instance.RefreshCombatPressure();
+    }
 
     private void Awake()
     {
@@ -40,6 +53,7 @@ public class TurnManager : MonoBehaviour
     {
         StopAllCoroutines();
         isProcessing = false;
+        forecastLayoutVersion = -1;
         CurrentPhase = TurnPhase.PlayerTurn;
         TurnCount    = Mathf.Max(0, completedTurns);
     }
@@ -69,7 +83,7 @@ public class TurnManager : MonoBehaviour
         FloorObjectManager.Instance?.OnTurnStart();
         GameManager.Instance?.RefreshCombatPressure();
         GameUI.Instance?.Refresh();
-        GameUI.Instance?.ShowTurnBanner(true, TurnCount);
+        GameUI.Instance?.ShowTurnBanner(true);
         player.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
     }
 
@@ -81,7 +95,7 @@ public class TurnManager : MonoBehaviour
     public void OnPlayerActed()
     {
         if (isProcessing) return;
-        if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
+        if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn || GameManager.IsResolvingVictory) return;
 
         GameManager.Instance?.RefreshCombatPressure();
         GameUI.Instance?.Refresh();
@@ -106,7 +120,7 @@ public class TurnManager : MonoBehaviour
     // ── 수동 턴 종료 (Space) — 행동 수와 무관하게 즉시 적 턴 ─────────────
     public void SkipTurn()
     {
-        if (CurrentPhase != TurnPhase.PlayerTurn || isProcessing) return;
+        if (CurrentPhase != TurnPhase.PlayerTurn || isProcessing || GameManager.IsResolvingVictory) return;
         if (ResultScreen.BlocksGameplayInput || SpecialSceneController.Instance?.IsTransitioning == true) return;
         if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
         EndPlayerTurn();
@@ -117,15 +131,15 @@ public class TurnManager : MonoBehaviour
     {
         CurrentPhase = TurnPhase.EnemyTurn;
         GameUI.Instance?.Refresh();
-        GameUI.Instance?.ShowTurnBanner(false, TurnCount);
         player?.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
 
-        yield return new WaitForSeconds(0.18f);
+        yield return null;
 
         // 두 번째 행동이 장거리 투사체라면 실제 명중 결과가 확정된 뒤 적 턴을 진행한다.
         // 고정 지연만 두면 보드 반대편으로 발사한 공격이 적 이동보다 늦게 도착할 수 있다.
         float projectileWait = 0f;
-        while (SkillProjectile.HasActiveProjectiles && projectileWait < 1.25f)
+        while ((SkillProjectile.HasActiveProjectiles || (player != null && player.IsInBoardMotion))
+            && projectileWait < 1.25f)
         {
             projectileWait += Time.deltaTime;
             yield return null;
@@ -134,18 +148,17 @@ public class TurnManager : MonoBehaviour
         var stateAfterProjectile = GameManager.Instance?.CurrentState;
         if (stateAfterProjectile == GameManager.GameState.MapClear ||
             stateAfterProjectile == GameManager.GameState.GameOver ||
-            stateAfterProjectile == GameManager.GameState.Idle)
+            stateAfterProjectile == GameManager.GameState.Idle || GameManager.IsResolvingVictory)
         {
             yield break;
         }
 
+        GameUI.Instance?.ShowTurnBanner(false);
         TickAllStatusEffects();
 
         // 화상 같은 턴 시작 지속 피해로 플레이어가 사망하면 적 행동을 진행하지 않는다.
         if (player == null || !player.IsAlive)
         {
-            if (string.IsNullOrEmpty(GameManager.LastKillerName))
-                GameManager.LastKillerName = "Burn";
             GameManager.Instance?.OnPlayerDead();
             yield break;
         }
@@ -173,12 +186,11 @@ public class TurnManager : MonoBehaviour
 
         // 공격 모션의 정점에서 피해가 들어가는 동안 다음 턴이나 생존 판정을 먼저 열지 않는다.
         float impactWait = 0f;
-        while (Unit.HasPendingAttackImpacts && impactWait < 1.2f)
+        while (EnemyAttackQueue.HasPending && impactWait < 1.2f)
         {
             impactWait += Time.deltaTime;
             yield return null;
         }
-        yield return new WaitForSeconds(0.08f);
 
         if (player == null || !player.IsAlive)
         {
@@ -208,5 +220,6 @@ public class TurnManager : MonoBehaviour
     {
         foreach (var enemy in EnemyManager.Instance.GetActiveEnemies())
             enemy?.RefreshWarning();
+        forecastLayoutVersion = BoardManager.Instance?.ThreatLayoutVersion ?? -1;
     }
 }

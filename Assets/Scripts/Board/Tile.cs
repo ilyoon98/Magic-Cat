@@ -13,6 +13,9 @@ public class Tile : MonoBehaviour
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private SpriteRenderer highlightRenderer;
     private SpriteRenderer dangerMarker;
+    private SpriteRenderer occupantShadow;
+    private SpriteRenderer occupantRing;
+    private SpriteRenderer aimBrackets;
     private readonly HashSet<(EnemyUnit Enemy, bool SpecialPattern)> dangerSources = new();
     private SpriteRenderer waveShelterRenderer;
     private Transform waveShelterRoot;
@@ -23,6 +26,9 @@ public class Tile : MonoBehaviour
         new System.Collections.Generic.Dictionary<int, Sprite>();
     private static Sprite waveShelterSprite;
     private static Sprite dangerMarkerSprite;
+    private static Sprite occupantShadowSprite;
+    private static Sprite occupantRingSprite;
+    private static Sprite aimBracketsSprite;
     private static readonly Color wallColor   = new Color(0.38f, 0.28f, 0.16f); // 땅벽 갈색
     [SerializeField] private Color normalColor = new Color(0.8f, 0.85f, 0.9f);
     [SerializeField] private Color highlightColor = new Color(0.5f, 0.8f, 1f);
@@ -71,6 +77,9 @@ public class Tile : MonoBehaviour
             if (waveShelterRoot != null)
                 waveShelterRoot.localScale = Vector3.one * Mathf.Lerp(0.92f, 1.04f, pulse);
         }
+
+        if (CurrentHighlight == HighlightType.RecommendedMove && aimBrackets != null)
+            UpdateRecommendedMarker();
     }
 
     public void Init(Vector2Int pos)
@@ -79,7 +88,7 @@ public class Tile : MonoBehaviour
         SetHighlight(HighlightType.None);
     }
 
-    public enum HighlightType { None, Move, Attack, Selected, Danger, Skill, InvalidTarget, EchoPath, DoubleHit }
+    public enum HighlightType { None, Move, RecommendedMove, Attack, Selected, Danger, Skill, InvalidTarget, EchoPath, DoubleHit }
 
     /// <summary>현재 설정된 하이라이트 타입 (마우스 호버 복원에 사용)</summary>
     public HighlightType CurrentHighlight { get; private set; } = HighlightType.None;
@@ -87,6 +96,15 @@ public class Tile : MonoBehaviour
     /// <summary>타일 안쪽의 행동 표시와 별도로 보이는 적 공격 예고.</summary>
     public bool IsDanger { get; private set; } = false;
     public bool IsWaveShelter { get; private set; } = false;
+    public int WaveThreatTurns { get; private set; }
+
+    public void SetWaveExposure(int turns)
+    {
+        if (WaveThreatTurns == turns) return;
+        WaveThreatTurns = turns;
+        BoardManager.Instance?.NotifyThreatMarkersChanged();
+        RefreshDangerMarker();
+    }
 
     /// <summary>현재 행동 미리보기를 유지한 채 적 공격 예고를 갱신한다.</summary>
     public void SetDanger(EnemyUnit source, bool danger, bool specialPattern = false)
@@ -108,14 +126,14 @@ public class Tile : MonoBehaviour
         bool hasDanger = dangerSources.Count > 0;
         if (IsDanger == hasDanger) return;
         IsDanger = hasDanger;
-        BoardManager.Instance?.NotifyLayoutChanged();
+        BoardManager.Instance?.NotifyThreatMarkersChanged();
         RefreshDangerMarker();
         SetHighlight(CurrentHighlight);
     }
 
     private void RefreshDangerMarker()
     {
-        bool visible = IsDanger && !IsWall;
+        bool visible = (IsDanger || WaveThreatTurns > 0) && !IsWall;
         if (visible && dangerMarker == null)
         {
             var marker = new GameObject("AttackWarningCorners");
@@ -129,10 +147,13 @@ public class Tile : MonoBehaviour
         }
 
         if (dangerMarker != null)
+        {
             dangerMarker.enabled = visible;
+            dangerMarker.color = IsDanger ? dangerColor : new Color(0.70f, 0.55f, 1f, 0.88f);
+        }
     }
 
-    private static Sprite GetDangerMarkerSprite()
+    internal static Sprite GetDangerMarkerSprite()
     {
         if (dangerMarkerSprite != null) return dangerMarkerSprite;
 
@@ -166,9 +187,12 @@ public class Tile : MonoBehaviour
     /// <summary>대마법사 파동이 기둥에 가려지는 안전 칸에만 작은 청록 방패를 표시한다.</summary>
     public void SetWaveShelter(bool sheltered)
     {
+        if (IsWaveShelter == sheltered) return;
         IsWaveShelter = sheltered;
+        BoardManager.Instance?.NotifyThreatMarkersChanged();
         EnsureWaveShelterVisual();
         if (waveShelterRoot != null) waveShelterRoot.gameObject.SetActive(sheltered);
+        SetHighlight(CurrentHighlight);
     }
 
     private void EnsureWaveShelterVisual()
@@ -198,7 +222,7 @@ public class Tile : MonoBehaviour
         waveShelterRenderer.sortingOrder = 12;
     }
 
-    private static Sprite GetWaveShelterSprite()
+    internal static Sprite GetWaveShelterSprite()
     {
         if (waveShelterSprite != null) return waveShelterSprite;
 
@@ -237,13 +261,14 @@ public class Tile : MonoBehaviour
     public void SetHighlight(HighlightType type)
     {
         CurrentHighlight = type;
+        RefreshOccupantMarker();
         if (spriteRenderer == null) return;
 
         // 바닥 원화는 흰색으로 유지하고 이동/공격 표시는 별도 오버레이로 표현한다.
         // Highlight 자식이 없는 예전 프리팹은 기존 색상 변경 방식으로 폴백한다.
         if (highlightRenderer != null)
         {
-            spriteRenderer.color = IsWall ? wallColor : (usesStageSprite ? Color.white : normalColor);
+            spriteRenderer.color = IsWall ? wallColor : (usesStageSprite ? GroundTint : normalColor);
             targetHighlightColor = IsWall ? Color.clear : GetHighlightOverlayColor(type);
             if (!Application.isPlaying)
                 highlightRenderer.color = targetHighlightColor;
@@ -262,10 +287,7 @@ public class Tile : MonoBehaviour
         Sprite stageSprite = LoadStageSprite(stage);
         usesStageSprite = stageSprite != null;
         spriteRenderer.sprite = stageSprite != null ? stageSprite : defaultSprite;
-        spriteRenderer.color = IsWall ? wallColor : (usesStageSprite ? Color.white : normalColor);
-
-        // 새 바닥은 테두리가 없는 저대비 면이므로 칸 사이의 어두운 틈만 얇게 남긴다.
-        spriteRenderer.transform.localScale = Vector3.one * (stageSprite != null ? 0.93f : 0.86f);
+        spriteRenderer.transform.localScale = Vector3.one * 0.975f;
         SetHighlight(CurrentHighlight);
     }
 
@@ -275,6 +297,7 @@ public class Tile : MonoBehaviour
         return type switch
         {
             HighlightType.Move     => highlightColor,
+            HighlightType.RecommendedMove => new Color(0.63f, 0.94f, 1f),
             HighlightType.Attack   => selectedColor,
             HighlightType.InvalidTarget => dangerColor,
             HighlightType.Danger   => dangerColor,
@@ -290,14 +313,17 @@ public class Tile : MonoBehaviour
     {
         if (type == HighlightType.None && IsDanger)
             return WithAlpha(dangerColor, 0.24f);
+        if (type == HighlightType.None && IsWaveShelter)
+            return new Color(0.19f, 0.78f, 0.60f, 0.25f);
 
         return type switch
         {
-            HighlightType.Move     => WithAlpha(highlightColor, 0.42f),
+            HighlightType.Move     => WithAlpha(highlightColor, IsDanger ? 0.24f : 0.42f),
+            HighlightType.RecommendedMove => new Color(0.49f, 0.89f, 1f, 0.70f),
             HighlightType.Attack   => WithAlpha(selectedColor, 0.52f),
             HighlightType.InvalidTarget => WithAlpha(dangerColor, 0.40f),
             HighlightType.Danger   => WithAlpha(dangerColor, 0.45f),
-            HighlightType.Selected => WithAlpha(selectedColor, 0.50f),
+            HighlightType.Selected => IsOccupied ? WithAlpha(selectedColor, 0.50f) : new Color(0.26f, 1f, 0.73f, 0.52f),
             HighlightType.Skill    => WithAlpha(skillColor, 0.44f),
             HighlightType.EchoPath => new Color(0.54f, 0.64f, 1f, 0.48f),
             HighlightType.DoubleHit => new Color(1f, 0.54f, 0.91f, 0.72f),
@@ -349,8 +375,138 @@ public class Tile : MonoBehaviour
     {
         if (ReferenceEquals(OccupiedUnit, unit)) return;
         OccupiedUnit = unit;
+        RefreshOccupantMarker();
         BoardManager.Instance?.NotifyLayoutChanged();
     }
 
     public void ClearUnit() => SetUnit(null);
+
+    private Color GroundTint => (GridPos.x + GridPos.y) % 2 == 0
+        ? Color.white : new Color(0.962f, 0.972f, 0.967f);
+
+    private void RefreshOccupantMarker()
+    {
+        bool occupied = OccupiedUnit is PlayerUnit or EnemyUnit;
+        bool player = OccupiedUnit is PlayerUnit;
+        if (occupied && occupantShadow == null)
+        {
+            if (occupantShadowSprite == null) occupantShadowSprite = MakeFootSprite(ring: false);
+            if (occupantRingSprite == null) occupantRingSprite = MakeFootSprite(ring: true);
+            occupantShadow = AddFootSprite("OccupantShadow", occupantShadowSprite, 3, 0.81f, 0.39f);
+            occupantRing = AddFootSprite("OccupantRing", occupantRingSprite, 4, 0.71f, 0.24f);
+            occupantShadow.color = new Color(0.025f, 0.035f, 0.042f, 0.94f);
+        }
+        if (occupantShadow != null)
+        {
+            occupantShadow.enabled = occupied;
+            occupantRing.enabled = occupied;
+            bool aimedOccupant = CurrentHighlight is HighlightType.Attack or HighlightType.Selected or HighlightType.DoubleHit;
+            occupantRing.color = player ? new Color(0.52f, 0.93f, 1f, 0.96f)
+                : aimedOccupant ? new Color(1f, 0.83f, 0.48f, 1f) : new Color(0.91f, 0.64f, 0.50f, 0.72f);
+        }
+        bool recommended = CurrentHighlight == HighlightType.RecommendedMove;
+        bool aimed = recommended || CurrentHighlight == HighlightType.Selected || (OccupiedUnit is EnemyUnit &&
+            CurrentHighlight is HighlightType.Attack or HighlightType.DoubleHit);
+        if (aimed && aimBrackets == null)
+        {
+            var bracketObject = new GameObject("AimBrackets");
+            bracketObject.transform.SetParent(transform, false);
+            aimBrackets = bracketObject.AddComponent<SpriteRenderer>();
+            aimBrackets.sprite = GetAimBracketsSprite();
+            aimBrackets.sortingOrder = 9;
+        }
+        if (aimBrackets != null)
+        {
+            aimBrackets.enabled = aimed;
+            if (!recommended) aimBrackets.transform.localScale = Vector3.one;
+            if (recommended)
+            {
+                aimBrackets.color = new Color(0.63f, 0.96f, 1f);
+                UpdateRecommendedMarker();
+                return;
+            }
+            aimBrackets.color = CurrentHighlight == HighlightType.DoubleHit
+                ? new Color(1f, 0.66f, 0.94f)
+                : OccupiedUnit is EnemyUnit ? new Color(1f, 0.85f, 0.47f) : new Color(0.46f, 1f, 0.82f);
+        }
+    }
+
+    private void UpdateRecommendedMarker()
+    {
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.2f);
+        float scale = 0.77f + 0.12f * pulse * CombatPresentationSettings.MotionScale;
+        aimBrackets.transform.localScale = new Vector3(scale, scale, 1f);
+    }
+
+    internal static Sprite GetAimBracketsSprite()
+    {
+        if (aimBracketsSprite == null) aimBracketsSprite = MakeAimBrackets();
+        return aimBracketsSprite;
+    }
+
+    internal void ApplyHighlightImmediately()
+    {
+        if (highlightRenderer != null) highlightRenderer.color = targetHighlightColor;
+    }
+
+    private SpriteRenderer AddFootSprite(string objectName, Sprite sprite, int order, float width, float height)
+    {
+        var go = new GameObject(objectName);
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0f, -0.30f, 0f);
+        go.transform.localScale = new Vector3(width, height, 1f);
+        var renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.sortingOrder = order;
+        return renderer;
+    }
+
+    private static Sprite MakeFootSprite(bool ring)
+    {
+        const int size = 48;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float radius = new Vector2((x + 0.5f) / size - 0.5f, (y + 0.5f) / size - 0.5f).magnitude * 2f;
+            float alpha = ring ? Mathf.Clamp01(1f - Mathf.Abs(radius - 0.80f) * 13f)
+                : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.28f, 1f, radius));
+            pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+        }
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = ring ? "BoardFootRing" : "BoardFootShadow",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+            size, 0, SpriteMeshType.FullRect);
+    }
+
+    private static Sprite MakeAimBrackets()
+    {
+        const int size = 64;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 3; x < 9; x++)
+        {
+            int height = Mathf.Abs(y - size / 2);
+            if (height > 15 || (height < 12 && x > 5)) continue;
+            var color = new Color32(255, 255, 255, 255);
+            pixels[y * size + x] = color;
+            pixels[y * size + size - x - 1] = color;
+        }
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "BoardAimBrackets",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Point
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+            size, 0, SpriteMeshType.FullRect);
+    }
 }

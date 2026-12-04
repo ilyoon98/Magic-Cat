@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -21,10 +22,15 @@ public abstract class Unit : MonoBehaviour
     }
 
     [Header("Stats")]
-    public int maxHp = 3;
-    public int currentHp;
-    public int attackDamage = 1;
-    public int attackRange = 1;
+    [SerializeField, FormerlySerializedAs("maxHp")] private int maximumHealth = 3;
+    [SerializeField, FormerlySerializedAs("currentHp")] private int health;
+    [SerializeField, FormerlySerializedAs("attackDamage")] private int basicDamage = 1;
+    [SerializeField, FormerlySerializedAs("attackRange")] private int basicRange = 1;
+
+    public int maxHp { get => maximumHealth; protected set => maximumHealth = value; }
+    public int currentHp { get => health; protected set => health = value; }
+    public int attackDamage { get => basicDamage; protected set => basicDamage = value; }
+    public int attackRange { get => basicRange; protected set => basicRange = value; }
 
     public Vector2Int GridPos { get; protected set; }
     public bool IsAlive => currentHp > 0;
@@ -33,7 +39,10 @@ public abstract class Unit : MonoBehaviour
 
     private bool placed = false;
     private bool deathStarted = false;
+    private bool defeatPresentationFinished;
     private Coroutine attackPoseRoutine;
+    private Vector3 attackRestScale;
+    private Quaternion attackRestRotation;
     private int boardMotionVersion;
     private bool boardMotionActive;
     private System.Action restoreBoardMotionPose;
@@ -45,14 +54,11 @@ public abstract class Unit : MonoBehaviour
     private Color hitFlashTint;
     private double hitFlashStartedAt;
     private float hitFlashDuration;
-    private static int pendingAttackImpacts;
+    internal bool IsInBoardMotion => boardMotionActive;
+    internal bool IsPlayingDefeatPresentation =>
+        deathStarted && !defeatPresentationFinished && gameObject.activeInHierarchy;
 
-    public static bool HasPendingAttackImpacts => pendingAttackImpacts > 0;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetPendingAttackState() => pendingAttackImpacts = 0;
-
-    public static void CancelPendingAttackImpacts() => pendingAttackImpacts = 0;
+    private protected virtual UnitMotionProfile MotionProfile => UnitMotionProfile.Default;
 
     /// <summary>
     /// 패배 원인별 인게임 연출 선택 지점. 이후 보스 전용 연출은 이 매핑만 확장한다.
@@ -161,6 +167,7 @@ public abstract class Unit : MonoBehaviour
 
     protected virtual void OnDisable()
     {
+        StopAttackPose();
         CancelBoardMotion();
         StopHitFlash();
     }
@@ -179,6 +186,7 @@ public abstract class Unit : MonoBehaviour
 
     protected int BeginBoardMotion()
     {
+        StopAttackPose();
         CancelBoardMotion();
         boardMotionActive = true;
         return ++boardMotionVersion;
@@ -201,6 +209,7 @@ public abstract class Unit : MonoBehaviour
 
         GridPos = pos;
         BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+        if (this is EnemyUnit) GetComponent<EnemyHPDisplay>()?.UpdateAnchor(pos);
     }
 
     protected void ActivateLandingTile(Vector2Int pos)
@@ -237,20 +246,8 @@ public abstract class Unit : MonoBehaviour
     private IEnumerator SmoothMoveAndCheck(int motion, Vector3 target, Vector2Int gridPos)
     {
         Vector3 start = transform.position;
-        float duration = 0.15f;
-        float arcHeight = 0.075f;
-        EnemyUnit movingEnemy = this as EnemyUnit;
-        EffectManager.EnemyAttackVisual moveVisual = EffectManager.EnemyAttackVisual.Generic;
-        if (movingEnemy != null)
-        {
-            moveVisual = EffectManager.ResolveEnemyVisual(movingEnemy);
-            if (movingEnemy is GoblinUnit) { duration = 0.12f; arcHeight = 0.13f; }
-            else if (movingEnemy is ShadowHandUnit) { duration = 0.10f; arcHeight = 0.01f; }
-            else if (movingEnemy is StarMothUnit) { duration = 0.11f; arcHeight = 0.17f; }
-            else if (movingEnemy is GolemUnit) { duration = 0.22f; arcHeight = 0.025f; }
-            if (!(movingEnemy is GolemUnit))
-                EffectManager.Instance?.PlayEnemyMoveVisual(moveVisual, start, target);
-        }
+        var (duration, arcHeight, effectOnLanding) = MotionProfile.Move;
+        if (!effectOnLanding) OnMovePresented(start, target);
 
         float elapsed = 0f;
         while (elapsed < duration)
@@ -264,8 +261,7 @@ public abstract class Unit : MonoBehaviour
             yield return null;
         }
         if (!CompleteBoardMotion(motion)) yield break;
-        if (movingEnemy is GolemUnit)
-            EffectManager.Instance?.PlayEnemyMoveVisual(moveVisual, start, target);
+        if (effectOnLanding) OnMovePresented(start, target);
         // 이동 완료 후 바닥 오브젝트 발동
         ActivateLandingTile(gridPos);
     }
@@ -289,23 +285,8 @@ public abstract class Unit : MonoBehaviour
             transform.rotation = finalRotation;
             if (sr != null) sr.color = finalColor;
         };
-        float startScale = 0.56f;
-        float duration = 0.26f;
-        float verticalOffset = 0f;
-        float startTilt = 0f;
-
-        if (this is EnemyUnit enemy)
-        {
-            EffectManager.EnemyAttackVisual visual = EffectManager.ResolveEnemyVisual(enemy);
-            EffectManager.Instance?.PlayEnemySpawnVisual(visual, finalPosition);
-            if (enemy is GoblinUnit) { startScale = 0.42f; duration = 0.24f; verticalOffset = 0.18f; startTilt = -8f; }
-            else if (enemy is ShadowHandUnit) { startScale = 0.68f; duration = 0.30f; verticalOffset = -0.22f; }
-            else if (enemy is StarMothUnit) { startScale = 0.72f; duration = 0.34f; verticalOffset = 0.34f; startTilt = 10f; }
-            else if (enemy is DoppelgangerUnit) { startScale = 0.34f; duration = 0.36f; verticalOffset = -0.08f; }
-            else if (enemy is GolemUnit) { startScale = 1.18f; duration = 0.38f; verticalOffset = 0.30f; }
-            else if (enemy is CentaurusUnit) { startScale = 0.50f; duration = 0.34f; verticalOffset = 0.18f; startTilt = -6f; }
-            else if (enemy is ArchmageUnit) { startScale = 0.62f; duration = 0.48f; verticalOffset = 0.12f; startTilt = 14f; }
-        }
+        var (startScale, duration, verticalOffset, startTilt, wobble) = MotionProfile.Spawn;
+        OnSpawnPresented(finalPosition);
 
         transform.localScale = finalScale * startScale;
         transform.position = finalPosition + Vector3.up * verticalOffset;
@@ -321,17 +302,9 @@ public abstract class Unit : MonoBehaviour
             float p = t - 1f;
             float back = 1f + 2.70158f * p * p * p + 1.70158f * p * p;
             float settle = Mathf.LerpUnclamped(startScale, 1f, back);
-            if (this is DoppelgangerUnit)
-            {
-                float squash = Mathf.Sin(t * Mathf.PI * 2f) * (1f - t) * 0.24f;
-                transform.localScale = new Vector3(
-                    finalScale.x * (settle + squash),
-                    finalScale.y * (settle - squash * 0.65f), finalScale.z);
-            }
-            else
-            {
-                transform.localScale = finalScale * settle;
-            }
+            float squash = Mathf.Sin(t * Mathf.PI * 2f) * (1f - t) * wobble;
+            transform.localScale = new Vector3(finalScale.x * (settle + squash),
+                finalScale.y * (settle - squash * 0.65f), finalScale.z * (wobble > 0f ? 1f : settle));
             transform.position = Vector3.Lerp(finalPosition + Vector3.up * verticalOffset, finalPosition, back);
             transform.rotation = Quaternion.Lerp(
                 finalRotation * Quaternion.Euler(0f, 0f, startTilt), finalRotation, t);
@@ -342,12 +315,19 @@ public abstract class Unit : MonoBehaviour
         CompleteBoardMotion(motion);
     }
 
-    public virtual void TakeDamage(int amount, bool isCritical = false)
+    public virtual void TakeDamage(int amount, bool isCritical = false) =>
+        ApplyDamage(amount, isCritical, default, instantDefeat: false);
+
+    internal void TakeImpact(int amount, CombatHitSource source, bool instantDefeat = false) =>
+        ApplyDamage(amount, false, source, instantDefeat);
+
+    private void ApplyDamage(int amount, bool isCritical, CombatHitSource source, bool instantDefeat)
     {
-        if (deathStarted) return;
+        if (deathStarted || amount <= 0 || !IsAlive) return;
 
         // 치트: 무적 (플레이어만)
-        if (this is PlayerUnit &&
+        bool playerHit = this is PlayerUnit;
+        if (playerHit && !instantDefeat &&
             CheatManager.Instance != null && CheatManager.Instance.Invincible)
         {
             DamagePopup.Create(transform.position, 0, isHeal: false);
@@ -355,29 +335,43 @@ public abstract class Unit : MonoBehaviour
         }
 
         int previousHp = currentHp;
-        currentHp -= amount;
-        currentHp = Mathf.Max(0, currentHp);
-        AudioManager.Instance?.PlaySFX(isCritical ? "SFX_Critical" : "SFX_Hit");
+        currentHp = instantDefeat ? 0 : Mathf.Max(0, currentHp - amount);
 
-        // 피격 이펙트
-        if (this is PlayerUnit)
-            EffectManager.Instance?.PlayPlayerHit(transform.position);
-        else if (isCritical)
-            EffectManager.Instance?.PlayCritical(transform.position);
+        if (playerHit)
+        {
+            if (!IsAlive)
+            {
+                GameManager.LastKillerName = source.Key ?? "";
+                GameManager.LastKillerUnit = source.Attacker;
+            }
+            EffectManager.Instance?.PlayPlayerImpact(source, transform.position, previousHp - currentHp, !IsAlive);
+            DamagePopup.Create(transform.position, previousHp - currentHp, isPlayerDamage: true, instant: instantDefeat);
+            PortraitPanel.Instance?.PlayHealthLoss(previousHp, currentHp);
+            if (!string.IsNullOrEmpty(source.Key))
+            {
+                string cause = source.Attacker != null ? $"{source.Label}의 공격" : source.Label;
+                GameUI.Instance?.ShowNotify(instantDefeat ? $"{cause} · 즉사"
+                    : cause, 0.8f);
+            }
+        }
         else
-            EffectManager.Instance?.PlayBlood(transform.position);
-
-        // 데미지 팝업
-        DamagePopup.Create(transform.position, amount, isHeal: false, isCritical: isCritical);
+        {
+            AudioManager.Instance?.PlaySFX(isCritical ? "SFX_Critical" : "SFX_Hit");
+            EffectManager.Instance?.PlayEnemyHit(transform.position, isCritical);
+            DamagePopup.Create(transform.position, amount, isCritical: isCritical);
+            if (previousHp > currentHp) OnDamagePresented(isCritical);
+        }
 
         OnHpChanged();
-        if (this is PlayerUnit && currentHp != previousHp)
-            GameManager.Instance?.RefreshCombatPressure();
+        if (playerHit) GameManager.Instance?.RefreshCombatPressure();
 
         if (IsAlive)
             StartHitFlash(isCritical);
         else
+        {
             OnDeath();
+            if (playerHit) GameManager.Instance?.OnPlayerDead();
+        }
     }
 
     /// <summary>
@@ -462,13 +456,17 @@ public abstract class Unit : MonoBehaviour
     }
 
     protected virtual void OnHpChanged() { }
+    protected virtual void OnDamagePresented(bool critical) { }
 
     protected virtual void OnDeath()
     {
         if (deathStarted) return;
         deathStarted = true;
+        StopAttackPose();
         CancelBoardMotion();
         StopHitFlash();
+        if (this is PlayerUnit)
+            transform.Find("PlayerCellLabel")?.gameObject.SetActive(false);
         GetComponent<StatusEffectHandler>()?.ClearStatusVisuals();
         AudioManager.Instance?.PlaySFX("SFX_Death");
         Debug.Log($"[Unit] {name} 사망");
@@ -480,9 +478,15 @@ public abstract class Unit : MonoBehaviour
         if (this is EnemyUnit && gameObject.activeInHierarchy)
             StartCoroutine(DeathAnimation());
         else if (this is PlayerUnit && gameObject.activeInHierarchy)
-            StartCoroutine(PlayerDeathAnimation());
+            StartCoroutine(PlayDefeatPresentation());
         else
             gameObject.SetActive(false);
+    }
+
+    private IEnumerator PlayDefeatPresentation()
+    {
+        yield return PlayerDeathAnimation();
+        defeatPresentationFinished = true;
     }
 
     private IEnumerator PlayerDeathAnimation()
@@ -1204,9 +1208,6 @@ public abstract class Unit : MonoBehaviour
 
     private IEnumerator DeathAnimation()
     {
-        var hp = transform.Find("HPDisplay");
-        if (hp != null) hp.gameObject.SetActive(false);
-
         EffectManager.Instance?.PlayEnemyDefeat(transform.position, IsBoss);
 
         var sr = GetComponent<SpriteRenderer>();
@@ -1248,77 +1249,71 @@ public abstract class Unit : MonoBehaviour
         // 벽 너머·시야 밖 타격을 허용해 예고 표시와 어긋났다.
         if (!IsInAttackRange(target)) return;
 
-        bool hostile = this is EnemyUnit;
         bool heavy = attackDamage >= 2 || IsBoss;
-        EffectManager.Instance?.PlayAttackTrail(transform.position, target.transform.position, hostile, heavy);
-        if (attackPoseRoutine == null && restoreBoardMotionPose == null && gameObject.activeInHierarchy)
-            attackPoseRoutine = StartCoroutine(AttackPose(target.transform.position, heavy));
+        PresentAttack(target.transform.position, heavy);
+        ResolveBasicAttack(target, heavy);
+    }
+
+    protected virtual void ResolveBasicAttack(Unit target, bool heavy) => target.TakeDamage(attackDamage);
+
+    protected void PresentAttack(Vector3 target, bool heavy)
+    {
+        OnAttackPresented(target, heavy);
+        PlayAttackPose(target, heavy);
+    }
+
+    protected virtual void OnSpawnPresented(Vector3 position) { }
+    protected virtual void OnMovePresented(Vector3 from, Vector3 to) { }
+
+    protected virtual void OnAttackPresented(Vector3 target, bool heavy)
+    {
+        EffectManager.Instance?.PlayAttackTrail(transform.position, target, false, heavy);
         AudioManager.Instance?.PlaySFX(heavy ? "SFX_HeavyAttack" : "SFX_Attack");
-
-        // 플레이어 투사체는 이 메서드가 착탄 콜백에서 호출되므로 즉시 판정한다.
-        // 적의 근접 공격만 타격 모션의 정점까지 짧게 기다린 뒤 피해를 적용한다.
-        if (this is EnemyUnit)
-            QueueAttackDamage(target, attackDamage, heavy ? 0.14f : 0.10f);
-        else
-            target.TakeDamage(attackDamage);
     }
 
-    /// <summary>
-    /// 공격 연출 이후 피해를 적용하고 TurnManager가 명중 완료까지 기다릴 수 있게 추적한다.
-    /// 특수 광역 공격도 같은 경로를 사용해 다음 턴이 먼저 열리지 않게 한다.
-    /// </summary>
-    protected void QueueAttackDamage(Unit target, int amount, float delay,
-        System.Action beforeImpact = null)
+    protected void PlayAttackPose(Vector3 target, bool heavy)
     {
-        if (target == null || !target.IsAlive) return;
-        pendingAttackImpacts++;
-        StartCoroutine(ResolveQueuedAttack(target, amount, Mathf.Max(0f, delay), beforeImpact));
+        if (attackPoseRoutine != null || IsInBoardMotion || deathStarted || !isActiveAndEnabled) return;
+        attackRestScale = transform.localScale;
+        attackRestRotation = transform.rotation;
+        attackPoseRoutine = StartCoroutine(AttackPose(target, MotionProfile.GetAttack(heavy)));
     }
 
-    private IEnumerator ResolveQueuedAttack(Unit target, int amount, float delay,
-        System.Action beforeImpact)
+    private IEnumerator AttackPose(Vector3 targetPosition, AttackMotion motion)
     {
-        if (delay > 0f) yield return new WaitForSeconds(delay);
-
-        if (target != null && target.IsAlive)
-        {
-            OnBeforeAttackImpact(target);
-            beforeImpact?.Invoke();
-            target.TakeDamage(amount);
-        }
-        pendingAttackImpacts = Mathf.Max(0, pendingAttackImpacts - 1);
-    }
-
-    protected virtual void OnBeforeAttackImpact(Unit target) { }
-
-    private IEnumerator AttackPose(Vector3 targetPosition, bool heavy)
-    {
-        Vector3 baseScale = transform.localScale;
-        Quaternion baseRotation = transform.rotation;
         float direction = targetPosition.x >= transform.position.x ? -1f : 1f;
-        float duration = heavy ? 0.24f : 0.18f;
+        float motionScale = CombatPresentationSettings.MotionScale;
         float elapsed = 0f;
 
-        while (elapsed < duration && !deathStarted)
+        while (elapsed < motion.Duration)
         {
             elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            float strike = Mathf.Sin(t * Mathf.PI);
-            float overshoot = Mathf.Sin(Mathf.Clamp01(t * 1.6f) * Mathf.PI);
+            float t = Mathf.Clamp01(elapsed / motion.Duration);
+            float pull = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / motion.Windup));
+            float swing = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(motion.Windup, 1f, t));
+            float pose = swing - 0.43f * pull;
             transform.localScale = new Vector3(
-                baseScale.x * (1f + strike * (heavy ? 0.16f : 0.10f)),
-                baseScale.y * (1f - strike * (heavy ? 0.12f : 0.07f)),
-                baseScale.z);
-            transform.rotation = baseRotation * Quaternion.Euler(0f, 0f,
-                direction * overshoot * (heavy ? 7f : 4f));
+                attackRestScale.x * (1f + pose * motion.Width * motionScale),
+                attackRestScale.y * (1f + pose * motion.Height * motionScale),
+                attackRestScale.z);
+            transform.rotation = attackRestRotation * Quaternion.Euler(0f, 0f,
+                direction * pose * motion.Tilt * motionScale);
             yield return null;
         }
+        RestoreAttackPose();
+    }
 
-        if (!deathStarted)
-        {
-            transform.localScale = baseScale;
-            transform.rotation = baseRotation;
-        }
+    private void StopAttackPose()
+    {
+        if (attackPoseRoutine == null) return;
+        StopCoroutine(attackPoseRoutine);
+        RestoreAttackPose();
+    }
+
+    private void RestoreAttackPose()
+    {
+        transform.localScale = attackRestScale;
+        transform.rotation = attackRestRotation;
         attackPoseRoutine = null;
     }
 
@@ -1328,6 +1323,7 @@ public abstract class Unit : MonoBehaviour
     public void ForceMove(Vector2Int pos)
     {
         if (deathStarted || !isActiveAndEnabled) return;
+        StopAttackPose();
         CancelBoardMotion();
         SetBoardPosition(pos);
         transform.position = BoardManager.Instance.GridToWorld(pos);
@@ -1426,7 +1422,7 @@ public abstract class Unit : MonoBehaviour
     /// 공격 판정(IsInAttackRange)과 예고 표시(EnemyUnit.RefreshWarning)가
     /// 반드시 이 목록 하나만 보도록 해서 둘이 어긋나지 않게 한다.
     /// </summary>
-    public List<Vector2Int> GetAttackableTiles()
+    public List<Vector2Int> GetAttackableTiles(bool includeTilesBeyondPlayer = false)
     {
         var result = new List<Vector2Int>();
         Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
@@ -1440,7 +1436,8 @@ public abstract class Unit : MonoBehaviour
                 if (tile == null || tile.IsWall) break; // 보드 밖·벽 → 그 너머 불가
 
                 result.Add(pos);
-                if (tile.IsOccupied) break;            // 유닛에 막힘 → 그 너머 불가
+                if (tile.IsOccupied && !(includeTilesBeyondPlayer && tile.OccupiedUnit is PlayerUnit))
+                    break;
             }
         }
         return result;

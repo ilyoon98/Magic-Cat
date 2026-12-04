@@ -58,7 +58,6 @@ public class SceneBootstrapper : MonoBehaviour
         new GameObject("StageManager").AddComponent<StageManager>();
         new GameObject("CheatManager").AddComponent<CheatManager>();
         new GameObject("AudioManager").AddComponent<AudioManager>();
-        new GameObject("ScreenshotManager").AddComponent<ScreenshotManager>();
         new GameObject("BoardBackground").AddComponent<BoardBackground>();
         new GameObject("FloorObjectManager").AddComponent<FloorObjectManager>();
         new GameObject("WallManager").AddComponent<WallManager>();
@@ -79,14 +78,13 @@ public class SceneBootstrapper : MonoBehaviour
 
         var bgSr = go.AddComponent<SpriteRenderer>();
         bgSr.sprite     = squareSprite;
-        bgSr.color      = new Color(0.08f, 0.09f, 0.14f); // 격자선
+        bgSr.color      = new Color(0.22f, 0.25f, 0.23f, 0.80f);
         bgSr.sortingOrder = 0;
 
         var inner = new GameObject("Inner");
         inner.transform.SetParent(go.transform);
         inner.transform.localPosition = Vector3.zero;
-        // 보드 크기는 유지하면서 타일 사이의 빈 틈만 줄여 셀 자체가 더 크게 읽히게 한다.
-        inner.transform.localScale    = Vector3.one * 0.92f;
+        inner.transform.localScale    = Vector3.one * 0.975f;
 
         var innerSr = inner.AddComponent<SpriteRenderer>();
         innerSr.sprite     = squareSprite;
@@ -97,7 +95,7 @@ public class SceneBootstrapper : MonoBehaviour
         var highlight = new GameObject("Highlight");
         highlight.transform.SetParent(go.transform);
         highlight.transform.localPosition = Vector3.zero;
-        highlight.transform.localScale    = Vector3.one * 0.88f;
+        highlight.transform.localScale    = Vector3.one * 0.935f;
 
         var highlightSr = highlight.AddComponent<SpriteRenderer>();
         highlightSr.sprite       = squareSprite;
@@ -163,20 +161,8 @@ public class SceneBootstrapper : MonoBehaviour
     // ── 4. 유닛 배치 ──────────────────────────────────────────────────────
     private void SetupTestEntities()
     {
-        // 플레이어 (Portraits 이미지를 검은 외곽선 육각 토큰으로 표시)
-        var playerGo = new GameObject("Player");
-        var sr = playerGo.AddComponent<SpriteRenderer>();
-        sr.sortingOrder = 5;
-        var player = playerGo.AddComponent<ElementalPlayerUnit>();
-        player.SetVisualStage(1);
-        player.maxHp        = 3;
-        player.currentHp    = 3;   // Awake 타이밍 문제 보정
-        player.attackDamage = 1;
-        player.attackRange  = 2;
-        playerGo.AddComponent<StatusEffectHandler>();
-
+        var player = StageManager.CreatePlayer(1);
         TurnManager.Instance.SetPlayer(player);
-        playerGo.AddComponent<PlayerInputController>().Init(player);
         player.PlaceOnBoard(new Vector2Int(0, 0));
         // 적 스폰은 GameManager.StartGame(stage) → StageManager.InitStage()에서 처리
     }

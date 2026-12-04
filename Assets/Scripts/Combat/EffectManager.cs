@@ -1,27 +1,12 @@
 using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 /// <summary>
 /// ToonFX 이펙트를 위치에 스폰하는 매니저
 /// </summary>
-public class EffectManager : MonoBehaviour
+public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
 {
-    public enum EnemyAttackVisual
-    {
-        Generic,
-        GoblinSlash,
-        ShadowClaw,
-        StarMothPrism,
-        DoppelgangerBeam,
-        GolemQuake,
-        CentaurusCharge,
-        ArchmageRitual
-    }
-
     private enum FallbackFxStyle
     {
         Attack, Critical, Explosion, Heal,
@@ -32,18 +17,11 @@ public class EffectManager : MonoBehaviour
 
     public static EffectManager Instance { get; private set; }
 
-    // 이펙트 프리팹 참조
-    public GameObject fxPunchNormal;
-    public GameObject fxPunchCritical;
-    public GameObject fxExplosion;
-    public GameObject fxHeal;
-    public GameObject fxFireHit;
-    public GameObject fxWaterHit;
-    public GameObject fxEarthHit;
-    public GameObject fxWoodHit;
-    public GameObject fxPlayerHit;   // HeartsPinkExplosion — 플레이어 피격
-    public GameObject fxPlayerTransform; // PoofExplosionDark — 패배 변신
-    public GameObject fxBlood;       // Blood — 적 피격
+    private CombatFxPalette palette;
+    private Shader particleShader;
+    private Material softParticle;
+    private Material healParticle;
+    private readonly Dictionary<Material, Material> compatibleMaterials = new();
 
     private Coroutine cameraShakeRoutine;
     private Camera shakeCamera;
@@ -65,10 +43,16 @@ public class EffectManager : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        LoadEffects();
+        palette = Resources.Load<CombatFxPalette>("Effects/CombatFxPalette");
+        particleShader = Resources.Load<Shader>("Rendering/CombatParticle");
     }
 
     private void OnDisable()
+    {
+        RestoreCameraAndTime();
+    }
+
+    private void RestoreCameraAndTime()
     {
         // 씬 전환 중 흔들림 코루틴이 끊겨도 카메라가 오프셋 위치에 남지 않게 한다.
         if (cameraShakeRoutine != null && shakeCamera != null)
@@ -80,68 +64,127 @@ public class EffectManager : MonoBehaviour
         hitStopRoutine = null;
     }
 
-    private void LoadEffects()
+    internal void ClearBattleEffects()
     {
-        // 패배 변신은 실제 플레이어 빌드에서도 사용하므로 Resources에서 우선 로드한다.
-        fxPlayerTransform = Resources.Load<GameObject>("Effects/PoofExplosionDark");
-#if UNITY_EDITOR
-        // 경로 prefix
-        const string P = "Assets/ToonFX/Prefabs/";
-        fxPunchNormal   = Load(P + "Punches/PunchNormal.prefab");
-        fxPunchCritical = Load(P + "Punches/PunchCritical.prefab");
-        fxExplosion     = Load(P + "Explosions/ExplosionBig.prefab");
-        fxHeal          = Load(P + "Hearts/HeartsPink.prefab");
-        fxFireHit       = Load(P + "Fire/New/FireRed.prefab");
-        fxWaterHit      = Load(P + "Water and Bubbles/BubbleBlast.prefab");
-        fxEarthHit      = Load(P + "Explosions/ExplosionSimple.prefab");
-        fxWoodHit       = Load(P + "Splat/SplatGreen.prefab");
-        // 피격에 하트가 터지면 회복으로 오해하기 쉬우므로 타격 계열을 사용한다.
-        fxPlayerHit     = Load(P + "Punches/PunchNormal.prefab");
-        fxBlood         = Load(P + "Blood/Blood.prefab");
-        if (fxPlayerTransform == null)
-            fxPlayerTransform = Load(P + "Explosions/PoofExplosionDark.prefab");
-#endif
+        StopAllCoroutines();
+        RestoreCameraAndTime();
+        GameUI.Instance?.ClearImpactFlash();
+        foreach (Transform effect in transform)
+        {
+            effect.gameObject.SetActive(false);
+            Destroy(effect.gameObject);
+        }
+        prefabPools.Clear();
+        fallbackParticlePool.Clear();
+        impactAccentPool.Clear();
+        attackStreakPool.Clear();
     }
 
-#if UNITY_EDITOR
-    private static GameObject Load(string path)
+    private void OnDestroy()
     {
-        var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
-        if (go == null) Debug.LogWarning($"[EffectManager] 프리팹 없음: {path}");
-        return go;
+        foreach (Material material in compatibleMaterials.Values) Destroy(material);
+        if (softParticle != null) Destroy(softParticle.mainTexture);
+        if (healParticle != null) Destroy(healParticle.mainTexture);
+        Destroy(softParticle);
+        Destroy(healParticle);
     }
-#endif
 
-    public void PlayAttack(Vector3 pos)     => Spawn(fxPunchNormal, pos, FallbackFxStyle.Attack);
-    public void PlayCritical(Vector3 pos)   => Spawn(fxPunchCritical, pos, FallbackFxStyle.Critical);
-    public void PlayExplosion(Vector3 pos)  => Spawn(fxExplosion, pos, FallbackFxStyle.Explosion);
-    public void PlayHeal(Vector3 pos)       => Spawn(fxHeal, pos, FallbackFxStyle.Heal);
-    public void PlayFireHit(Vector3 pos)    => Spawn(fxFireHit, pos, FallbackFxStyle.Fire);
-    public void PlayWaterHit(Vector3 pos)   => Spawn(fxWaterHit, pos, FallbackFxStyle.Water);
-    public void PlayEarthHit(Vector3 pos)   => Spawn(fxEarthHit, pos, FallbackFxStyle.Earth);
-    public void PlayWoodHit(Vector3 pos)    => Spawn(fxWoodHit, pos, FallbackFxStyle.Wood);
-    public void PlayPlayerHit(Vector3 pos)  => Spawn(fxPlayerHit, pos, FallbackFxStyle.PlayerHit);
+    public void PlayAttack(Vector3 pos)     => Spawn(palette?.hit, pos, FallbackFxStyle.Attack, 1.35f, 1.6f);
+    public void PlayCritical(Vector3 pos)   => Spawn(palette?.critical, pos, FallbackFxStyle.Critical, 1.70f, 1.45f);
+    public void PlayExplosion(Vector3 pos)  => Spawn(palette?.explosion, pos, FallbackFxStyle.Explosion);
+    public void PlayHeal(Vector3 pos)
+    {
+        PlayPrefab(palette?.heal, pos, 1.38f, 1.3f);
+        SpawnFallback(pos, FallbackFxStyle.Heal);
+    }
+    public void PlayFireHit(Vector3 pos)    => Spawn(palette?.fire, pos, FallbackFxStyle.Fire);
+    public void PlayWaterHit(Vector3 pos)   => Spawn(palette?.water, pos, FallbackFxStyle.Water, 1.18f);
+    public void PlayEarthHit(Vector3 pos)   => Spawn(palette?.earth, pos, FallbackFxStyle.Earth);
+    public void PlayWoodHit(Vector3 pos)    => Spawn(palette?.wood, pos, FallbackFxStyle.Wood);
+    internal void PlayPlayerImpact(CombatHitSource source, Vector3 position, int damage, bool lethal)
+    {
+        string key = source.Key;
+        Color color = GetImpactColor(key);
+        bool heavy = lethal || damage > 1 || (source.Attacker != null && source.Attacker.IsBoss);
+        (FallbackFxStyle style, bool slash) = key switch
+        {
+            "Goblin" or "Orc" or "Centaur" => (FallbackFxStyle.PlayerHit, true),
+            "BriarHound" => (FallbackFxStyle.Wood, true),
+            "Slime" => (FallbackFxStyle.Water, false),
+            "Eyeball" or "ChronoOwl" => (FallbackFxStyle.SkillQ, false),
+            "ShadowHand" or "EclipseMarten" or "Doppelganger" => (FallbackFxStyle.SkillE, true),
+            "Golem" or "WallLaunch" => (FallbackFxStyle.Earth, false),
+            "Trap" => (FallbackFxStyle.Trap, false),
+            "Burn" => (FallbackFxStyle.Fire, false),
+            "StarMoth" or "Archmage" => (FallbackFxStyle.EchoImpact, false),
+            _ => (FallbackFxStyle.PlayerHit, true)
+        };
+
+        if (key == "Trap")
+            PlayTrap(source.Origin ?? position);
+        else if (key != "Archmage")
+        {
+            SpawnFallback(position, style);
+            StartCoroutine(AnimateImpactAccent(position, color, heavy ? 1.32f : 0.92f, slash));
+        }
+        Vector2 direction = source.Origin.HasValue ? (Vector2)(position - source.Origin.Value) : Vector2.down;
+        StartCameraShake(heavy ? 0.20f : 0.125f, heavy ? 0.11f : 0.056f, direction);
+        color.a = heavy ? 0.16f : 0.09f;
+        ShowImpactFlash(color, heavy ? 0.23f : 0.15f);
+        if (key != "Archmage") StartHitStop(heavy ? 0.038f : 0.021f, 0.08f);
+        AudioManager.Instance?.PlaySFX(string.IsNullOrEmpty(key) ? "SFX_Hit" : $"SFX_Impact_{key}");
+    }
+
+    internal static Color GetImpactColor(string key) => key switch
+    {
+        "Goblin" => new Color(1f, 0.61f, 0.26f),
+        "Orc" => new Color(0.98f, 0.34f, 0.19f),
+        "Centaur" => new Color(1f, 0.74f, 0.25f),
+        "BriarHound" => new Color(0.67f, 0.88f, 0.37f),
+        "Slime" => new Color(0.38f, 0.84f, 0.55f),
+        "Eyeball" => new Color(0.95f, 0.45f, 0.58f),
+        "ShadowHand" => new Color(0.75f, 0.44f, 0.98f),
+        "Golem" or "WallLaunch" => new Color(0.86f, 0.63f, 0.43f),
+        "EclipseMarten" => new Color(0.61f, 0.48f, 0.96f),
+        "StarMoth" => new Color(0.47f, 0.94f, 0.96f),
+        "Doppelganger" => new Color(0.69f, 0.60f, 1f),
+        "ChronoOwl" => new Color(0.62f, 0.77f, 0.98f),
+        "Archmage" => new Color(0.85f, 0.60f, 1f),
+        "Burn" => new Color(1f, 0.54f, 0.30f),
+        _ => new Color(1f, 0.40f, 0.44f)
+    };
     public void PlayPlayerDefeat(Vector3 pos) => Spawn(null, pos, FallbackFxStyle.PlayerDefeat);
     public void PlayPlayerTransformation(Vector3 pos) =>
-        Spawn(fxPlayerTransform, pos, FallbackFxStyle.PlayerDefeat);
-    public void PlayBlood(Vector3 pos)      => Spawn(fxBlood, pos, FallbackFxStyle.Blood);
+        Spawn(palette?.transformation, pos, FallbackFxStyle.PlayerDefeat);
+    public void PlayBlood(Vector3 pos)      => Spawn(palette?.hit, pos, FallbackFxStyle.Blood, 1.38f, 1.85f);
+
+    public void PlayEnemyHit(Vector3 position, bool critical)
+    {
+        if (critical) PlayCritical(position);
+        else PlayBlood(position);
+    }
     public void PlayEnemyDefeat(Vector3 pos, bool boss) =>
         StartCoroutine(AnimateEnemyDefeat(pos, boss));
-    public void PlayTrap(Vector3 pos)       => Spawn(null, pos, FallbackFxStyle.Trap);
+    public void PlayTrap(Vector3 pos)
+    {
+        Spawn(palette?.trap, pos, FallbackFxStyle.Trap, 1.38f, 1.5f);
+        foreach (Vector3 direction in new[] { Vector3.up, Vector3.left, Vector3.right })
+            StartCoroutine(AnimateAttackStreak(pos, pos + direction * 0.66f, new Color(1f, 0.29f, 0.37f), true));
+    }
     public void PlaySkillCast(Vector3 pos, int skillIndex) =>
         Spawn(null, pos, skillIndex == 1 ? FallbackFxStyle.SkillQ : FallbackFxStyle.SkillE);
-    public void PlayBossCharge(Vector3 pos)    => Spawn(null, pos, FallbackFxStyle.BossCharge);
-    public void PlayBossImminent(Vector3 pos)  => Spawn(null, pos, FallbackFxStyle.BossImminent);
+    public void PlayBossCharge(Vector3 pos)    => Spawn(palette?.ritual, pos, FallbackFxStyle.BossCharge, 1.6f);
+    public void PlayBossImminent(Vector3 pos)  => Spawn(palette?.ritual, pos, FallbackFxStyle.BossImminent, 2.1f);
     public void PlayBossCancel(Vector3 pos)
     {
         Spawn(null, pos, FallbackFxStyle.BossCancel);
         StartCoroutine(AnimateBossCancel(pos));
     }
-    public void PlayBossWave(Vector3 pos)      => Spawn(null, pos, FallbackFxStyle.BossWave);
+    public void PlayBossWave(Vector3 pos)      => Spawn(palette?.ritual, pos, FallbackFxStyle.BossWave, 2.0f);
     public void PlayBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
         List<Vector3> shelteredTiles)
     {
-        Spawn(null, origin, FallbackFxStyle.BossWave);
+        PlayBossWave(origin);
         StartCoroutine(AnimateBossBoardWave(origin, exposedTiles, shelteredTiles));
     }
     public void PlayBossStagger(Vector3 pos)   => Spawn(null, pos, FallbackFxStyle.BossStagger);
@@ -172,8 +215,15 @@ public class EffectManager : MonoBehaviour
                 sourceRenderer.sortingOrder, sourceScale));
     }
 
-    public void PlayArcaneImpact(Vector3 pos, bool echo) =>
-        Spawn(null, pos, echo ? FallbackFxStyle.EchoImpact : FallbackFxStyle.ArcaneImpact);
+    public void PlayArcaneImpact(Vector3 pos, bool echo)
+    {
+        Spawn(palette?.arcane, pos, echo ? FallbackFxStyle.EchoImpact : FallbackFxStyle.ArcaneImpact,
+            echo ? 1.08f : 1.5f, 1.4f);
+        Color spark = echo ? new Color(0.42f, 0.82f, 1f) : new Color(0.96f, 0.79f, 0.32f);
+        float radius = echo ? 0.49f : 0.79f;
+        foreach (Vector3 direction in new[] { Vector3.up, Vector3.left, Vector3.down, Vector3.right })
+            StartCoroutine(AnimateAttackStreak(pos, pos + direction * radius, spark, !echo, 0.20f));
+    }
 
     /// <summary>
     /// 적 종류를 실루엣과 색만으로도 구분할 수 있는 공격 전조/궤적.
@@ -188,6 +238,31 @@ public class EffectManager : MonoBehaviour
                 StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0.03f, 0.09f),
                     new Color(1f, 0.90f, 0.42f, 0.68f), false, 0.035f));
                 break;
+            case EnemyAttackVisual.OrcCleave:
+                StartCoroutine(AnimateAttackStreak(from, to, GetImpactColor("Orc"), true));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, -0.11f),
+                    new Color(0.83f, 0.34f, 0.13f, 0.70f), true, 0.040f));
+                StartCoroutine(AnimateImpactAccent(from, new Color(1f, 0.49f, 0.19f), 1.32f, true));
+                break;
+            case EnemyAttackVisual.BriarLash:
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, 0.13f),
+                    GetImpactColor("BriarHound"), false, 0f));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, -0.13f),
+                    new Color(0.43f, 0.61f, 0.26f, 0.84f), false, 0.034f));
+                break;
+            case EnemyAttackVisual.SlimeLunge:
+                StartCoroutine(AnimateAttackStreak(from, to, GetImpactColor("Slime"), true));
+                StartCoroutine(AnimateImpactAccent(from, GetImpactColor("Slime"), 0.82f, false, collapse: true));
+                break;
+            case EnemyAttackVisual.SmallSlimePounce:
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, 0.07f),
+                    new Color(0.60f, 0.95f, 1f, 0.82f), false, 0f));
+                StartCoroutine(AnimateImpactAccent(to, new Color(0.38f, 0.82f, 1f), 0.68f, false));
+                break;
+            case EnemyAttackVisual.EyeballRay:
+                StartCoroutine(AnimateAttackStreak(from, to, GetImpactColor("Eyeball"), false));
+                StartCoroutine(AnimateImpactAccent(from, GetImpactColor("Eyeball"), 0.72f, false, collapse: true));
+                break;
             case EnemyAttackVisual.ShadowClaw:
                 StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.05f, 0.10f),
                     new Color(0.76f, 0.24f, 1f, 0.92f), false, 0f));
@@ -198,6 +273,16 @@ public class EffectManager : MonoBehaviour
                 break;
             case EnemyAttackVisual.StarMothPrism:
                 StartCoroutine(AnimatePrismBeam(from, to));
+                break;
+            case EnemyAttackVisual.MartenArc:
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.07f, 0.12f),
+                    GetImpactColor("EclipseMarten"), false, 0f));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0.07f, -0.10f),
+                    new Color(1f, 0.66f, 0.36f, 0.84f), false, 0.046f));
+                break;
+            case EnemyAttackVisual.OwlPulse:
+                StartCoroutine(AnimateAttackStreak(from, to, GetImpactColor("ChronoOwl"), false));
+                StartCoroutine(AnimateImpactAccent(from, GetImpactColor("ChronoOwl"), 1.04f, false, collapse: true));
                 break;
             case EnemyAttackVisual.DoppelgangerBeam:
                 StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.035f, 0f),
@@ -215,22 +300,17 @@ public class EffectManager : MonoBehaviour
                 StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, -0.08f),
                     new Color(0.92f, 0.24f, 0.10f, 0.72f), true, 0.025f));
                 break;
+            case EnemyAttackVisual.ArchmageRitual:
+                StartCoroutine(AnimateImpactAccent(from, new Color(0.79f, 0.45f, 1f), 1.45f, false, collapse: true));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, 0.08f),
+                    new Color(0.76f, 0.34f, 1f, 0.92f), true, 0.055f));
+                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, -0.08f),
+                    new Color(0.64f, 0.88f, 1f, 0.8f), false, 0.095f));
+                break;
             default:
                 StartCoroutine(AnimateAttackStreak(from, to, new Color(1f, 0.42f, 0.18f, 0.88f), false));
                 break;
         }
-    }
-
-    public static EnemyAttackVisual ResolveEnemyVisual(EnemyUnit enemy)
-    {
-        if (enemy is GoblinUnit) return EnemyAttackVisual.GoblinSlash;
-        if (enemy is ShadowHandUnit) return EnemyAttackVisual.ShadowClaw;
-        if (enemy is StarMothUnit) return EnemyAttackVisual.StarMothPrism;
-        if (enemy is DoppelgangerUnit) return EnemyAttackVisual.DoppelgangerBeam;
-        if (enemy is GolemUnit) return EnemyAttackVisual.GolemQuake;
-        if (enemy is CentaurusUnit) return EnemyAttackVisual.CentaurusCharge;
-        if (enemy is ArchmageUnit) return EnemyAttackVisual.ArchmageRitual;
-        return EnemyAttackVisual.Generic;
     }
 
     public void PlayEnemySpawnVisual(EnemyAttackVisual visual, Vector3 pos)
@@ -301,17 +381,15 @@ public class EffectManager : MonoBehaviour
 
     public void PlayElementPlacement(Vector3 pos, ElementalPlayerUnit.Element element)
     {
-        FallbackFxStyle style = element switch
+        (GameObject prefab, FallbackFxStyle style) = element switch
         {
-            ElementalPlayerUnit.Element.Fire => FallbackFxStyle.Fire,
-            ElementalPlayerUnit.Element.Earth => FallbackFxStyle.Earth,
-            ElementalPlayerUnit.Element.Wood => FallbackFxStyle.Wood,
-            _ => FallbackFxStyle.Water
+            ElementalPlayerUnit.Element.Fire => (palette?.fire, FallbackFxStyle.Fire),
+            ElementalPlayerUnit.Element.Earth => (palette?.earth, FallbackFxStyle.Earth),
+            ElementalPlayerUnit.Element.Wood => (palette?.wood, FallbackFxStyle.Wood),
+            _ => (palette?.water, FallbackFxStyle.Water)
         };
-        SpawnFallback(pos, style);
-        Color color = GetElementColor(element);
-        StartCoroutine(AnimateImpactAccent(pos, color, 0.92f, false));
-        StartCoroutine(AnimateElementSigil(pos, color));
+        if (!PlayPrefab(prefab, pos, 1.32f, 1.4f)) SpawnFallback(pos, style);
+        StartCoroutine(AnimateElementSigil(pos, GetElementColor(element)));
     }
 
     public void PlayElementShift(Vector3 pos, ElementalPlayerUnit.Element from,
@@ -322,15 +400,22 @@ public class EffectManager : MonoBehaviour
 
     public void PlayBlackMagicLine(Vector3 from, Vector3 to, bool empowered, int lane)
     {
-        float laneOffset = lane * 0.045f;
+        Vector3 direction = (to - from).normalized;
+        if (direction == Vector3.zero) return;
         Color core = empowered
-            ? new Color(0.94f, 0.22f, 1f, 0.98f)
-            : new Color(0.58f, 0.16f, 0.92f, 0.92f);
-        StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, laneOffset), core, empowered, lane * 0.025f));
-        StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, laneOffset + 0.04f),
-            new Color(0.18f, 0.02f, 0.30f, 0.74f), false, lane * 0.025f + 0.02f));
+            ? new Color(0.93f, 0.44f, 1f, 1f)
+            : new Color(0.74f, 0.31f, 1f, 0.97f);
+        Vector2 edge = new Vector2(-direction.y, direction.x) * 0.10f;
+        StartCoroutine(AnimateOffsetStreak(from, to, -edge, new Color(0.30f, 0.06f, 0.65f, 0.85f), true, 0f));
+        StartCoroutine(AnimateAttackStreak(from, to, core, true, 0.30f, 0.33f));
+        StartCoroutine(AnimateOffsetStreak(from, to, edge, new Color(0.98f, 0.75f, 1f, 0.91f), false, 0.035f));
+        if (lane == 0) PlayBlackMagicBurst(from);
     }
 
+    public void PlayBlackMagicBurst(Vector3 pos)
+    {
+        if (!PlayPrefab(palette?.ritual, pos, 1.22f, 1.6f)) SpawnFallback(pos, FallbackFxStyle.SkillE);
+    }
     public void PlayHolyGroundPlacement(Vector3 pos, int order, bool empowered)
     {
         StartCoroutine(AnimateDelayedHolySigil(pos, Mathf.Max(0, order) * 0.045f, empowered));
@@ -431,94 +516,69 @@ public class EffectManager : MonoBehaviour
     private IEnumerator AnimateBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
         List<Vector3> shelteredTiles)
     {
-        var exposed = exposedTiles ?? new List<Vector3>();
-        var sheltered = shelteredTiles ?? new List<Vector3>();
-        exposed.Sort((a, b) => Vector3.Distance(origin, a).CompareTo(Vector3.Distance(origin, b)));
+        var wave = new List<(Vector3 position, bool sheltered, float delay)>();
+        foreach (Vector3 pos in exposedTiles) wave.Add((pos, false, Vector3.Distance(origin, pos) * 0.088f));
+        foreach (Vector3 pos in shelteredTiles) wave.Add((pos, true, Vector3.Distance(origin, pos) * 0.088f));
+        wave.Sort((a, b) => a.delay.CompareTo(b.delay));
 
-        // 중심에서 번지는 3중 파문. 이후 타일 점등 순서와 같은 방향감을 만든다.
-        for (int ring = 0; ring < 3; ring++)
+        float startedAt = Time.unscaledTime;
+        int index = 0;
+        while (index < wave.Count)
         {
-            StartCoroutine(AnimateImpactAccent(origin,
-                new Color(0.82f, 0.46f, 1f, 0.88f - ring * 0.16f),
-                1.25f + ring * 0.52f, false));
-            yield return new WaitForSeconds(0.055f);
-        }
-
-        float lastDistance = -1f;
-        int batchCount = 0;
-        foreach (Vector3 tilePos in exposed)
-        {
-            float distance = Vector3.Distance(origin, tilePos);
-            if (lastDistance >= 0f && distance - lastDistance > 0.18f)
+            float elapsed = Time.unscaledTime - startedAt;
+            while (index < wave.Count && wave[index].delay <= elapsed)
             {
-                yield return new WaitForSeconds(0.025f);
-                batchCount = 0;
+                var cell = wave[index++];
+                if (cell.sheltered)
+                    StartCoroutine(AnimateImpactAccent(cell.position, new Color(0.38f, 0.96f, 1f), 0.78f, false));
+                else
+                {
+                    Vector3 direction = (cell.position - origin).normalized;
+                    StartCoroutine(AnimateAttackStreak(cell.position - direction * 0.44f, cell.position + direction * 0.44f,
+                        new Color(0.81f, 0.39f, 1f, 0.95f), true, 0.29f, 0.43f));
+                }
             }
-
-            Color pulse = (Mathf.RoundToInt(tilePos.x + tilePos.y) & 1) == 0
-                ? new Color(0.74f, 0.28f, 1f)
-                : new Color(0.96f, 0.58f, 1f);
-            StartCoroutine(AnimateImpactAccent(tilePos, pulse, 0.78f, false));
-            lastDistance = distance;
-            batchCount++;
-            if (batchCount >= 7)
-            {
-                batchCount = 0;
-                yield return null;
-            }
-        }
-
-        // 기둥 뒤 안전 칸은 공격색과 반대되는 청록 테두리로 잠시 고정해 차폐 성공을 읽게 한다.
-        yield return new WaitForSeconds(0.06f);
-        foreach (Vector3 tilePos in sheltered)
-        {
-            StartCoroutine(AnimateImpactAccent(tilePos, new Color(0.28f, 0.94f, 1f), 0.66f, false));
             yield return null;
         }
     }
 
-    private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle)
+    private void Spawn(GameObject prefab, Vector3 pos, FallbackFxStyle fallbackStyle,
+        float size = 1f, float speed = 1f)
     {
         PlayImpactFeedback(fallbackStyle);
-        SpawnImpactAccent(pos, fallbackStyle);
-
-        // AssetDatabase를 사용할 수 없는 플레이어 빌드에서도 피드백이 사라지지 않게 한다.
-        if (prefab == null)
+        if (!PlayPrefab(prefab, pos, size, speed))
         {
             SpawnFallback(pos, fallbackStyle);
-            return;
         }
+        if (prefab == null || fallbackStyle is FallbackFxStyle.Blood or FallbackFxStyle.Critical or FallbackFxStyle.BossWave)
+            SpawnImpactAccent(pos, fallbackStyle);
+    }
 
+    private bool PlayPrefab(GameObject prefab, Vector3 pos, float size, float speed)
+    {
+        if (prefab == null || particleShader == null || !particleShader.isSupported) return false;
         var go = AcquirePrefabEffect(prefab);
-        go.transform.position = pos;
-        go.transform.rotation = Quaternion.identity;
-
-        // 루트 파티클에만 stopAction 설정 (sub-emitter에는 금지)
-        var rootPs = go.GetComponent<ParticleSystem>();
-        if (rootPs != null)
+        go.transform.SetPositionAndRotation(pos, prefab.transform.localRotation);
+        go.transform.localScale = prefab.transform.localScale * (size * Mathf.Lerp(0.8f, 1f, CombatPresentationSettings.ParticleScale));
+        go.SetActive(true);
+        var systems = go.GetComponentsInChildren<ParticleSystem>();
+        var subEmitters = new HashSet<ParticleSystem>();
+        foreach (var particle in systems)
         {
-            var main = rootPs.main;
-            main.loop       = false;
+            particle.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = particle.main;
+            main.loop = false;
             main.stopAction = ParticleSystemStopAction.None;
+            main.useUnscaledTime = true;
+            main.simulationSpeed = speed;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            var children = particle.subEmitters;
+            for (int i = 0; i < children.subEmittersCount; i++) subEmitters.Add(children.GetSubEmitterSystem(i));
         }
-
-        // ── 모든 파티클 렌더러를 타일·유닛 위로 올림 ──────────────────────
-        // 타일 Inner sortingOrder=1, 유닛=5, DamagePopup=20
-        // 이펙트는 유닛 바로 위(6)에 렌더링
-        foreach (var pr in go.GetComponentsInChildren<ParticleSystemRenderer>(true))
-        {
-            pr.sortingLayerName = "Default";
-            pr.sortingOrder     = 6;
-        }
-
-        foreach (var particle in go.GetComponentsInChildren<ParticleSystem>(true))
-        {
-            particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            particle.Play(true);
-        }
-
-        // 안전망: 최대 지속 시간 후 풀로 반환
+        foreach (var particle in systems)
+            if (!subEmitters.Contains(particle)) particle.Play(false);
         StartCoroutine(ReturnPrefabEffectAfter(prefab, go, 3f));
+        return true;
     }
 
     private GameObject AcquirePrefabEffect(GameObject prefab)
@@ -529,9 +589,35 @@ public class EffectManager : MonoBehaviour
             prefabPools[prefab] = pool;
         }
 
-        GameObject instance = pool.Count > 0 ? pool.Dequeue() : Instantiate(prefab);
-        instance.SetActive(true);
+        if (pool.Count > 0) return pool.Dequeue();
+        GameObject instance = Instantiate(prefab, transform);
+        instance.SetActive(false);
+        foreach (var renderer in instance.GetComponentsInChildren<ParticleSystemRenderer>(true))
+        {
+            Material[] materials = renderer.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++) materials[i] = CompatibleMaterial(materials[i]);
+            if (materials.Length == 0) renderer.sharedMaterial = GetParticleMaterial(false);
+            else renderer.sharedMaterials = materials;
+            if (renderer.trailMaterial != null) renderer.trailMaterial = CompatibleMaterial(renderer.trailMaterial);
+            renderer.sortingOrder = 12;
+        }
         return instance;
+    }
+
+    private Material CompatibleMaterial(Material original)
+    {
+        if (original == null) return GetParticleMaterial(false);
+        if (compatibleMaterials.TryGetValue(original, out Material material)) return material;
+        material = new Material(particleShader) { name = original.name + " (Combat)" };
+        if (original.HasProperty("_MainTex"))
+        {
+            material.mainTexture = original.mainTexture;
+            material.mainTextureOffset = original.mainTextureOffset;
+            material.mainTextureScale = original.mainTextureScale;
+        }
+        if (original.HasProperty("_Color")) material.color = original.color;
+        compatibleMaterials.Add(original, material);
+        return material;
     }
 
     private IEnumerator ReturnPrefabEffectAfter(GameObject prefab, GameObject instance, float delay)
@@ -642,7 +728,7 @@ public class EffectManager : MonoBehaviour
         hitStopRoutine = null;
     }
 
-    private void StartCameraShake(float duration, float strength)
+    private void StartCameraShake(float duration, float strength, Vector2 direction = default)
     {
         if (!CombatPresentationSettings.CameraShakeEnabled) return;
         Camera cam = Camera.main;
@@ -657,17 +743,21 @@ public class EffectManager : MonoBehaviour
         strength *= CombatPresentationSettings.MotionScale;
         shakeCamera = cam;
         cameraRestPosition = cam.transform.position;
-        cameraShakeRoutine = StartCoroutine(CameraShake(duration, strength));
+        Vector2 axis = direction.sqrMagnitude > 0.01f ? direction.normalized : new Vector2(0.86f, 0.51f);
+        cameraShakeRoutine = StartCoroutine(CameraShake(duration, strength, axis));
     }
 
-    private IEnumerator CameraShake(float duration, float strength)
+    private IEnumerator CameraShake(float duration, float strength, Vector2 axis)
     {
         float elapsed = 0f;
+        Vector2 cross = new Vector2(-axis.y, axis.x);
         while (elapsed < duration && shakeCamera != null)
         {
             elapsed += Time.unscaledDeltaTime;
             float falloff = 1f - Mathf.Clamp01(elapsed / duration);
-            Vector2 offset = Random.insideUnitCircle * strength * falloff;
+            float oscillation = elapsed * 84f;
+            Vector2 offset = (axis * Mathf.Cos(oscillation) + cross * (0.30f * Mathf.Sin(oscillation * 1.19f)))
+                * (strength * falloff * falloff);
             shakeCamera.transform.position = cameraRestPosition + new Vector3(offset.x, offset.y, 0f);
             yield return null;
         }
@@ -686,7 +776,7 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.Attack:
                 color = new Color(1f, 0.78f, 0.25f); size = 0.72f; slash = true; break;
             case FallbackFxStyle.Critical:
-                color = new Color(1f, 0.94f, 0.58f); size = 1.05f; slash = true; break;
+                color = new Color(1f, 0.94f, 0.58f); size = 1.55f; slash = true; break;
             case FallbackFxStyle.Explosion:
                 color = new Color(1f, 0.38f, 0.10f); size = 1.22f; slash = false; break;
             case FallbackFxStyle.Heal:
@@ -696,7 +786,7 @@ public class EffectManager : MonoBehaviour
             case FallbackFxStyle.PlayerDefeat:
                 color = new Color(0.78f, 0.42f, 1f); size = 1.34f; slash = false; break;
             case FallbackFxStyle.Blood:
-                color = new Color(1f, 0.64f, 0.32f, 0.78f); size = 0.68f; slash = true; break;
+                color = new Color(1f, 0.70f, 0.37f, 0.88f); size = 1.03f; slash = true; break;
             case FallbackFxStyle.Trap:
                 color = new Color(1f, 0.18f, 0.34f); size = 0.92f; slash = false; break;
             case FallbackFxStyle.SkillQ:
@@ -729,6 +819,7 @@ public class EffectManager : MonoBehaviour
         ringRenderer.sprite = GetImpactRingSprite();
         ringRenderer.color = color;
         ringRenderer.sortingOrder = 10;
+        ringRenderer.enabled = !slash;
 
         SpriteRenderer slashA = root.transform.Find("ImpactSlashA").GetComponent<SpriteRenderer>();
         SpriteRenderer slashB = root.transform.Find("ImpactSlashB").GetComponent<SpriteRenderer>();
@@ -771,9 +862,10 @@ public class EffectManager : MonoBehaviour
         return root;
     }
 
-    private static GameObject CreateImpactAccentObject()
+    private GameObject CreateImpactAccentObject()
     {
         var root = new GameObject("CombatImpactAccent_Pooled");
+        root.transform.SetParent(transform, false);
         root.AddComponent<SpriteRenderer>();
         CreateSlashRenderer(root.transform, "ImpactSlashA");
         CreateSlashRenderer(root.transform, "ImpactSlashB");
@@ -797,7 +889,8 @@ public class EffectManager : MonoBehaviour
         renderer.sortingOrder = 11;
     }
 
-    private IEnumerator AnimateAttackStreak(Vector3 from, Vector3 to, Color color, bool heavy)
+    private IEnumerator AnimateAttackStreak(Vector3 from, Vector3 to, Color color, bool heavy,
+        float duration = 0.13f, float thickness = 0f)
     {
         Vector3 delta = to - from;
         float distance = Mathf.Max(0.25f, delta.magnitude);
@@ -812,14 +905,13 @@ public class EffectManager : MonoBehaviour
         renderer.color = color;
         renderer.sortingOrder = 9;
 
-        const float duration = 0.13f;
         float elapsed = 0f;
         while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
             float extension = Mathf.Lerp(0.35f, 1f, 1f - Mathf.Pow(1f - t, 3f));
-            float width = (heavy ? 0.24f : 0.14f) * Mathf.Sin(t * Mathf.PI);
+            float width = (thickness > 0f ? thickness : heavy ? 0.24f : 0.14f) * Mathf.Sin(t * Mathf.PI);
             // 궤적의 시작을 시전자 쪽에 두고 가장 밝을 때 대상 쪽으로 뻗게 한다.
             go.transform.position = Vector3.Lerp(from, to, extension * 0.5f);
             go.transform.localScale = new Vector3(distance * extension, width, 1f);
@@ -829,9 +921,10 @@ public class EffectManager : MonoBehaviour
         ReleasePooledObject(go, attackStreakPool, MaxSpritePoolSize);
     }
 
-    private static GameObject CreateAttackStreakObject()
+    private GameObject CreateAttackStreakObject()
     {
         var go = new GameObject("CombatAttackStreak_Pooled");
+        go.transform.SetParent(transform, false);
         go.AddComponent<SpriteRenderer>();
         return go;
     }
@@ -848,6 +941,7 @@ public class EffectManager : MonoBehaviour
         bool flipX, int sortingOrder, Vector3 sourceScale)
     {
         var go = new GameObject("TeleportAfterimage");
+        go.transform.SetParent(transform, false);
         go.transform.position = position;
         go.transform.localScale = sourceScale;
         var renderer = go.AddComponent<SpriteRenderer>();
@@ -923,6 +1017,7 @@ public class EffectManager : MonoBehaviour
     /// </summary>
     private void SpawnFallback(Vector3 pos, FallbackFxStyle style)
     {
+        if (particleShader == null || !particleShader.isSupported) return;
         Color colorA;
         Color colorB;
         int count;
@@ -945,7 +1040,7 @@ public class EffectManager : MonoBehaviour
                 break;
             case FallbackFxStyle.Heal:
                 colorA = new Color(0.55f, 1f, 0.72f); colorB = new Color(0.10f, 0.95f, 0.45f);
-                count = 18; minSize = 0.06f; maxSize = 0.14f; minSpeed = 0.7f; maxSpeed = 1.4f; lifetime = 0.78f; rises = true;
+                count = 11; minSize = 0.17f; maxSize = 0.28f; minSpeed = 0.7f; maxSpeed = 1.55f; lifetime = 0.73f; rises = true;
                 break;
             case FallbackFxStyle.Fire:
                 colorA = new Color(1f, 0.85f, 0.20f); colorB = new Color(1f, 0.16f, 0.03f);
@@ -1035,7 +1130,8 @@ public class EffectManager : MonoBehaviour
         var main = ps.main;
         main.loop = false;
         main.playOnAwake = false;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.useUnscaledTime = true;
         main.startLifetime = lifetime;
         main.startSpeed = 0f;
         main.startSize = 0.1f;
@@ -1054,6 +1150,7 @@ public class EffectManager : MonoBehaviour
         colorOverLifetime.color = fade;
 
         var renderer = ps.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = GetParticleMaterial(style == FallbackFxStyle.Heal);
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
         renderer.sortingLayerName = "Default";
         renderer.sortingOrder = 7;
@@ -1067,7 +1164,7 @@ public class EffectManager : MonoBehaviour
 
             var emit = new ParticleSystem.EmitParams
             {
-                position = Random.insideUnitCircle * 0.12f,
+                position = Random.insideUnitCircle * (style == FallbackFxStyle.Heal ? 0.27f : 0.12f),
                 velocity = (Vector3)(direction * Random.Range(minSpeed, maxSpeed)),
                 startColor = Color.Lerp(colorA, colorB, Random.value),
                 startSize = Random.Range(minSize, maxSize),
@@ -1080,6 +1177,36 @@ public class EffectManager : MonoBehaviour
         StartCoroutine(ReturnFallbackParticleAfter(go, ps, lifetime + 0.5f));
     }
 
+    private Material GetParticleMaterial(bool heal)
+    {
+        Material existing = heal ? healParticle : softParticle;
+        if (existing != null) return existing;
+        const int size = 32;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = heal ? "Healing Cross" : "Particle Glow",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            Vector2 p = new Vector2(x + 0.5f, y + 0.5f) / size * 2f - Vector2.one;
+            float inner = Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(p.y));
+            float outer = Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.y));
+            float alpha = heal ? Mathf.Clamp01(Mathf.Min(0.26f - inner, 0.87f - outer) * 16f)
+                : Mathf.Pow(1f - Mathf.Clamp01(p.magnitude), 1.5f);
+            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+        }
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        var material = new Material(particleShader) { name = texture.name, mainTexture = texture };
+        if (heal) healParticle = material;
+        else softParticle = material;
+        return material;
+    }
+
     private GameObject AcquireFallbackParticle()
     {
         GameObject go;
@@ -1090,6 +1217,7 @@ public class EffectManager : MonoBehaviour
         else
         {
             go = new GameObject("FallbackFX_Pooled");
+            go.transform.SetParent(transform, false);
             go.AddComponent<ParticleSystem>();
         }
         go.SetActive(true);
@@ -1110,9 +1238,6 @@ public class EffectManager : MonoBehaviour
 public static class CombatPresentationSettings
 {
     private const string DensityKey = "CombatVfxDensity";
-    private const string ShakeKey = "CombatCameraShake";
-    private const string FlashKey = "CombatScreenFlash";
-    private const string HitStopKey = "CombatHitStop";
 
     public static int Density
     {
@@ -1120,23 +1245,9 @@ public static class CombatPresentationSettings
         set { PlayerPrefs.SetInt(DensityKey, Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); }
     }
 
-    public static bool CameraShakeEnabled
-    {
-        get => PlayerPrefs.GetInt(ShakeKey, 1) == 1;
-        set { PlayerPrefs.SetInt(ShakeKey, value ? 1 : 0); PlayerPrefs.Save(); }
-    }
-
-    public static bool FlashEnabled
-    {
-        get => PlayerPrefs.GetInt(FlashKey, 1) == 1;
-        set { PlayerPrefs.SetInt(FlashKey, value ? 1 : 0); PlayerPrefs.Save(); }
-    }
-
-    public static bool HitStopEnabled
-    {
-        get => PlayerPrefs.GetInt(HitStopKey, 1) == 1;
-        set { PlayerPrefs.SetInt(HitStopKey, value ? 1 : 0); PlayerPrefs.Save(); }
-    }
+    public static bool CameraShakeEnabled => Density > 0;
+    public static bool FlashEnabled => Density > 0;
+    public static bool HitStopEnabled => Density > 0;
 
     public static float ParticleScale => Density == 0 ? 0.52f : Density == 2 ? 1.28f : 1f;
     public static float MotionScale => Density == 0 ? 0.62f : Density == 2 ? 1.12f : 1f;

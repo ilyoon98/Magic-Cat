@@ -23,7 +23,6 @@ public static class ResourceAudit
         "Tiles/Stage2/Floor_MoonlitTemple",
         "Tiles/Stage3/Floor_QuietObservatory",
 
-        "FloorObjects/Shared/HeartPickup",
         "FloorObjects/Shared/HolyGround",
         "FloorObjects/Shared/Element_Fire",
         "FloorObjects/Shared/Element_Earth",

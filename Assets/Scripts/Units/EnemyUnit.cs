@@ -18,11 +18,11 @@ public sealed class CombatIntentIndicator : MonoBehaviour
     {
         var root = new GameObject("AttackIntentIndicator");
         root.transform.SetParent(parent, false);
-        root.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+        root.transform.localPosition = new Vector3(-0.31f, 0.23f, 0f);
 
         var ringObject = new GameObject("WarningRing");
         ringObject.transform.SetParent(root.transform, false);
-        ringObject.transform.localScale = Vector3.one * (instantKill ? 0.82f : boss ? 0.72f : 0.62f);
+        ringObject.transform.localScale = Vector3.one * (instantKill ? 0.55f : boss ? 0.48f : 0.40f);
         var ring = ringObject.AddComponent<SpriteRenderer>();
         ring.sprite = UnitSpriteCache.CircleSprite;
         ring.color = boss
@@ -32,7 +32,7 @@ public sealed class CombatIntentIndicator : MonoBehaviour
 
         var centerObject = new GameObject("WarningCenter");
         centerObject.transform.SetParent(root.transform, false);
-        centerObject.transform.localScale = Vector3.one * (instantKill ? 0.68f : boss ? 0.58f : 0.49f);
+        centerObject.transform.localScale = Vector3.one * (instantKill ? 0.46f : boss ? 0.39f : 0.33f);
         var center = centerObject.AddComponent<SpriteRenderer>();
         center.sprite = UnitSpriteCache.CircleSprite;
         center.color = new Color(0.055f, 0.025f, 0.04f, 0.96f);
@@ -42,7 +42,7 @@ public sealed class CombatIntentIndicator : MonoBehaviour
         textObject.transform.SetParent(root.transform, false);
         textObject.transform.localPosition = new Vector3(0f, -0.01f, 0f);
         var text = textObject.AddComponent<TextMesh>();
-        text.text = instantKill ? "즉사" : boss ? $"!! {damage}" : $"! {damage}";
+        text.text = instantKill ? "즉사" : $"−{damage}";
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
         text.font = UITheme.BodyFont;
@@ -103,6 +103,12 @@ public class EnemyUnit : Unit
     /// 정확한 초상화·갤러리 키를 찾을 수 있도록 스폰 시점에 주입한다.
     /// </summary>
     public int EnemyIndex { get; private set; }
+    private EnemyArchetype archetype = EnemyArchetype.Find(0);
+    private IEnemyPresentationEffects presentationEffects;
+    private EnemyOutline outline;
+    private EnemyHitMotion hitMotion;
+
+    private protected override UnitMotionProfile MotionProfile => archetype.Motion;
 
     [HideInInspector] public int moveSpeed  = 1;
     [HideInInspector] public EnemyDataTable.AttackType attackType = EnemyDataTable.AttackType.Strike;
@@ -113,9 +119,46 @@ public class EnemyUnit : Unit
     private int  bossTurnCount = 0;
     private bool bossCharging  = false;
 
-    public void SetEnemyIndex(int enemyIndex)
+    internal void Initialize(EnemyDataTable.EnemyData data, EnemyArchetype definition, IEnemyPresentationEffects effects)
     {
-        EnemyIndex = enemyIndex;
+        EnemyIndex = data.Index;
+        maxHp = currentHp = data.HP;
+        attackDamage = data.Damage;
+        attackRange = data.AttackRange;
+        moveSpeed = data.MoveSpeed;
+        attackType = data.AttackType;
+        archetype = definition;
+        presentationEffects = effects;
+        outline = GetComponent<EnemyOutline>() ?? gameObject.AddComponent<EnemyOutline>();
+        outline.Initialize(data.IsBoss, definition.Accent);
+        hitMotion = GetComponent<EnemyHitMotion>() ?? gameObject.AddComponent<EnemyHitMotion>();
+    }
+
+    protected override void OnSpawnPresented(Vector3 position) =>
+        presentationEffects?.PlayEnemySpawnVisual(archetype.Visual, position);
+
+    protected override void OnMovePresented(Vector3 from, Vector3 to) =>
+        presentationEffects?.PlayEnemyMoveVisual(archetype.Visual, from, to);
+
+    protected override void OnAttackPresented(Vector3 target, bool heavy)
+    {
+        AccentAttackOutline(heavy);
+        presentationEffects?.PlayEnemyAttackVisual(archetype.Visual, transform.position, target);
+    }
+
+    protected void AccentAttackOutline(bool heavy) =>
+        outline?.Accent(MotionProfile.GetAttack(heavy).Duration);
+
+    protected override void ResolveBasicAttack(Unit target, bool heavy) =>
+        QueueAttackDamage(target, attackDamage, heavy ? 0.14f : 0.10f);
+
+    protected void QueueAttackDamage(Unit target, int amount, float delay, Vector3? impactOrigin = null) =>
+        EnemyAttackQueue.Schedule(this, target, amount, delay, impactOrigin);
+
+    protected override void OnDisable()
+    {
+        EnemyAttackQueue.Cancel(this);
+        base.OnDisable();
     }
 
     // ── 공격 예고 하이라이트 ──────────────────────────────────────────────
@@ -130,14 +173,13 @@ public class EnemyUnit : Unit
     public bool HasAttackIntent => attackIntentIndicator != null;
 
     /// <summary>타일 정보창에서 사용하는 현재 행동 요약.</summary>
-    public string GetIntentSummary()
+    protected virtual string AttackIntentName => "공격";
+
+    public virtual string GetIntentSummary()
     {
         if (!HasAttackIntent) return "다음 행동  ·  이동 또는 공격 준비";
-        if (this is ArchmageUnit) return "즉사 예고  ·  방패 칸에서 회피";
-        if (this is CentaurusUnit) return $"돌진 예고  ·  피해 {attackDamage}";
-        if (this is GolemUnit) return $"광역 공격 예고  ·  피해 {attackDamage}";
         if (bossCharging) return $"강화 공격 예고  ·  피해 {attackDamage * 2}";
-        return $"공격 예고  ·  피해 {attackDamage}";
+        return $"{AttackIntentName} 예고  ·  피해 {attackDamage}";
     }
 
     protected override void Awake() { base.Awake(); }
@@ -146,6 +188,8 @@ public class EnemyUnit : Unit
     {
         GetComponent<EnemyHPDisplay>()?.UpdateDisplay();
     }
+
+    protected override void OnDamagePresented(bool critical) => hitMotion?.Play(critical);
 
     public virtual void ExecuteTurn(PlayerUnit player)
     {
@@ -162,7 +206,6 @@ public class EnemyUnit : Unit
         {
             ClearWarning();
             willAttackNextTurn = false;
-            GameUI.Instance?.ShowNotify($"⚠ {name} 공격!", 1.0f);
 
             if (IsInAttackRange(player))
             {
@@ -178,14 +221,7 @@ public class EnemyUnit : Unit
             return;
         }
 
-        // ③ 플레이어가 사거리 밖 → 1칸 이동
-        Vector2Int? next = BFSNextStep(GridPos, player.GridPos);
-        if (next != null)
-        {
-            Tile tile = BoardManager.Instance.GetTile(next.Value);
-            if (tile != null && !tile.IsOccupied && !tile.IsWall)
-                PlaceOnBoard(next.Value);
-        }
+        AdvanceOneTileToward(player.GridPos);
     }
 
     /// <summary>
@@ -201,9 +237,7 @@ public class EnemyUnit : Unit
             if (IsInDiamondRange(player))
             {
                 bool heavy = attackDamage >= 2 || IsBoss;
-                EffectManager.Instance?.PlayAttackTrail(
-                    transform.position, player.transform.position, true, heavy);
-                AudioManager.Instance?.PlaySFX(heavy ? "SFX_HeavyAttack" : "SFX_Attack");
+                PresentAttack(player.transform.position, heavy);
                 QueueAttackDamage(player, attackDamage, heavy ? 0.14f : 0.10f);
             }
         }
@@ -232,17 +266,12 @@ public class EnemyUnit : Unit
         {
             bossCharging = false;
             ClearWarning();
-            GameUI.Instance?.ShowNotify($"💥 {name} 강화 공격!", 1.5f);
 
             Vector3 targetPos = BoardManager.Instance.GridToWorld(player.GridPos);
-            EffectManager.Instance?.PlayEnemyAttackVisual(
-                EffectManager.EnemyAttackVisual.Generic, transform.position, targetPos);
-            AudioManager.Instance?.PlaySFX("SFX_HeavyAttack");
-
             if (IsInAttackRange(player))
             {
-                QueueAttackDamage(player, attackDamage * 2, 0.16f,
-                    () => EffectManager.Instance?.PlayExplosion(targetPos));
+                PresentAttack(targetPos, true);
+                QueueAttackDamage(player, attackDamage * 2, 0.16f);
             }
             return;
         }
@@ -255,55 +284,41 @@ public class EnemyUnit : Unit
             ClearWarning();
             GameUI.Instance?.ShowNotify($"⚡ {name} 충전 중...", 1.5f);
 
-            Vector2Int? next = BFSNextStep(GridPos, player.GridPos);
-            if (next != null)
-            {
-                var tile = BoardManager.Instance.GetTile(next.Value);
-                if (tile != null && !tile.IsOccupied && !tile.IsWall) PlaceOnBoard(next.Value);
-            }
+            AdvanceOneTileToward(player.GridPos);
             return;
         }
 
-        // ③ 일반 행동
-        if (willAttackNextTurn)
-        {
-            ClearWarning();
-            willAttackNextTurn = false;
-            GameUI.Instance?.ShowNotify($"⚠ {name} 공격!", 1.0f);
+        ExecuteNormalTurn(player);
+    }
 
-            if (IsInAttackRange(player))
-            {
-                PerformAttack(player);
-            }
-            return;
-        }
-
-        if (IsInAttackRange(player))
-        {
-            willAttackNextTurn = true;
-            return;
-        }
-
-        Vector2Int? next2 = BFSNextStep(GridPos, player.GridPos);
-        if (next2 != null)
-        {
-            var tile = BoardManager.Instance.GetTile(next2.Value);
-            if (tile != null && !tile.IsOccupied && !tile.IsWall) PlaceOnBoard(next2.Value);
-        }
+    protected void AdvanceOneTileToward(Vector2Int target)
+    {
+        Vector2Int? next = BFSNextStep(GridPos, target);
+        if (!next.HasValue) return;
+        var tile = BoardManager.Instance.GetTile(next.Value);
+        if (tile != null && !tile.IsOccupied && !tile.IsWall) PlaceOnBoard(next.Value);
     }
 
     // ── 공격 예고 하이라이트 ──────────────────────────────────────────────
     public virtual void RefreshWarning()
     {
-        ClearWarning();
-        if (!willAttackNextTurn && !bossCharging) return;
+        if (!willAttackNextTurn && !bossCharging)
+        {
+            ClearWarning();
+            return;
+        }
 
-        // 실제 공격 판정(IsInAttackRange)과 같은 목록을 그대로 칠한다 — 예고와 판정이 어긋날 수 없다.
-        foreach (var pos in GetAttackableTiles())
+        // 플레이어가 사선 뒤쪽으로 물러날 수 있으므로 그 칸까지 함께 예고한다.
+        List<Vector2Int> forecast = GetAttackableTiles(includeTilesBeyondPlayer: true);
+        foreach (var pos in warningTiles)
+            if (!forecast.Contains(pos))
+                BoardManager.Instance.GetTile(pos)?.SetDanger(this, false);
+        foreach (var pos in forecast)
         {
             BoardManager.Instance.GetTile(pos)?.SetDanger(this, true);
-            warningTiles.Add(pos);
         }
+        warningTiles.Clear();
+        warningTiles.AddRange(forecast);
         ShowAttackIntent(IsBoss || bossCharging, false,
             bossCharging ? attackDamage * 2 : attackDamage);
     }
@@ -452,24 +467,6 @@ public class EnemyUnit : Unit
     public virtual void OnAfterChainKill() { }
     /// <summary>TakeDamage 후 생존 시 실행 — PrepareForChainKill 상태 롤백</summary>
     public virtual void CancelChainKillPrep() { }
-
-    // ── 공격 오버라이드 — 킬러 이름 기록 ────────────────────────────────
-    protected override void OnBeforeAttackImpact(Unit target)
-    {
-        string killerKey = gameObject.name.Replace(" ", "");
-        GameManager.LastKillerName = killerKey == "SmallSlime" ? "Slime" : killerKey;
-        GameManager.LastKillerUnit = this;
-    }
-
-    public override void Attack(Unit target)
-    {
-        if (target != null)
-        {
-            EffectManager.EnemyAttackVisual visual = EffectManager.ResolveEnemyVisual(this);
-            EffectManager.Instance?.PlayEnemyAttackVisual(visual, transform.position, target.transform.position);
-        }
-        base.Attack(target);
-    }
 
     protected override void OnDeath()
     {

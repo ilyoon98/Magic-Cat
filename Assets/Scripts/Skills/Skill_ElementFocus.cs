@@ -34,11 +34,13 @@ public class Skill_ElementPlace : SkillBase
         ?? ElementalPlayerUnit.Element.Fire;
 
     /// <summary>현재 원소의 쿨타임을 UI에 표시</summary>
-    public override int DisplayCooldown => _elementCooldowns[(int)CurrentElement];
+    public override int DisplayCooldown => CooldownFor(CurrentElement);
+
+    internal int CooldownFor(ElementalPlayerUnit.Element element) => _elementCooldowns[(int)element];
 
     private void Awake()
     {
-        skillName   = "원소포설";
+        skillName   = "원소 설치";
         description = "선택한 빈 칸에 현재 원소를 바닥에 깝니다. 쿨타임 3.";
         maxCooldown = 3;
     }
@@ -86,18 +88,8 @@ public class Skill_ElementPlace : SkillBase
         EffectManager.Instance?.PlayElementPlacement(
             BoardManager.Instance.GridToWorld(targetPos), elemental.CurrentElement);
 
-        string elemName = GetElementLabel(elemental.CurrentElement);
-        GameUI.Instance?.ShowNotify(elemName + " 원소 포설!", 0.9f);
         Debug.Log($"[원소포설] {targetPos}에 {elemental.CurrentElement} 배치");
         return true;
     }
 
-    private static string GetElementLabel(ElementalPlayerUnit.Element e)
-    {
-        if (e == ElementalPlayerUnit.Element.Fire)  return "불";
-        if (e == ElementalPlayerUnit.Element.Earth) return "땅";
-        if (e == ElementalPlayerUnit.Element.Wood)  return "나무";
-        if (e == ElementalPlayerUnit.Element.Water) return "물";
-        return "?";
-    }
 }

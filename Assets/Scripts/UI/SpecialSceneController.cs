@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// 페이드 + 특별 씬 컨트롤러
 ///
 /// [게임오버]
-///   FadeToBlack → GameOver 이미지 → 페이드인 → 재도전 또는 타이틀 선택
+///   보드 위 패배 모션 → 패배 일러스트 교차 페이드 → 재도전 또는 타이틀 선택
 ///
 /// [스테이지 클리어]
 ///   FadeToBlack → StageClear_{n} 이미지 → 페이드인 → "다음 맵" + "타이틀로" 버튼
@@ -31,6 +31,7 @@ public class SpecialSceneController : MonoBehaviour
     private Image  fadeOverlay;       // 전체화면 검정 페이드용
 
     private GameObject sceneRoot;    // 특별 씬 루트
+    private CanvasGroup resultGroup;
     private Image      sceneImage;   // 메인 일러스트
     private Button     btn1, btn2;   // 하단 버튼
     private Button     stageRestartButton;
@@ -39,10 +40,20 @@ public class SpecialSceneController : MonoBehaviour
     private Text       sceneFallbackTitle;
     private Text       sceneFallbackSubtitle;
     private Text       sceneFallbackMark;
+    private GameObject defeatCaption;
+    private Text defeatSourceText;
+    private Text defeatDiscoveryText;
+    private string preloadedDefeatPath;
+    private ResourceRequest preloadedDefeatArt;
 
     private GameObject landscapeRoot; // 풍경 씬 루트
+    private GameObject scenicIntroCaption;
+    private Text scenicIntroName;
+    private Text scenicIntroObjective;
     private Image      landscapeImg;
     private RectTransform landscapeRt;
+    private Button skipLandscapeButton;
+    private bool skipLandscape;
 
     // Landscape 원화가 없을 때 사용하는 마도서 장(章) 전환 연출
     private GameObject introFallbackRoot;
@@ -81,12 +92,14 @@ public class SpecialSceneController : MonoBehaviour
     {
         // ── ① 특별 씬 패널 ────────────────────────────────────────────────
         sceneRoot = MakeFullPanel(canvasRoot, "SpecialSceneRoot", Color.black);
+        resultGroup = sceneRoot.AddComponent<CanvasGroup>();
 
         sceneImage = MakeImage(sceneRoot.transform, "SceneImage", Vector2.zero, Vector2.one);
         sceneImage.preserveAspect = true;
         sceneImage.raycastTarget = false;
 
         BuildSceneFallback(sceneRoot.transform);
+        BuildDefeatCaption(sceneRoot.transform);
 
         // 하단 버튼 영역
         var btnRow = new GameObject("BtnRow");
@@ -119,6 +132,31 @@ public class SpecialSceneController : MonoBehaviour
         landscapeImg.raycastTarget = false;
 
         BuildIntroFallback(landscapeRoot.transform);
+        scenicIntroCaption = new GameObject("BattlefieldCaption", typeof(RectTransform), typeof(Image));
+        scenicIntroCaption.transform.SetParent(landscapeRoot.transform, false);
+        var captionRect = (RectTransform)scenicIntroCaption.transform;
+        captionRect.anchorMin = captionRect.anchorMax = Vector2.zero;
+        captionRect.pivot = Vector2.zero;
+        captionRect.anchoredPosition = new Vector2(44f, 38f);
+        captionRect.sizeDelta = new Vector2(700f, 164f);
+        var captionPlate = scenicIntroCaption.GetComponent<Image>();
+        captionPlate.raycastTarget = false;
+        AtlasUI.Surface(captionPlate, AtlasUI.Shape.Paper, new Color(0.12f, 0.10f, 0.08f, 0.91f));
+        scenicIntroName = MakeIntroText(scenicIntroCaption.transform, "Name",
+            Vector2.zero, new Vector2(28f, 109f), new Vector2(635f, 60f), "", 46, TextAnchor.MiddleLeft, false);
+        scenicIntroObjective = MakeIntroText(scenicIntroCaption.transform, "Objective",
+            Vector2.zero, new Vector2(29f, 48f), new Vector2(630f, 42f), "", 27, TextAnchor.MiddleLeft, false);
+        scenicIntroObjective.color = AtlasUI.Paper;
+        scenicIntroCaption.SetActive(false);
+
+        skipLandscapeButton = MakeButton(landscapeRoot.transform, "SkipLandscape", Vector2.zero, new Vector2(270f, 64f));
+        var skipRect = (RectTransform)skipLandscapeButton.transform;
+        skipRect.anchorMin = skipRect.anchorMax = new Vector2(1f, 0f);
+        skipRect.anchoredPosition = new Vector2(-165f, 55f);
+        skipLandscapeButton.GetComponentInChildren<Text>().text = "건너뛰기";
+        skipLandscapeButton.onClick.AddListener(RequestLandscapeSkip);
+        MenuFocusOutline.Connect(skipLandscapeButton, cancel: RequestLandscapeSkip);
+        skipLandscapeButton.gameObject.SetActive(false);
 
         landscapeRoot.SetActive(false);
 
@@ -158,11 +196,26 @@ public class SpecialSceneController : MonoBehaviour
     // 공개 진입점
     // ═══════════════════════════════════════════════════════════════════════
 
-    /// <param name="killerName">공격한 적 이름 (공백 제거, 예: "Slime", "BigSlime")</param>
+    internal void PreloadDefeatArt(int stage, string killerKey)
+    {
+        string path = GetDefeatArtPath(stage, killerKey, preferred: true);
+        if (string.IsNullOrEmpty(path) || path == preloadedDefeatPath) return;
+        preloadedDefeatPath = path;
+        preloadedDefeatArt = Resources.LoadAsync<Sprite>(path);
+    }
+
+    private static string GetDefeatArtPath(int stage, string killerKey, bool preferred)
+    {
+        if (stage < 1 || stage > 3 || string.IsNullOrEmpty(killerKey)) return null;
+        string variation = preferred ? "A" : "";
+        return $"Defeat/Stage{stage}/GameOver_Stage{stage}{variation}_{killerKey}";
+    }
+
     public void ShowGameOver(int stage, string killerName = "")
     {
         killerName = Unit.NormalizePlayerKillerKey(killerName);
-        AudioManager.Instance?.CrossfadeBGM("BGM_Result_Defeat", 1.0f);
+        PreloadDefeatArt(stage, killerName);
+        AudioManager.Instance?.CrossfadeBGM("BGM_Result_Defeat", 0.65f);
         AudioManager.Instance?.PlaySFX("SFX_Result_Defeat");
         StartCoroutine(GameOverSeq(stage, killerName));
     }
@@ -227,29 +280,42 @@ public class SpecialSceneController : MonoBehaviour
     private IEnumerator GameOverSeq(int stage, string killerName)
     {
         BeginTransition();
-        yield return StartCoroutine(FadeToBlack(0.55f));
+        string preferredPath = GetDefeatArtPath(stage, killerName, preferred: true);
+        Sprite defeatArt = null;
+        if (preloadedDefeatArt != null && preloadedDefeatPath == preferredPath)
+        {
+            ResourceRequest request = preloadedDefeatArt;
+            preloadedDefeatArt = null;
+            preloadedDefeatPath = null;
+            yield return request;
+            defeatArt = request.asset as Sprite;
+        }
+        defeatArt ??= UnitSpriteCache.LoadSprite(preferredPath)
+                   ?? UnitSpriteCache.LoadSprite(GetDefeatArtPath(stage, killerName, preferred: false));
+        bool newDiscovery = defeatArt != null && !ProgressManager.IsDefeatUnlocked(stage, killerName);
+        if (newDiscovery) ProgressManager.UnlockDefeat(stage, killerName);
 
-        // 우선순위: Stage+Killer → Stage → 공통  (Defeat/ 폴더)
-        Sprite sp = (stage >= 1 && stage <= 3
-                    ? LoadImage($"Defeat/Stage{stage}", $"GameOver_Stage{stage}A_{killerName}")
-                    : null)
-                 ?? LoadImage($"Defeat/Stage{stage}", $"GameOver_Stage{stage}_{killerName}")
-                 ?? LoadImage($"Defeat/Stage{stage}", $"GameOver_Stage{stage}")
-                 ?? LoadImage("Defeat", "GameOver");
+        Sprite sp = defeatArt ?? LoadImage($"Defeat/Stage{stage}", $"GameOver_Stage{stage}")
+                             ?? LoadImage("Defeat", "GameOver");
 
         ResolveDefeatCopy(stage, killerName, out string defeatTitle,
             out string defeatSubtitle, out string defeatMark);
         SetupScene(sp, new Color(0.12f, 0.02f, 0.02f),
             defeatTitle, defeatSubtitle, defeatMark);
+        if (!string.IsNullOrEmpty(killerName))
+        {
+            SetResultCaption(CombatHitSource.GetDisplayName(killerName), newDiscovery ? "새 그림" : null);
+            defeatSourceText.color = Color.Lerp(EffectManager.GetImpactColor(killerName), Color.white, 0.40f);
+        }
 
         bool canRetryMap = StageManager.Instance?.CanRetryCurrentMap == true;
-        SetBtn(btn1, canRetryMap ? "이 전장 다시" : "같은 스테이지 재도전", new Color(0.75f, 0.18f, 0.18f),
+        SetBtn(btn1, "다시 시작", new Color(0.75f, 0.18f, 0.18f),
                () => StartCoroutine(RetryBattleSeq(stage, canRetryMap)));
         if (canRetryMap)
-            SetBtn(stageRestartButton, "스테이지 처음부터", new Color(0.42f, 0.25f, 0.32f),
+            SetBtn(stageRestartButton, "스테이지 첫 맵부터", new Color(0.42f, 0.25f, 0.32f),
                    () => StartCoroutine(RetryBattleSeq(stage, retryCurrentMap: false)));
         SetBtn(btn2, "타이틀로", new Color(0.28f, 0.28f, 0.33f), GoTitle);
-        yield return StartCoroutine(RevealResult(canRetryMap));
+        yield return StartCoroutine(RevealResult(canRetryMap, newDiscovery ? 0.36f : 0.23f));
     }
 
     /// <summary>
@@ -338,8 +404,9 @@ public class SpecialSceneController : MonoBehaviour
                       ?? LoadImage($"Stage/Stage{stage}", $"StageClear_{stage}");
         SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f),
             $"STAGE {stage:00} COMPLETE", "새로운 전장이 열렸습니다", $"{stage:00}");
+        SetResultCaption($"스테이지 {stage} 완료");
 
-        SetBtn(btn1, "다음 맵 →", new Color(0.78f, 0.58f, 0.10f),
+        SetBtn(btn1, $"스테이지 {stage + 1} 시작", new Color(0.78f, 0.58f, 0.10f),
                () => StartCoroutine(LandscapeSeq(stage)));
         SetBtn(btn2, "타이틀로",   new Color(0.28f, 0.28f, 0.33f), GoTitle);
         yield return StartCoroutine(RevealResult());
@@ -354,8 +421,10 @@ public class SpecialSceneController : MonoBehaviour
 
         SetupScene(LoadImage("Stage/Shared", "AllClear"), new Color(0.05f, 0.02f, 0.12f),
             "모든 전장 정복", "세 명의 고양이 마법사가 모든 시련을 돌파했습니다", "ALL CLEAR");
+        SetResultCaption("전체 클리어");
 
-        SetBtn(btn1, "처음부터",  new Color(0.50f, 0.12f, 0.88f), GoRestart);
+        SetBtn(btn1, "스테이지 1 다시", new Color(0.50f, 0.12f, 0.88f),
+            () => StartCoroutine(RetryBattleSeq(1, retryCurrentMap: false)));
         SetBtn(btn2, "타이틀로",  new Color(0.28f, 0.28f, 0.33f), GoTitle);
         yield return StartCoroutine(RevealResult());
     }
@@ -379,9 +448,18 @@ public class SpecialSceneController : MonoBehaviour
               ?? LoadImage($"Stage/Stage{stage}", $"Landscape_Character_{stage}")
               ?? LoadImage($"Stage/Stage{stage}", $"Landscape_{stage}")
             : null;
+        string objective = stage switch
+        {
+            1 => "적이 지날 길목에 원소를 설치하세요",
+            2 => "흑마법과 백마법으로 길을 여세요",
+            _ => "순간이동으로 적의 사각을 노리세요",
+        };
+        scenicIntroCaption.SetActive(landSp != null);
         if (landSp != null)
         {
             introFallbackRoot.SetActive(false);
+            scenicIntroName.text = StageManager.GetBattlefieldName(stage);
+            scenicIntroObjective.text = objective;
             landscapeImg.sprite = landSp;
             landscapeImg.color  = Color.white;
             float ratio = (float)landSp.texture.width / landSp.texture.height;
@@ -392,7 +470,7 @@ public class SpecialSceneController : MonoBehaviour
             landscapeImg.sprite = null;
             landscapeImg.color  = Color.clear;
             landscapeRt.sizeDelta = new Vector2(1920f, 1080f);
-            ConfigureIntroFallback(stage, "마법진이 열리고 전장이 모습을 드러냅니다");
+            ConfigureIntroFallback(stage, objective);
         }
         landscapeRt.anchoredPosition = Vector2.zero;
 
@@ -403,17 +481,9 @@ public class SpecialSceneController : MonoBehaviour
         float imageW  = landscapeRt.sizeDelta.x;
         float screenW = 1920f;
         float maxPan  = Mathf.Max(0f, imageW - screenW);
-        float duration = landSp != null ? Mathf.Clamp(maxPan / 380f, 2.5f, 5f) : 2.4f;
+        float duration = landSp != null ? Mathf.Clamp(maxPan / 800f, 1.8f, 2.5f) : 1.8f;
 
-        float elapsed = 0f;
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-            landscapeRt.anchoredPosition = new Vector2(-maxPan * t, 0f);
-            AnimateIntroFallback(t);
-            yield return null;
-        }
+        yield return StartCoroutine(PanLandscape(maxPan, duration));
 
         // 페이드 아웃 → 게임 초기화 → 페이드 인
         yield return StartCoroutine(FadeToBlack(0.45f));
@@ -430,6 +500,7 @@ public class SpecialSceneController : MonoBehaviour
     private IEnumerator LandscapeSeq(int stage)
     {
         BeginTransition();
+        scenicIntroCaption.SetActive(false);
         AudioManager.Instance?.PlaySFX("SFX_MapTransition");
         yield return StartCoroutine(FadeToBlack(0.4f));
         sceneRoot.SetActive(false);
@@ -468,15 +539,7 @@ public class SpecialSceneController : MonoBehaviour
         float maxPan  = Mathf.Max(0f, imageW - screenW);
         float duration = Mathf.Clamp(maxPan / 400f, 3f, 6f); // 이미지 너비에 따라 자동 조절
 
-        float elapsed = 0f;
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-            landscapeRt.anchoredPosition = new Vector2(-maxPan * t, 0f);
-            AnimateIntroFallback(t);
-            yield return null;
-        }
+        yield return StartCoroutine(PanLandscape(maxPan, duration));
 
         // 페이드 아웃 → 다음 맵
         yield return StartCoroutine(FadeToBlack(0.5f));
@@ -489,6 +552,28 @@ public class SpecialSceneController : MonoBehaviour
         IsTransitioning = false;
     }
 
+    private IEnumerator PanLandscape(float distance, float duration)
+    {
+        skipLandscape = false;
+        skipLandscapeButton.gameObject.SetActive(true);
+        MenuFocusOutline.Select(skipLandscapeButton);
+
+        float elapsed = 0f;
+        while (elapsed < duration && !skipLandscape)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
+            landscapeRt.anchoredPosition = new Vector2(-distance * t, 0f);
+            AnimateIntroFallback(t);
+            yield return null;
+        }
+
+        MenuFocusOutline.ClearWithin(landscapeRoot);
+        skipLandscapeButton.gameObject.SetActive(false);
+    }
+
+    private void RequestLandscapeSkip() => skipLandscape = true;
+
     // ═══════════════════════════════════════════════════════════════════════
     // 내부 헬퍼
     // ═══════════════════════════════════════════════════════════════════════
@@ -500,13 +585,26 @@ public class SpecialSceneController : MonoBehaviour
         MenuFocusOutline.ClearWithin(sceneRoot.transform.parent.gameObject);
     }
 
-    private IEnumerator RevealResult(bool showStageRestart = false)
+    private IEnumerator RevealResult(bool showStageRestart = false, float crossfade = 0f)
     {
         ConfigureResultLayout(showStageRestart);
         SetResultButtonsInteractable(false);
         btn2.gameObject.SetActive(true);
+        resultGroup.alpha = crossfade > 0f ? 0f : 1f;
         sceneRoot.SetActive(true);
-        yield return StartCoroutine(FadeIn(0.5f));
+        if (crossfade > 0f)
+        {
+            float elapsed = 0f;
+            while (elapsed < crossfade)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                resultGroup.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / crossfade));
+                yield return null;
+            }
+            resultGroup.alpha = 1f;
+        }
+        else
+            yield return StartCoroutine(FadeIn(0.5f));
 
         SetResultButtonsInteractable(true);
         resultAcceptsInput = true;
@@ -543,6 +641,7 @@ public class SpecialSceneController : MonoBehaviour
     private void SetupScene(Sprite sp, Color bgColor, string fallbackTitle,
         string fallbackSubtitle, string fallbackMark)
     {
+        defeatCaption.SetActive(false);
         sceneRoot.GetComponent<Image>().color = bgColor;
         bool hasArt = sp != null;
         if (hasArt)
@@ -566,6 +665,60 @@ public class SpecialSceneController : MonoBehaviour
                 sceneFallbackMark.text = fallbackMark;
             }
         }
+    }
+
+    private void BuildDefeatCaption(Transform parent)
+    {
+        var plate = new GameObject("DefeatCause");
+        plate.transform.SetParent(parent, false);
+        var rt = plate.AddComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(38f, -34f);
+        rt.sizeDelta = new Vector2(322f, 86f);
+        var background = plate.AddComponent<Image>();
+        background.color = new Color(0.065f, 0.048f, 0.084f, 0.94f);
+        background.raycastTarget = false;
+
+        defeatDiscoveryText = MakeCaptionLabel(plate.transform, "Discovery", 20, false);
+        defeatDiscoveryText.color = new Color(0.99f, 0.81f, 0.46f);
+        defeatSourceText = MakeCaptionLabel(plate.transform, "Source", 30, true);
+        defeatCaption = plate;
+        defeatCaption.SetActive(false);
+    }
+
+    private Text MakeCaptionLabel(Transform parent, string name, int size, bool strong)
+    {
+        var label = MakeIntroText(parent, name, new Vector2(0f, 1f), Vector2.zero, Vector2.zero,
+            "", size, TextAnchor.MiddleLeft, strong);
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        label.verticalOverflow = VerticalWrapMode.Truncate;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 16;
+        label.resizeTextMaxSize = size;
+        return label;
+    }
+
+    private static void PositionCaptionLabel(Text label, float lower, float upper)
+    {
+        var rt = label.rectTransform;
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(18f, lower);
+        rt.offsetMax = new Vector2(-18f, upper);
+    }
+
+    private void SetResultCaption(string title, string subtitle = null)
+    {
+        defeatCaption.SetActive(true);
+        bool hasSubtitle = !string.IsNullOrEmpty(subtitle);
+        ((RectTransform)defeatCaption.transform).sizeDelta = new Vector2(322f, hasSubtitle ? 86f : 58f);
+        defeatSourceText.text = title;
+        defeatSourceText.color = UITheme.FrostText;
+        PositionCaptionLabel(defeatSourceText, hasSubtitle ? -74f : -51f, hasSubtitle ? -32f : -7f);
+        defeatDiscoveryText.enabled = hasSubtitle;
+        defeatDiscoveryText.text = subtitle ?? "";
+        PositionCaptionLabel(defeatDiscoveryText, -34f, -8f);
     }
 
     private void BuildSceneFallback(Transform parent)
@@ -653,7 +806,7 @@ public class SpecialSceneController : MonoBehaviour
             "CHAPTER 01", 28, TextAnchor.MiddleLeft, true);
         introStageNameText = MakeIntroText(introFallbackRoot.transform, "StageName",
             new Vector2(0f, 0.5f), new Vector2(190f, 58f), new Vector2(900f, 112f),
-            "원소마법사", 72, TextAnchor.MiddleLeft, false);
+            StageManager.GetBattlefieldName(1), 72, TextAnchor.MiddleLeft, false);
         introDescriptionText = MakeIntroText(introFallbackRoot.transform, "Description",
             new Vector2(0f, 0.5f), new Vector2(190f, -45f), new Vector2(900f, 62f),
             "마법진이 열리고 전장이 모습을 드러냅니다", 27, TextAnchor.MiddleLeft, false);
@@ -673,7 +826,6 @@ public class SpecialSceneController : MonoBehaviour
 
     private void ConfigureIntroFallback(int stage, string description)
     {
-        string[] names = { "원소마법사", "흑백마법사", "비전마법사" };
         Color[] accents =
         {
             new Color(0.34f, 0.78f, 0.90f),
@@ -681,14 +833,14 @@ public class SpecialSceneController : MonoBehaviour
             new Color(0.96f, 0.76f, 0.30f),
         };
 
-        int index = Mathf.Clamp(stage - 1, 0, names.Length - 1);
+        int index = Mathf.Clamp(stage - 1, 0, accents.Length - 1);
         Color accent = accents[index];
         introFallbackBackground.color = Color.Lerp(UITheme.Ink, new Color(accent.r, accent.g, accent.b, 1f), 0.075f);
         introAccentWash.color = new Color(accent.r, accent.g, accent.b, 0.075f);
         introAccentLine.color = new Color(accent.r, accent.g, accent.b, 0.82f);
         introChapterText.text = $"CHAPTER  0{stage}";
         introChapterText.color = accent;
-        introStageNameText.text = names[index];
+        introStageNameText.text = StageManager.GetBattlefieldName(stage);
         introStageNameText.color = UITheme.FrostText;
         introDescriptionText.text = description;
         introDescriptionText.color = UITheme.MutedText;
@@ -833,9 +985,6 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(FadeIn(0.45f));
         IsTransitioning = false;
     }
-
-    private void GoRestart() =>
-        UnityEngine.SceneManagement.SceneManager.LoadScene(0);
 
     // ── Resources 로드 (Sprite → Texture2D 폴백) ──────────────────────────
     /// <param name="folder">예: "Defeat", "Stage", "Scenes"</param>

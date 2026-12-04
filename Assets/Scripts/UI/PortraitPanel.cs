@@ -16,18 +16,33 @@ public class PortraitPanel : MonoBehaviour
     private Text stageText;
     private Text charNameText;
     private readonly Image[] hpHearts = new Image[3];
-    private Text statusText;
+    private readonly Image[] heartLossGlows = new Image[3];
+    private readonly Image[] lostHeartImages = new Image[3];
+    private readonly float[] heartLossStarted = { -1f, -1f, -1f };
+    private static readonly Color EmptyHeart = new Color(0.31f, 0.37f, 0.46f, 0.84f);
+    private const float HeartLossDuration = 0.48f;
+    private int displayedHp;
+    private Image elementHalo;
+    private Image currentElementImage;
+    private Image sunIcon, moonIcon, echoIcon;
+    private readonly Image[] chargeIcons = new Image[2];
+    private float elementChangedAt = -1f;
 
     // ── 스킬 아이콘 시스템 ────────────────────────────────────────────────
     private Image[] skillFillRings = new Image[2];
     private Image[] skillIconImgs  = new Image[2];
     private Text[]  skillKeyTxts   = new Text[2];
     private Text[]  skillNameTxts  = new Text[2];
-    private Text[]  skillCdTxts    = new Text[2];
+    private readonly SkillSlotMotion[] skillMotion = new SkillSlotMotion[2];
 
     // ── 우측 대형 초상화 ──────────────────────────────────────────────────
     private GameObject bigPortraitFrame;
+    private RectTransform bigPortraitRect;
     private Image bigPortraitImage;
+    private Image previousPortraitImage;
+    private Sprite defeatPortrait;
+    private float portraitFadeRemaining;
+    private const float PortraitFadeDuration = 0.17f;
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
     private GameObject gaugeRoot;
@@ -58,8 +73,8 @@ public class PortraitPanel : MonoBehaviour
 
     private static readonly Color[] SkillRingColors =
     {
-        new Color(0.95f, 0.85f, 0.25f, 0.34f), // Q — 노란색
-        new Color(0.30f, 0.80f, 1.00f, 0.34f), // E — 하늘색
+        new Color(0.96f, 0.75f, 0.36f, 0.96f),
+        new Color(0.47f, 0.89f, 0.71f, 0.94f)
     };
 
     private Sprite circleSprite;
@@ -73,6 +88,14 @@ public class PortraitPanel : MonoBehaviour
 
     private void Update()
     {
+        UpdateHealthFeedback();
+        if (currentElementImage != null && currentElementImage.enabled && elementChangedAt >= 0f)
+        {
+            float t = Mathf.Clamp01((Time.unscaledTime - elementChangedAt) / 0.24f);
+            float pop = Mathf.Sin(Mathf.PI * t) * (1f - t) * CombatPresentationSettings.MotionScale;
+            currentElementImage.rectTransform.localScale = Vector3.one * (1f + 0.36f * pop);
+            if (t >= 1f) elementChangedAt = -1f;
+        }
         if (gaugeRoot == null || !gaugeRoot.activeSelf || whiteFill == null || blackFill == null)
             return;
 
@@ -116,7 +139,7 @@ public class PortraitPanel : MonoBehaviour
         // STAGE X (왼쪽 15%)
         stageText = MakeTopText(root.transform, "Stage",
             new Vector2(0f, 0f), new Vector2(0.20f, 1f),
-            "STAGE 1", 30, new Color(0.65f, 0.82f, 1f));
+            "전장 1", 25, new Color(0.65f, 0.82f, 1f));
 
         // 구분선
         MakeDivider(root.transform, 0.205f);
@@ -124,7 +147,7 @@ public class PortraitPanel : MonoBehaviour
         // 캐릭터 이름 (15~35%)
         charNameText = MakeTopText(root.transform, "CharName",
             new Vector2(0.215f, 0f), new Vector2(0.44f, 1f),
-            "원소마법사", 30, Color.white);
+            StageManager.GetCharacterName(1), 30, Color.white);
 
         // 구분선
         MakeDivider(root.transform, 0.445f);
@@ -135,10 +158,36 @@ public class PortraitPanel : MonoBehaviour
         // 구분선
         MakeDivider(root.transform, 0.705f);
 
-        // 원소/모드 상태 (65~100%)
-        statusText = MakeTopText(root.transform, "Status",
-            new Vector2(0.715f, 0f), new Vector2(1.00f, 1f),
-            "🔥 불", 28, new Color(1f, 0.65f, 0.3f));
+        elementHalo = MakeIcon(root.transform, "ElementHalo", new Vector2(0.775f, 0.5f), 54f);
+        elementHalo.sprite = AtlasUI.Get(AtlasUI.Shape.Seal);
+        currentElementImage = MakeIcon(root.transform, "CurrentElement", new Vector2(0.775f, 0.5f), 42f);
+        sunIcon = MakeAtlasIcon(root.transform, "WhiteMagicSun", 0.768f, 43f, AtlasUI.Shape.Sun);
+        moonIcon = MakeAtlasIcon(root.transform, "BlackMagicMoon", 0.837f, 43f, AtlasUI.Shape.Moon);
+        for (int i = 0; i < chargeIcons.Length; i++)
+            chargeIcons[i] = MakeAtlasIcon(root.transform, $"TeleportCharge{i + 1}",
+                0.767f + i * 0.067f, 42f, AtlasUI.Shape.Portal);
+        echoIcon = MakeAtlasIcon(root.transform, "EchoRune", 0.906f, 30f, AtlasUI.Shape.Spell);
+        echoIcon.color = new Color(0.65f, 0.83f, 1f);
+    }
+
+    private static Image MakeAtlasIcon(Transform parent, string name, float x, float size, AtlasUI.Shape shape)
+    {
+        Image icon = MakeIcon(parent, name, new Vector2(x, 0.5f), size);
+        AtlasUI.Surface(icon, shape, Color.white);
+        return icon;
+    }
+
+    private static Image MakeIcon(Transform parent, string objectName, Vector2 anchor, float size)
+    {
+        var icon = new GameObject(objectName).AddComponent<Image>();
+        var rt = icon.rectTransform;
+        rt.SetParent(parent, false);
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.sizeDelta = new Vector2(size, size);
+        icon.raycastTarget = false;
+        icon.preserveAspect = true;
+        icon.enabled = false;
+        return icon;
     }
 
     private void MakeDivider(Transform parent, float anchorX)
@@ -161,27 +210,74 @@ public class PortraitPanel : MonoBehaviour
         plateRt.anchorMax = new Vector2(0.70f, 0.87f);
         plateRt.offsetMin = new Vector2(7f, 0f);
         plateRt.offsetMax = new Vector2(-7f, 0f);
-        MakeTopText(plate.transform, "HpLabel",
-            new Vector2(0.02f, 0f), new Vector2(0.25f, 1f),
-            "HP", 20, UITheme.MutedText);
-
-        Sprite heartSprite = UnitSpriteCache.LoadSprite("FloorObjects/Shared/HeartPickup");
+        Sprite heartSprite = MakeHealthHeart();
         for (int i = 0; i < hpHearts.Length; i++)
         {
             var heartGo = new GameObject($"Heart{i + 1}");
             heartGo.transform.SetParent(plate.transform, false);
             var heartRt = heartGo.AddComponent<RectTransform>();
-            float left = 0.27f + i * 0.235f;
-            heartRt.anchorMin = new Vector2(left, 0.12f);
-            heartRt.anchorMax = new Vector2(left + 0.205f, 0.88f);
+            float left = 0.02f + i * 0.33f;
+            heartRt.anchorMin = new Vector2(left, 0.04f);
+            heartRt.anchorMax = new Vector2(left + 0.29f, 0.96f);
             heartRt.offsetMin = heartRt.offsetMax = Vector2.zero;
 
             var heart = heartGo.AddComponent<Image>();
             heart.sprite = heartSprite;
             heart.preserveAspect = true;
-            heart.color = Color.white;
+            heart.color = EmptyHeart;
+            heart.raycastTarget = false;
             hpHearts[i] = heart;
+
+            var glow = new GameObject($"HeartLoss{i + 1}").AddComponent<Image>();
+            glow.transform.SetParent(plate.transform, false);
+            glow.transform.SetSiblingIndex(heartRt.GetSiblingIndex());
+            glow.rectTransform.anchorMin = heartRt.anchorMin;
+            glow.rectTransform.anchorMax = heartRt.anchorMax;
+            glow.rectTransform.offsetMin = glow.rectTransform.offsetMax = Vector2.zero;
+            glow.sprite = circleSprite;
+            glow.preserveAspect = true;
+            glow.raycastTarget = false;
+            glow.enabled = false;
+            heartLossGlows[i] = glow;
+
+            var lost = new GameObject($"LostHeart{i + 1}").AddComponent<Image>();
+            lost.transform.SetParent(plate.transform, false);
+            lost.rectTransform.anchorMin = heartRt.anchorMin;
+            lost.rectTransform.anchorMax = heartRt.anchorMax;
+            lost.rectTransform.offsetMin = lost.rectTransform.offsetMax = Vector2.zero;
+            lost.sprite = heartSprite;
+            lost.preserveAspect = true;
+            lost.raycastTarget = false;
+            lost.enabled = false;
+            lostHeartImages[i] = lost;
         }
+    }
+
+    private static Sprite MakeHealthHeart()
+    {
+        const int size = 64;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float height = (y + 0.5f) / size;
+            float px = (x + 0.5f - size * 0.5f) / (size * 0.41f);
+            float py = (height - 0.45f) * 2.5f;
+            float q = px * px + py * py - 1f;
+            float edge = q * q * q - px * px * py * py * py;
+            float alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.012f, 0.008f, edge));
+            byte shade = (byte)Mathf.Lerp(158f, 255f, Mathf.SmoothStep(0f, 1f, height));
+            pixels[y * size + x] = new Color32(shade, shade, shade, (byte)(255f * alpha));
+        }
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "HudHealthHeart",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
     }
 
     // ── 좌하단 스킬 바 ────────────────────────────────────────────────────
@@ -194,26 +290,7 @@ public class PortraitPanel : MonoBehaviour
         brt.anchorMax        = new Vector2(0f, 0f);
         brt.pivot            = new Vector2(0f, 0f);
         brt.anchoredPosition = new Vector2(16f, 16f);
-        // 큰 아이콘 크기는 유지하되 보드의 좌하단 타일을 침범하지 않는 폭으로 제한한다.
         brt.sizeDelta        = new Vector2(388f, 220f);
-        var bg = bar.AddComponent<Image>();
-        bg.color = new Color(0.025f, 0.035f, 0.065f, 0.82f);
-
-        // 테두리
-        var border = new GameObject("Border");
-        border.transform.SetParent(bar.transform, false);
-        var bord = border.AddComponent<RectTransform>();
-        bord.anchorMin = Vector2.zero; bord.anchorMax = Vector2.one;
-        bord.offsetMin = new Vector2(1f, 1f); bord.offsetMax = new Vector2(-1f, -1f);
-        border.AddComponent<Image>().color = new Color(0.3f, 0.45f, 0.7f, 0.14f);
-
-        // 두 스킬을 카드 두 장으로 나누지 않고, 하나의 바 안에서 가느다란 선으로만 구분한다.
-        var divider = new GameObject("SkillDivider");
-        divider.transform.SetParent(bar.transform, false);
-        var drt = divider.AddComponent<RectTransform>();
-        drt.anchorMin = new Vector2(0.5f, 0f); drt.anchorMax = new Vector2(0.5f, 1f);
-        drt.offsetMin = new Vector2(-1f, 14f); drt.offsetMax = new Vector2(1f, -14f);
-        divider.AddComponent<Image>().color = new Color(0.34f, 0.53f, 0.76f, 0.28f);
 
         BuildSkillIconSlot(bar.transform, 0, "Q",
             new Vector2(0f, 0f), new Vector2(0.5f, 1f));
@@ -230,38 +307,52 @@ public class PortraitPanel : MonoBehaviour
         var srt = slot.AddComponent<RectTransform>();
         srt.anchorMin = anchorMin; srt.anchorMax = anchorMax;
         srt.offsetMin = new Vector2(5f, 0f); srt.offsetMax = new Vector2(-5f, 0f);
+        var plate = slot.AddComponent<Image>();
+        AtlasUI.Surface(plate, AtlasUI.Shape.Paper, AtlasUI.Charcoal);
+        plate.raycastTarget = false;
 
-        // [Q] / [E] 키 레이블 (상단)
+        var keyPlate = MakeAtlasIcon(slot.transform, "KeySeal", 0.5f, 51f, AtlasUI.Shape.Seal);
+        keyPlate.rectTransform.anchorMin = keyPlate.rectTransform.anchorMax = new Vector2(0.5f, 0.98f);
+        keyPlate.color = AtlasUI.Paper;
+        keyPlate.enabled = true;
         var keyLbl = new GameObject($"Key{key}");
         keyLbl.transform.SetParent(slot.transform, false);
         var klrt = keyLbl.AddComponent<RectTransform>();
-        klrt.anchorMin = new Vector2(0f, 0.84f); klrt.anchorMax = new Vector2(1f, 1f);
+        klrt.anchorMin = new Vector2(0f, 0.86f); klrt.anchorMax = new Vector2(1f, 1.10f);
         klrt.offsetMin = klrt.offsetMax = Vector2.zero;
         var kTxt = keyLbl.AddComponent<Text>();
-        kTxt.text = $"[{key}]"; kTxt.fontSize = 29; kTxt.color = new Color(0.65f, 0.78f, 0.96f);
+        kTxt.text = key; kTxt.fontSize = 29; kTxt.color = AtlasUI.Ink;
         kTxt.alignment = TextAnchor.MiddleCenter;
         kTxt.font = UITheme.BodyFont;
         UITheme.StyleText(kTxt, true);
+        kTxt.GetComponent<Shadow>().enabled = false;
         skillKeyTxts[idx] = kTxt;
 
         // 큰 스킬 문양. 중복 카드/금색 프레임 없이 아이콘 자체를 주인공으로 둔다.
         var iconRoot = new GameObject($"IconRoot{idx}");
         iconRoot.transform.SetParent(slot.transform, false);
         var irrt = iconRoot.AddComponent<RectTransform>();
-        irrt.anchorMin        = new Vector2(0.5f, 0.59f);
-        irrt.anchorMax        = new Vector2(0.5f, 0.59f);
+        irrt.anchorMin        = new Vector2(0.5f, 0.55f);
+        irrt.anchorMax        = new Vector2(0.5f, 0.55f);
         irrt.pivot            = new Vector2(0.5f, 0.5f);
         irrt.anchoredPosition = Vector2.zero;
         irrt.sizeDelta        = new Vector2(148f, 148f);
+        var medallion = MakeAtlasIcon(iconRoot.transform, "Medallion", 0.5f, 164f, AtlasUI.Shape.Seal);
+        medallion.color = idx == 0 ? new Color(0.35f, 0.27f, 0.14f) : new Color(0.19f, 0.31f, 0.24f);
+        medallion.enabled = true;
+        var track = MakeAtlasIcon(iconRoot.transform, "CooldownTrack", 0.5f, 148f, AtlasUI.Shape.Ring);
+        track.color = new Color(0.11f, 0.095f, 0.078f);
+        track.enabled = true;
 
         // 쿨타임 상태 원만 낮은 명도로 남긴다.
         var ringGo = new GameObject("Ring");
         ringGo.transform.SetParent(iconRoot.transform, false);
         var rrt = ringGo.AddComponent<RectTransform>();
         rrt.anchorMin = Vector2.zero; rrt.anchorMax = Vector2.one;
-        rrt.offsetMin = new Vector2(9f, 9f); rrt.offsetMax = new Vector2(-9f, -9f);
+        rrt.offsetMin = rrt.offsetMax = Vector2.zero;
         var ring = ringGo.AddComponent<Image>();
-        ring.sprite     = circleSprite;
+        ring.sprite     = AtlasUI.Get(AtlasUI.Shape.Ring);
+        ring.raycastTarget = false;
         ring.color      = SkillRingColors[idx];
         ring.type       = Image.Type.Filled;
         ring.fillMethod = Image.FillMethod.Radial360;
@@ -275,11 +366,13 @@ public class PortraitPanel : MonoBehaviour
         var irt = iconGo.AddComponent<RectTransform>();
         irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
         irt.pivot     = new Vector2(0.5f, 0.5f);
-        irt.sizeDelta = new Vector2(122f, 122f);
+        irt.sizeDelta = new Vector2(112f, 112f);
         var iconImg = iconGo.AddComponent<Image>();
         iconImg.preserveAspect = true;
         iconImg.color = Color.white;
         skillIconImgs[idx] = iconImg;
+        skillMotion[idx] = iconRoot.AddComponent<SkillSlotMotion>();
+        skillMotion[idx].Build(irrt, ring);
 
         // 스킬 이름과 준비 상태
         var nameGo = new GameObject($"SkillName{idx}");
@@ -290,16 +383,13 @@ public class PortraitPanel : MonoBehaviour
         var nameTxt = nameGo.AddComponent<Text>();
         nameTxt.text      = "---";
         nameTxt.fontSize  = 27;
-        nameTxt.color     = new Color(0.80f, 0.84f, 0.92f);
+        nameTxt.color     = AtlasUI.Paper;
         nameTxt.alignment = TextAnchor.MiddleCenter;
         nameTxt.font      = UITheme.BodyFont;
         nameTxt.supportRichText = true;
         UITheme.StyleText(nameTxt, true);
         skillNameTxts[idx] = nameTxt;
 
-        // 쿨타임 텍스트 (스킬 이름 아래 — 슬롯 최하단 10%)
-        // 이름 텍스트 아래 공간 없으므로 이름에 합쳐서 두 줄 표시
-        skillCdTxts[idx] = nameTxt; // 쿨타임 정보는 이름 텍스트에 두 번째 줄로 표시
     }
 
     // ── 흑/백 슬라이더 게이지 바 (2스테이지 전용) ──────────────────────
@@ -313,16 +403,14 @@ public class PortraitPanel : MonoBehaviour
     //  Gauge=100 : whiteFill full  → 백 강화 준비
     private void BuildGaugeBar(Transform canvasRoot)
     {
-        // 적 추적기와 같은 왼쪽 레일을 쓰면 슬라임 분열로 적 종류가 늘어날 때
-        // 두 UI가 겹친다. 플레이어가 실제로 결정을 내리는 행동 패널 바로 위에
-        // 독립된 마력 균형계로 배치해 정보의 소속도 분명하게 만든다.
+        // 말과 이동 칸이 있는 중앙에서 오른쪽 아래로 분리한다.
         gaugeRoot = new GameObject("MagicBalanceGauge");
         gaugeRoot.transform.SetParent(canvasRoot, false);
         var grt = gaugeRoot.AddComponent<RectTransform>();
-        grt.anchorMin = grt.anchorMax = new Vector2(0.5f, 0f);
-        grt.pivot = new Vector2(0.5f, 0.5f);
-        grt.anchoredPosition = new Vector2(0f, 166f);
-        grt.sizeDelta = new Vector2(560f, 72f);
+        grt.anchorMin = grt.anchorMax = new Vector2(1f, 0f);
+        grt.pivot = new Vector2(1f, 0f);
+        grt.anchoredPosition = new Vector2(-24f, 25f);
+        grt.sizeDelta = new Vector2(350f, 84f);
         var gaugeBackground = gaugeRoot.AddComponent<Image>();
         UITheme.ApplyPanel(gaugeBackground, new Color(0.025f, 0.04f, 0.075f, 0.96f));
         gaugeBackground.raycastTarget = false;
@@ -570,6 +658,7 @@ public class PortraitPanel : MonoBehaviour
         bigPortraitFrame = frame;
         frame.transform.SetParent(canvasRoot, false);
         var frt = frame.AddComponent<RectTransform>();
+        bigPortraitRect = frt;
         frt.anchorMin        = new Vector2(1f, 0f);
         frt.anchorMax        = new Vector2(1f, 1f);
         frt.pivot            = new Vector2(1f, 0.5f);
@@ -578,17 +667,25 @@ public class PortraitPanel : MonoBehaviour
         var frameImage = frame.AddComponent<Image>();
         UITheme.ApplyPanel(frameImage, new Color(0.04f, 0.05f, 0.08f, 0.92f));
 
-        bigPortraitImage = new GameObject("BigPortraitImage").AddComponent<Image>();
-        bigPortraitImage.transform.SetParent(frame.transform, false);
-        var irt = bigPortraitImage.rectTransform;
+        previousPortraitImage = BuildPortraitLayer(frame.transform, "PreviousPortraitImage");
+        bigPortraitImage = BuildPortraitLayer(frame.transform, "BigPortraitImage");
+        bigPortraitFrame.SetActive(false);
+    }
+
+    private static Image BuildPortraitLayer(Transform parent, string layerName)
+    {
+        var image = new GameObject(layerName).AddComponent<Image>();
+        image.transform.SetParent(parent, false);
+        var irt = image.rectTransform;
         irt.anchorMin = Vector2.zero;
         irt.anchorMax = Vector2.one;
         irt.offsetMin = new Vector2(32f, 32f);
         irt.offsetMax = new Vector2(-32f, -32f);
-        bigPortraitImage.color = Color.white;
-        bigPortraitImage.preserveAspect = true;
-        bigPortraitImage.gameObject.SetActive(false);
-        bigPortraitFrame.SetActive(false);
+        image.color = Color.white;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        image.gameObject.SetActive(false);
+        return image;
     }
 
     // ── 인게임 전용 초상화 로드 ──────────────────────────────────────────
@@ -601,13 +698,11 @@ public class PortraitPanel : MonoBehaviour
         {
             string[] paths =
             {
-                // HUD에서는 실제 알파 배경의 Units 원본을 우선한다.
-                // HP0 패배 연출은 이후 사망 원인별 B 초상화로 교체된다.
-                stage == 3 ? "Units/Stage3/Player_Stage3" : $"Units/Stage{stage}/Player_Stage{stage}",
                 stage == 3 ? $"Portraits/Stage3/Stage3A_HP{i}" : null,
                 stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}/Stage{stage}_Status_HP{i}" : null,
                 $"Characters/Stage{stage}_HP{i}",   // 인게임 전용 경로 우선
                 $"Portraits/Stage{stage}/Stage{stage}_HP{i}",    // 갤러리 경로 폴백
+                $"Units/Stage{stage}/Player_Stage{stage}",
                 $"Characters/Stage{stage}_HP3",     // HP별 파일이 없을 때 풀피 이미지 유지
                 $"Portraits/Stage{stage}/Stage{stage}_HP3",
             };
@@ -709,13 +804,8 @@ public class PortraitPanel : MonoBehaviour
             ProgressManager.UnlockGallery(currentStage, hp);
             GalleryScreen.Instance?.RefreshAll();
         }
-        else
-        {
-            lowestHpReached = Mathf.Min(lowestHpReached, hp);
-        }
-
-        int lowIdx = Mathf.Clamp(lowestHpReached, 0, 3);
-        ApplyBigPortrait(currentHpSprites[lowIdx]);
+        int portraitIndex = Mathf.Clamp(hp, 0, currentHpSprites.Length - 1);
+        ApplyBigPortrait(hp == 0 && defeatPortrait != null ? defeatPortrait : currentHpSprites[portraitIndex]);
     }
 
     private void ApplyBigPortrait(Sprite sprite)
@@ -730,6 +820,14 @@ public class PortraitPanel : MonoBehaviour
             return;
         }
 
+        if (bigPortraitImage.sprite != sprite && bigPortraitImage.gameObject.activeInHierarchy)
+        {
+            previousPortraitImage.sprite = portraitFadeRemaining > PortraitFadeDuration * 0.5f
+                ? previousPortraitImage.sprite : bigPortraitImage.sprite;
+            previousPortraitImage.gameObject.SetActive(previousPortraitImage.sprite != null);
+            portraitFadeRemaining = PortraitFadeDuration;
+            bigPortraitImage.color = new Color(1f, 1f, 1f, 0f);
+        }
         bigPortraitImage.sprite = sprite;
         bigPortraitImage.gameObject.SetActive(true);
         bigPortraitFrame.SetActive(true);
@@ -753,7 +851,11 @@ public class PortraitPanel : MonoBehaviour
             Unit.PlayerDefeatPresentation.DoppelgangerReplacement => doppelgangerHp0Sprite,
             _ => null
         };
-        if (defeatSprite != null) ApplyBigPortrait(defeatSprite);
+        if (defeatSprite != null)
+        {
+            defeatPortrait = defeatSprite;
+            ApplyBigPortrait(defeatSprite);
+        }
     }
 
     /// <summary>
@@ -764,7 +866,77 @@ public class PortraitPanel : MonoBehaviour
         if (currentHp > 0 || stage != currentStage) return;
         string key = Unit.NormalizePlayerKillerKey(killerName);
         if (killerHp0Sprites.TryGetValue(key, out Sprite sprite) && sprite != null)
+        {
+            defeatPortrait = sprite;
             ApplyBigPortrait(sprite);
+        }
+    }
+
+    public void PlayHealthLoss(int previousHp, int currentHp)
+    {
+        displayedHp = currentHp;
+        for (int i = Mathf.Clamp(currentHp, 0, hpHearts.Length);
+            i < Mathf.Min(previousHp, hpHearts.Length); i++)
+        {
+            if (hpHearts[i] == null) continue;
+            heartLossStarted[i] = Time.unscaledTime;
+            hpHearts[i].color = EmptyHeart;
+        }
+    }
+
+    private void UpdateHealthFeedback()
+    {
+        float clock = Time.unscaledTime;
+        float motion = CombatPresentationSettings.MotionScale;
+        for (int i = 0; i < hpHearts.Length; i++)
+        {
+            var heart = hpHearts[i];
+            if (heart == null || !heart.gameObject.activeInHierarchy) continue;
+            float beat = i < displayedHp ? GetHeartBeat(clock, i) * motion : 0f;
+            heart.rectTransform.localScale = new Vector3(1f + beat * 0.7f, 1f + beat, 1f);
+            heart.rectTransform.anchoredPosition = new Vector2(0f, 6f * beat);
+            if (heartLossStarted[i] < 0f) continue;
+
+            float t = Mathf.Clamp01((clock - heartLossStarted[i]) / HeartLossDuration);
+            float decay = 1f - t;
+            Image lost = lostHeartImages[i];
+            lost.enabled = t < 1f;
+            lost.color = new Color(1f, 0.45f, 0.34f, decay * decay);
+            float pop = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.35f));
+            lost.rectTransform.localScale = Vector3.one * (1f + (0.38f * pop - 0.45f * t) * motion);
+            lost.rectTransform.anchoredPosition = new Vector2(0f, (23f * pop - 46f * t * t) * motion);
+            lost.rectTransform.localRotation = Quaternion.Euler(0f, 0f, (i % 2 == 0 ? -22f : 22f) * t * motion);
+
+            Image glow = heartLossGlows[i];
+            glow.enabled = t < 0.48f && CombatPresentationSettings.FlashEnabled;
+            glow.color = new Color(1f, 0.42f, 0.31f, 0.44f * decay * decay);
+            glow.rectTransform.localScale = Vector3.one * (1f + 0.58f * t * motion);
+            if (t >= 1f) heartLossStarted[i] = -1f;
+        }
+
+        if (portraitFadeRemaining <= 0f) return;
+        portraitFadeRemaining = Mathf.Max(0f, portraitFadeRemaining - Time.unscaledDeltaTime);
+        float alpha = 1f - portraitFadeRemaining / PortraitFadeDuration;
+        bigPortraitImage.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, alpha));
+        if (portraitFadeRemaining <= 0f) previousPortraitImage.gameObject.SetActive(false);
+    }
+
+    private float GetHeartBeat(float clock, int index)
+    {
+        if (displayedHp >= 3)
+            return 0.035f * (1f + Mathf.Sin((clock - index * 0.10f) * 2.7f));
+
+        float phase = Mathf.Repeat((clock - index * 0.06f) / (displayedHp == 1 ? 0.75f : 1.32f), 1f);
+        float first = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / 0.23f));
+        float second = Mathf.Sin(Mathf.PI * Mathf.Clamp01((phase - 0.22f) / 0.22f));
+        return (first + 0.58f * second) * (displayedHp == 1 ? 0.25f : 0.13f);
+    }
+
+    private void ResetLostHeart(int slot)
+    {
+        heartLossStarted[slot] = -1f;
+        if (lostHeartImages[slot] != null) lostHeartImages[slot].enabled = false;
+        if (heartLossGlows[slot] != null) heartLossGlows[slot].enabled = false;
     }
 
     // ── Refresh ───────────────────────────────────────────────────────────
@@ -773,69 +945,29 @@ public class PortraitPanel : MonoBehaviour
         if (player == null) return;
 
         if (stageText != null)
-            stageText.text = $"STAGE {currentStage}";
+            stageText.text = $"전장 {currentStage}";
 
-        // HP 아이콘: 잃은 체력은 낮은 명도와 투명도로 남겨 최대 체력도 함께 보인다.
+        displayedHp = player.currentHp;
+        Color filledHeart = displayedHp <= 1 ? new Color(1f, 0.36f, 0.40f)
+            : displayedHp == 2 ? new Color(1f, 0.76f, 0.37f) : new Color(0.47f, 0.99f, 0.74f);
         for (int i = 0; i < hpHearts.Length; i++)
         {
             if (hpHearts[i] == null) continue;
             bool withinMax = i < player.maxHp;
             bool filled = i < player.currentHp;
             hpHearts[i].gameObject.SetActive(withinMax);
-            if (!withinMax) continue;
-
-            hpHearts[i].color = filled
-                ? (player.currentHp <= 1 ? new Color(1f, 0.58f, 0.58f, 1f) : Color.white)
-                : new Color(0.18f, 0.26f, 0.28f, 0.48f);
+            if (filled || !withinMax) ResetLostHeart(i);
+            hpHearts[i].color = filled ? filledHeart : EmptyHeart;
         }
 
         ApplyHpPortrait(player.currentHp);
 
-        // 캐릭터별 상태
-        if (statusText != null)
-        {
-            if (player is ElementalPlayerUnit ep)
-            {
-                statusText.gameObject.SetActive(true);
-                (string label, Color col) = ep.CurrentElement switch
-                {
-                    ElementalPlayerUnit.Element.Fire  => ("🔥 불",  new Color(1f, 0.5f, 0.2f)),
-                    ElementalPlayerUnit.Element.Earth => ("⬡ 땅",  new Color(0.9f, 0.8f, 0.2f)),
-                    ElementalPlayerUnit.Element.Wood  => ("✿ 나무", new Color(0.3f, 0.9f, 0.3f)),
-                    ElementalPlayerUnit.Element.Water => ("◈ 물",  new Color(0.3f, 0.7f, 1f)),
-                    _                                 => ("?", Color.white)
-                };
-                statusText.text  = label;
-                statusText.color = col;
-            }
-            else if (player is BlackWhitePlayerUnit bw)
-            {
-                statusText.gameObject.SetActive(true);
-                if (bw.CurrentMode == BlackWhitePlayerUnit.Mode.Black)
-                { statusText.text = "⬛ 흑"; statusText.color = new Color(0.65f, 0.3f, 1f); }
-                else
-                { statusText.text = "⬜ 백"; statusText.color = new Color(0.9f, 0.9f, 1f); }
-            }
-            else if (player is ArcanePlayerUnit arcane)
-            {
-                statusText.gameObject.SetActive(true);
-                var tp = player.GetSkill(1) as Skill_Teleport;
-                int charges = tp != null ? tp.Charges    : 0;
-                int maxCh   = tp != null ? tp.maxCharges : 2;
-                statusText.text  = arcane.HasSpatialEcho
-                    ? $"⚡×{charges}/{maxCh} · 잔상"
-                    : $"⚡×{charges}/{maxCh}";
-                statusText.color = new Color(0.9f, 0.85f, 0.3f);
-            }
-            else
-            {
-                statusText.gameObject.SetActive(false);
-            }
-        }
+        RefreshElementIcons(player as ElementalPlayerUnit);
+        RefreshClassSymbols(player);
 
         // 스킬 아이콘
-        RefreshSkillIcon(0, player.GetSkill(1), "Q", player);
-        RefreshSkillIcon(1, player.GetSkill(2), "E", player);
+        RefreshSkillIcon(0, player.GetSkill(1), player);
+        RefreshSkillIcon(1, player.GetSkill(2), player);
 
         // 흑/백 슬라이더 게이지 + 강화 이펙트 (2스테이지 전용)
         if (player is BlackWhitePlayerUnit bwGauge)
@@ -876,13 +1008,64 @@ public class PortraitPanel : MonoBehaviour
             // [0]=Q=흑마법
             ApplyEmpoweredSkillVisual(0, player.GetSkill(1), bwGauge.BlackEmpowered,
                 new Color(0.85f, 0.25f, 1.00f), // 강화 링 색상: 밝은 보라
-                "<color=#CC44FF>⚡ 강화!</color>");
+                "<color=#CC44FF>✦</color>");
 
             // [1]=E=백마법
             ApplyEmpoweredSkillVisual(1, player.GetSkill(2), bwGauge.WhiteEmpowered,
                 new Color(0.45f, 0.92f, 1.00f), // 강화 링 색상: 밝은 하늘
-                "<color=#44CCFF>⚡ 강화!</color>");
+                "<color=#44CCFF>✦</color>");
         }
+    }
+
+    private void RefreshClassSymbols(PlayerUnit player)
+    {
+        if (sunIcon == null) return;
+        var balance = player as BlackWhitePlayerUnit;
+        var pale = new Color(1f, 0.94f, 0.74f);
+        var violet = new Color(0.76f, 0.52f, 0.97f);
+        var dim = new Color(0.40f, 0.37f, 0.32f);
+        sunIcon.enabled = moonIcon.enabled = balance != null;
+        if (balance != null)
+        {
+            sunIcon.color = balance.CurrentMode == BlackWhitePlayerUnit.Mode.White ? pale : dim;
+            moonIcon.color = balance.CurrentMode == BlackWhitePlayerUnit.Mode.Black ? violet : dim;
+        }
+
+        var arcane = player as ArcanePlayerUnit;
+        var teleport = arcane?.GetSkill(1) as Skill_Teleport;
+        for (int i = 0; i < chargeIcons.Length; i++)
+        {
+            chargeIcons[i].enabled = teleport != null && i < teleport.maxCharges;
+            if (teleport != null) chargeIcons[i].color = i < teleport.Charges ? UITheme.SpellGold : dim;
+        }
+        echoIcon.enabled = arcane != null && arcane.HasSpatialEcho;
+    }
+
+    private void RefreshElementIcons(ElementalPlayerUnit player)
+    {
+        if (currentElementImage == null) return;
+        if (player == null)
+        {
+            currentElementImage.enabled = elementHalo.enabled = false;
+            elementChangedAt = -1f;
+            currentElementImage.rectTransform.localScale = Vector3.one;
+            return;
+        }
+
+        Sprite current = LoadSprite($"FloorObjects/Shared/Element_{player.CurrentElement}");
+        if (currentElementImage.enabled && currentElementImage.sprite != current)
+            elementChangedAt = Time.unscaledTime;
+        currentElementImage.sprite = current;
+        currentElementImage.enabled = current != null;
+        Color color = player.CurrentElement switch
+        {
+            ElementalPlayerUnit.Element.Fire => new Color(1f, 0.43f, 0.18f),
+            ElementalPlayerUnit.Element.Earth => new Color(0.96f, 0.74f, 0.36f),
+            ElementalPlayerUnit.Element.Wood => new Color(0.40f, 0.96f, 0.44f),
+            _ => new Color(0.37f, 0.70f, 1f)
+        };
+        elementHalo.color = new Color(color.r, color.g, color.b, 0.22f);
+        elementHalo.enabled = currentElementImage.enabled;
     }
 
     /// <summary>
@@ -921,12 +1104,12 @@ public class PortraitPanel : MonoBehaviour
         }
     }
 
-    private void RefreshSkillIcon(int idx, SkillBase skill, string key, PlayerUnit player)
+    private void RefreshSkillIcon(int idx, SkillBase skill, PlayerUnit player)
     {
         if (skill == null)
         {
             if (skillNameTxts[idx] != null) skillNameTxts[idx].text = "---";
-            if (skillFillRings[idx] != null) skillFillRings[idx].fillAmount = 0f;
+            skillMotion[idx]?.SetProgress(0f, 0, false);
             SetSkillAvailabilityVisual(idx, false);
             return;
         }
@@ -937,14 +1120,14 @@ public class PortraitPanel : MonoBehaviour
             float fill = tp.maxCharges > 0 ? (float)tp.Charges / tp.maxCharges : 1f;
             if (skillFillRings[idx] != null)
             {
-                skillFillRings[idx].fillAmount = fill;
                 skillFillRings[idx].color = tp.Charges > 0
                     ? SkillRingColors[idx] : new Color(0.35f, 0.35f, 0.4f, 0.28f);
             }
+            skillMotion[idx]?.SetProgress(fill, 0, true);
             if (skillNameTxts[idx] != null)
                 skillNameTxts[idx].text = tp.Charges > 0
-                    ? $"{skill.skillName}\n⚡×{tp.Charges}"
-                    : $"{skill.skillName}\n충전중";
+                    ? skill.skillName
+                    : $"{skill.skillName}\n충전 중";
             SetSkillAvailabilityVisual(idx,
                 tp.Charges > 0 && player.CanUseActionForSkill(tp));
             return;
@@ -957,16 +1140,18 @@ public class PortraitPanel : MonoBehaviour
 
         if (skillFillRings[idx] != null)
         {
-            skillFillRings[idx].fillAmount = fillAmt;
-            skillFillRings[idx].color = cd <= 0
-                ? SkillRingColors[idx] : new Color(0.35f, 0.35f, 0.4f, 0.28f);
+            skillFillRings[idx].color = cd <= 0 ? SkillRingColors[idx]
+                : Color.Lerp(SkillRingColors[idx], AtlasUI.Paper, 0.42f);
         }
+        int identity = skill is Skill_ElementPlace && player is ElementalPlayerUnit elemental
+            ? (int)elemental.CurrentElement + 1 : 0;
+        skillMotion[idx]?.SetProgress(fillAmt, identity, cd == 0);
 
         if (skillNameTxts[idx] != null)
         {
             skillNameTxts[idx].text = cd <= 0
-                ? $"{skill.skillName}\n<color=#88EE88>준비됨</color>"
-                : $"{skill.skillName}\n<color=#CC8866>⏳{cd}턴</color>";
+                ? skill.skillName
+                : $"{skill.skillName}\n<color=#F1BF7A>{cd}턴</color>";
         }
         SetSkillAvailabilityVisual(idx,
             cd <= 0 && player.CanUseActionForSkill(skill));
@@ -976,24 +1161,37 @@ public class PortraitPanel : MonoBehaviour
     {
         if (idx < 0 || idx >= skillIconImgs.Length) return;
 
-        if (skillIconImgs[idx] != null)
-            skillIconImgs[idx].color = usable
-                ? Color.white
-                : new Color(0.48f, 0.52f, 0.58f, 0.46f);
+        Color iconTint = usable ? Color.white : new Color(0.48f, 0.52f, 0.58f, 0.46f);
+        if (skillIconImgs[idx] != null) skillIconImgs[idx].color = iconTint;
 
         if (skillKeyTxts[idx] != null)
-            skillKeyTxts[idx].color = usable
-                ? new Color(0.72f, 0.88f, 1f, 1f)
-                : new Color(0.42f, 0.48f, 0.58f, 0.72f);
+            skillKeyTxts[idx].color = usable ? AtlasUI.Ink : new Color(0.50f, 0.42f, 0.32f);
     }
 
     public void SetStage(int stage)
     {
         currentStage    = stage;
         lowestHpReached = 3;
-        if (stageText != null) stageText.text = $"STAGE {stage}";
+        defeatPortrait = null;
+        displayedHp = 0;
+        foreach (var motion in skillMotion) motion?.ResetProgress();
+        for (int i = 0; i < hpHearts.Length; i++) ResetLostHeart(i);
+        if (stageText != null) stageText.text = $"전장 {stage}";
+        if (charNameText != null) charNameText.text = StageManager.GetCharacterName(stage);
         LoadPortraitsForStage(stage);
         LoadSkillIcons(stage);
+        if (bigPortraitRect != null)
+        {
+            bigPortraitRect.sizeDelta = new Vector2(330f, stage == 2 ? -215f : -108f);
+            bigPortraitRect.anchoredPosition = new Vector2(-24f, stage == 2 ? 37.5f : -16f);
+            // Aster's portrait has more space around the figure inside the art itself.
+            var inset = new Vector2(stage == 3 ? 16f : 32f, 32f);
+            foreach (Image layer in new[] { previousPortraitImage, bigPortraitImage })
+            {
+                layer.rectTransform.offsetMin = inset;
+                layer.rectTransform.offsetMax = -inset;
+            }
+        }
 
         // 흑/백 슬라이더 게이지는 2스테이지에서만 표시
         if (gaugeRoot != null)
@@ -1010,11 +1208,6 @@ public class PortraitPanel : MonoBehaviour
                 }
             }
         }
-    }
-
-    public void SetCharacterInfo(string charName, string portrait)
-    {
-        if (charNameText != null) charNameText.text = charName;
     }
 
     // ── 헬퍼 ─────────────────────────────────────────────────────────────
@@ -1034,6 +1227,9 @@ public class PortraitPanel : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.font      = UITheme.BodyFont;
         txt.supportRichText = true;
+        txt.resizeTextForBestFit = true;
+        txt.resizeTextMinSize = 17;
+        txt.resizeTextMaxSize = fontSize;
         UITheme.StyleText(txt);
         return txt;
     }

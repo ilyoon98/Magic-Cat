@@ -6,63 +6,72 @@ using UnityEngine;
 public class DamagePopup : MonoBehaviour
 {
     private TextMesh textMesh;
-    private float lifetime = 1.05f;
+    private TextMesh shadow;
+    private float lifetime;
     private float elapsed;
-    private Vector3 velocity;
-    private Vector3 startScale;
+    private Vector3 origin;
+    private float scale;
 
-    public static void Create(Vector3 worldPos, int amount, bool isHeal = false, bool isCritical = false)
+    public static void Create(Vector3 worldPos, int amount, bool isHeal = false, bool isCritical = false,
+        bool isPlayerDamage = false, bool instant = false)
     {
         var go = new GameObject("DamagePopup");
-        go.transform.position = worldPos + new Vector3(Random.Range(-0.2f, 0.2f), 0.3f, 0f);
-        go.transform.localScale = Vector3.one * 0.55f;
-
-        var tm = go.AddComponent<TextMesh>();
-        tm.fontSize = isCritical ? 56 : 42;
-        tm.characterSize = 0.08f;
-        tm.anchor = TextAnchor.MiddleCenter;
-        tm.alignment = TextAlignment.Center;
-        tm.fontStyle = isCritical ? FontStyle.Bold : FontStyle.Normal;
-
-        if (isHeal)
-        {
-            tm.text = amount > 0 ? $"+{amount}" : "MAX";
-            tm.color = amount > 0
-                ? new Color(0.30f, 1f, 0.52f)
-                : new Color(0.65f, 0.90f, 0.72f);
-        }
-        else
-        {
-            tm.text = amount > 0
-                ? (isCritical ? $"!! {amount} !!" : $"-{amount}")
-                : "BLOCK";
-            tm.color = isCritical ? new Color(1f, 0.3f, 0.1f) : new Color(1f, 0.85f, 0.2f);
-        }
-
-        tm.GetComponent<MeshRenderer>().sortingOrder = 20;
+        go.transform.position = worldPos + Vector3.up * (isPlayerDamage ? 0.47f : 0.34f);
+        string number = instant ? "즉사" : isHeal ? $"+{amount}" : amount > 0 ? $"-{amount}" : "막힘";
+        Color color = isHeal ? new Color(0.59f, 1f, 0.75f) :
+            isPlayerDamage ? new Color(1f, 0.62f, 0.52f) :
+            isCritical ? new Color(1f, 0.78f, 0.40f) : new Color(1f, 0.94f, 0.80f);
+        int size = isPlayerDamage || isCritical ? 52 : 42;
+        var shadowRoot = new GameObject("Shadow");
+        shadowRoot.transform.SetParent(go.transform, false);
+        shadowRoot.transform.localPosition = new Vector3(0.023f, -0.035f, 0f);
 
         var popup = go.AddComponent<DamagePopup>();
-        popup.textMesh = tm;
-        popup.velocity = new Vector3(Random.Range(-0.18f, 0.18f), isCritical ? 1.75f : 1.35f, 0f);
-        popup.startScale = isCritical ? Vector3.one * 1.08f : Vector3.one;
+        float characterSize = isPlayerDamage ? 0.094f : 0.075f;
+        popup.textMesh = CreateText(go, number, color, size, characterSize, 32);
+        popup.shadow = CreateText(shadowRoot, number, new Color(0.095f, 0.045f, 0.060f), size, characterSize, 31);
+        popup.origin = go.transform.position;
+        popup.scale = isPlayerDamage ? 1.02f : 0.60f;
+        popup.lifetime = isPlayerDamage || isCritical ? 0.72f : 0.56f;
+        go.transform.localScale = Vector3.one * popup.scale * 0.86f;
+    }
+
+    private static TextMesh CreateText(GameObject target, string content, Color color, int size,
+        float characterSize, int order)
+    {
+        var label = target.AddComponent<TextMesh>();
+        label.font = UITheme.StrongFont;
+        label.fontSize = size;
+        label.characterSize = characterSize;
+        label.anchor = TextAnchor.MiddleCenter;
+        label.alignment = TextAlignment.Center;
+        label.fontStyle = FontStyle.Bold;
+        label.text = content;
+        label.color = color;
+        var renderer = target.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial = label.font.material;
+        renderer.sortingOrder = order;
+        return label;
     }
 
     private void Update()
     {
-        elapsed += Time.deltaTime;
-        transform.position += velocity * Time.deltaTime;
-        velocity = Vector3.Lerp(velocity, new Vector3(0f, 0.35f, 0f), 6f * Time.deltaTime);
-
+        elapsed += Time.unscaledDeltaTime;
         float t = Mathf.Clamp01(elapsed / lifetime);
-        float punch = t < 0.16f
-            ? Mathf.Lerp(0.55f, 1.22f, t / 0.16f)
-            : Mathf.Lerp(1.22f, 0.92f, (t - 0.16f) / 0.84f);
-        transform.localScale = startScale * punch;
+        float rise = 1f - Mathf.Pow(1f - t, 3f);
+        float punch = t < 0.14f ? Mathf.Lerp(0.86f, 1.24f, t / 0.14f)
+            : Mathf.Lerp(1.24f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.14f, 0.4f, t)));
+        float motion = CombatPresentationSettings.MotionScale;
+        transform.position = origin + Vector3.up * 0.45f * rise * motion;
+        transform.localScale = Vector3.one * scale * Mathf.Lerp(1f, punch, motion);
 
-        float alpha = t < 0.48f ? 1f : Mathf.InverseLerp(1f, 0.48f, t);
+        float alpha = 1f - Mathf.InverseLerp(0.56f, 1f, t);
         var c = textMesh.color;
         c.a = alpha;
         textMesh.color = c;
+        c = shadow.color;
+        c.a = alpha;
+        shadow.color = c;
 
         if (elapsed >= lifetime)
             Destroy(gameObject);

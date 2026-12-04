@@ -60,7 +60,6 @@ public class Skill_BlackMagic : SkillBase
         if (!empowered)
             bw.AddGauge(BlackWhitePlayerUnit.Mode.Black, BlackWhitePlayerUnit.GaugeStep);
 
-        EffectManager.Instance?.PlayFireHit(caster.transform.position);
         return true;
     }
 
@@ -86,15 +85,12 @@ public class Skill_BlackMagic : SkillBase
 
         // 직선 위 모든 적 수집 후 관통 데미지
         var targets = GridUtil.GetEnemiesInOpenLine(startGrid, dir);
+        bool critical = targets.Count == 1;
 
-        SkillProjectile.Fire(from, to, new Color(0.4f, 0.1f, 0.7f), speed: 18f, onHit: () =>
+        SkillProjectile.FireThroughEnemies(from, to, new Color(0.4f, 0.1f, 0.7f), 18f, targets, enemy =>
         {
-            foreach (var enemy in targets)
-            {
-                if (enemy == null || !enemy.IsAlive) continue;
-                enemy.TakeDamage(damage, isCritical: targets.Count == 1);
-                EffectManager.Instance?.PlayFireHit(enemy.transform.position);
-            }
+            enemy.TakeDamage(damage, isCritical: critical);
+            EffectManager.Instance?.PlayBlackMagicBurst(enemy.transform.position);
         });
     }
 

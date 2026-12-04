@@ -10,18 +10,15 @@ public class StageSelectScreen : MonoBehaviour
 {
     public static StageSelectScreen Instance { get; private set; }
 
-    private static readonly (string name, string emoji, string skills, Color color)[] StageInfo =
+    private static readonly (string q, string e, Color color)[] StageInfo =
     {
-        ("원소마법사",  "🐱",
-         "Q: 원소포설 (빈 칸에 현재 원소 설치)\nE: 원소변경 (행동 소모 없음)",
+        ("원소 설치", "원소 선택",
          new Color(0.35f, 0.65f, 1.00f)),
 
-        ("흑백마법사",  "🌓",
-         "Q: 흑마법 (직선 관통)\nE: 백마법 (신성 지역 · 쿨2)",
+        ("흑마법", "백마법",
          new Color(0.70f, 0.35f, 1.00f)),
 
-        ("비전마법사",  "✨",
-         "Q: 순간이동 (이동 행동·공간 잔상)\nE: 마나탄 (직선 관통·잔상 연계)",
+        ("순간이동", "마나탄",
          new Color(0.95f, 0.85f, 0.30f)),
     };
 
@@ -36,6 +33,7 @@ public class StageSelectScreen : MonoBehaviour
     private GameObject[] lockOverlays = new GameObject[3]; // 잠긴 카드 어두운 오버레이
     private Image[]      stageImgs    = new Image[3];      // 스테이지 배경 이미지
     private readonly Text[] stageRecords = new Text[3];
+    private readonly GameObject[] stageDetails = new GameObject[3];
 
     private void Awake()
     {
@@ -63,18 +61,14 @@ public class StageSelectScreen : MonoBehaviour
 
         var rt = panel.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
-        UITheme.ApplyScreen(panel.AddComponent<Image>());
+        UITheme.ApplyScreen(panel.AddComponent<Image>(), new Color(0.088f, 0.091f, 0.068f));
+        AtlasUI.AddScenicBackdrop(panel.transform, 1);
 
         // ── 타이틀 ────────────────────────────────────────────────────────
         MakeText(panel.transform, "Title",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0, -82), new Vector2(900, 92),
             "전장 선택", 58, UITheme.FrostText, TextAnchor.MiddleCenter);
-
-        MakeText(panel.transform, "Sub",
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -150), new Vector2(760, 48),
-            "← → 전장 선택   ·   Enter 시작   ·   Esc 뒤로", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
 
         // ── 스테이지 카드 3개 ─────────────────────────────────────────────
         // 125% UI 배율에서도 양쪽 카드가 잘리지 않도록 좌우 여백을 확보한다.
@@ -105,7 +99,7 @@ public class StageSelectScreen : MonoBehaviour
         // 125% UI 배율에서도 부제와 하단 뒤로 버튼 사이에 완전히 들어오는 높이.
         crt.sizeDelta        = new Vector2(480, 600);
         var cardImage = card.AddComponent<Image>();
-        UITheme.ApplyCard(cardImage);
+        AtlasUI.Surface(cardImage, AtlasUI.Shape.Paper, new Color(0.30f, 0.245f, 0.165f));
 
         // 버튼 한 줄뿐 아니라 카드 전체가 선택 영역이다.
         int selectedStage = stage;
@@ -150,19 +144,30 @@ public class StageSelectScreen : MonoBehaviour
         // ── STAGE 번호 ────────────────────────────────────────────────────
         var stageLabel = MakeText(card.transform, "StageNum",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -52), new Vector2(420, 54),
-            $"STAGE 0{stage}", 30,
+            new Vector2(0, -37), new Vector2(420, 33),
+            $"STAGE {stage:00}", 24,
             new Color(info.color.r, info.color.g, info.color.b, 0.9f), TextAnchor.MiddleCenter);
         stageLabel.font = UITheme.DisplayFont;
+        MakeText(card.transform, "BattlefieldName", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -83f), new Vector2(420f, 52f),
+            StageManager.GetBattlefieldName(stage), 41, UITheme.FrostText, TextAnchor.MiddleCenter);
+
+        var details = new GameObject("UnlockedDetails");
+        details.transform.SetParent(card.transform, false);
+        var detailsRect = details.AddComponent<RectTransform>();
+        detailsRect.anchorMin = Vector2.zero;
+        detailsRect.anchorMax = Vector2.one;
+        detailsRect.offsetMin = detailsRect.offsetMax = Vector2.zero;
+        stageDetails[stage - 1] = details;
 
         // ── 캐릭터 초상 슬롯 ──────────────────────────────────────────────
         // Portraits 원본을 수정하지 않고 선택 화면에서만 온전히 보여준다.
         var portraitFrame = new GameObject("PortraitFrame");
-        portraitFrame.transform.SetParent(card.transform, false);
+        portraitFrame.transform.SetParent(details.transform, false);
         var portraitFrameRt = portraitFrame.AddComponent<RectTransform>();
         portraitFrameRt.anchorMin = portraitFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
-        portraitFrameRt.anchoredPosition = new Vector2(-105f, 45f);
-        portraitFrameRt.sizeDelta = new Vector2(250f, 350f);
+        portraitFrameRt.anchoredPosition = new Vector2(-105f, 27f);
+        portraitFrameRt.sizeDelta = new Vector2(250f, 327f);
         portraitFrame.AddComponent<Image>().color = new Color(info.color.r, info.color.g, info.color.b, 0.9f);
 
         var portraitPlate = new GameObject("PortraitPlate");
@@ -204,16 +209,13 @@ public class StageSelectScreen : MonoBehaviour
         }
 
         // ── 캐릭터 이름 ───────────────────────────────────────────────────
-        MakeText(card.transform, "CharName",
+        MakeText(details.transform, "CharName",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(128f, 112f), new Vector2(188, 64),
-            info.name, 31, UITheme.FrostText, TextAnchor.MiddleCenter);
+            new Vector2(128f, 99f), new Vector2(188, 64),
+            StageManager.GetCharacterName(stage), 31, UITheme.FrostText, TextAnchor.MiddleCenter);
 
-        // ── 스킬 설명 ─────────────────────────────────────────────────────
-        MakeText(card.transform, "Skills",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(128f, -2f), new Vector2(188, 158),
-            info.skills, 20, UITheme.MutedText, TextAnchor.MiddleCenter);
+        BuildSkillStamp(details.transform, stage, "Q", info.q, 32f, info.color);
+        BuildSkillStamp(details.transform, stage, "E", info.e, -72f, info.color);
 
         var record = MakeText(card.transform, "StageRecords",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -234,7 +236,6 @@ public class StageSelectScreen : MonoBehaviour
         lockGo.transform.SetParent(card.transform, false);
         var lrt2 = lockGo.AddComponent<RectTransform>();
         lrt2.anchorMin = Vector2.zero; lrt2.anchorMax = Vector2.one; lrt2.sizeDelta = Vector2.zero;
-        lockGo.AddComponent<Image>().color = new Color(0f, 0f, 0.05f, 0.82f);
 
         // 잠금 배지 카드 (가운데)
         var badge = new GameObject("LockBadge");
@@ -243,18 +244,44 @@ public class StageSelectScreen : MonoBehaviour
         badgeRt.anchorMin = badgeRt.anchorMax = new Vector2(0.5f, 0.5f);
         badgeRt.anchoredPosition = Vector2.zero;
         badgeRt.sizeDelta = new Vector2(330, 170);
-        UITheme.ApplyCard(badge.AddComponent<Image>(), new Color(0.035f, 0.055f, 0.10f, 0.97f));
-
-        MakeText(badge.transform, "LockText",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, 28), new Vector2(250, 64),
-            "LOCKED", 34, UITheme.SpellGold, TextAnchor.MiddleCenter);
+        var lockIcon = MakeImage(badge.transform, "LockIcon", new Vector2(0f, 35f), new Vector2(86f, 86f));
+        AtlasUI.Surface(lockIcon, AtlasUI.Shape.Lock, UITheme.SpellGold);
         MakeText(badge.transform, "LockSub",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0, -28), new Vector2(250, 52),
-            "이전 스테이지의 보스를\n클리어하면 해금됩니다", 22,
-            new Color(0.65f, 0.65f, 0.75f), TextAnchor.MiddleCenter);
+            new Vector2(0, -37), new Vector2(320, 51),
+            $"{stage - 1}스테이지 클리어 필요", 25,
+            UITheme.FrostText, TextAnchor.MiddleCenter);
         lockOverlays[stage - 1] = lockGo;
+    }
+
+    private void BuildSkillStamp(Transform parent, int stage, string key, string label, float y, Color accent)
+    {
+        Vector2 center = new Vector2(0.5f, 0.5f);
+        var seal = MakeImage(parent, $"Skill{key}Seal", new Vector2(79f, y), new Vector2(69f, 69f));
+        AtlasUI.Surface(seal, AtlasUI.Shape.Seal, new Color(0.13f, 0.16f, 0.18f));
+        var icon = MakeImage(parent, $"Skill{key}Icon", new Vector2(79f, y), new Vector2(51f, 51f));
+        icon.sprite = UnitSpriteCache.LoadSprite($"SkillIcons/Stage{stage}/Stage{stage}_{key}");
+        icon.preserveAspect = true;
+        var keyPosition = new Vector2(51f, y - 24f);
+        var keySize = new Vector2(38f, 36f);
+        var keycap = MakeImage(parent, $"Skill{key}Keycap", keyPosition, keySize);
+        AtlasUI.Surface(keycap, AtlasUI.Shape.Tab, Color.Lerp(AtlasUI.Paper, accent, 0.25f));
+        var keyLabel = MakeText(parent, $"Skill{key}Key", center, center, keyPosition,
+            keySize, key, 23, AtlasUI.Ink, TextAnchor.MiddleCenter);
+        keyLabel.GetComponent<Shadow>().enabled = false;
+        MakeText(parent, $"Skill{key}Name", center, center, new Vector2(170f, y),
+            new Vector2(103f, 36f), label, 21, UITheme.FrostText, TextAnchor.MiddleLeft);
+    }
+
+    private static Image MakeImage(Transform parent, string name, Vector2 offset, Vector2 size)
+    {
+        var image = new GameObject(name).AddComponent<Image>();
+        image.transform.SetParent(parent, false);
+        image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        image.rectTransform.anchoredPosition = offset;
+        image.rectTransform.sizeDelta = size;
+        image.raycastTarget = false;
+        return image;
     }
 
     public void Show()
@@ -322,9 +349,14 @@ public class StageSelectScreen : MonoBehaviour
             int  stage    = i + 1;
             bool unlocked = ProgressManager.IsStageUnlocked(stage);
 
-            if (startBtns[i]    != null) startBtns[i].interactable    = unlocked;
+            if (startBtns[i] != null)
+            {
+                startBtns[i].interactable = unlocked;
+                startBtns[i].gameObject.SetActive(unlocked);
+            }
             if (cardBtns[i]     != null) cardBtns[i].interactable     = unlocked;
             if (lockOverlays[i] != null) lockOverlays[i].SetActive(!unlocked);
+            if (stageDetails[i] != null) stageDetails[i].SetActive(unlocked);
 
             int first = ProgressManager.GetBestMapTurns(stage, 1);
             int second = ProgressManager.GetBestMapTurns(stage, 2);

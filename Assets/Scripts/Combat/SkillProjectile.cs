@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System;
 
 /// <summary>
-/// 스킬 발사체 - 출발지에서 목표 위치까지 날아간 뒤 이펙트 실행
+/// 스킬 발사체 — 비행 중 통과한 지점과 도착 지점에서 판정을 실행한다.
 /// </summary>
 public class SkillProjectile : MonoBehaviour
 {
@@ -19,6 +19,18 @@ public class SkillProjectile : MonoBehaviour
     private SpriteRenderer haloRenderer;
     private TrailRenderer projectileTrail;
 
+    private readonly struct ImpactWaypoint
+    {
+        public readonly float Progress;
+        public readonly EnemyUnit Target;
+
+        public ImpactWaypoint(float progress, EnemyUnit target)
+        {
+            Progress = progress;
+            Target = target;
+        }
+    }
+
     public static bool HasActiveProjectiles => ActiveProjectiles.Count > 0;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -27,7 +39,30 @@ public class SkillProjectile : MonoBehaviour
         ActiveProjectiles.Clear();
     }
 
-    public static void Fire(Vector3 from, Vector3 to, Color color, float speed, Action onHit)
+    public static void Fire(Vector3 from, Vector3 to, Color color, float speed, Action onHit) =>
+        Launch(from, to, color, speed, onHit, null, null);
+
+    /// <summary>발사 순간의 적과 칸 중심을 가까운 칸부터 기록한다.</summary>
+    internal static void FireThroughEnemies(Vector3 from, Vector3 to, Color color, float speed,
+        IReadOnlyList<EnemyUnit> orderedTargets, Action<EnemyUnit> onImpact, Action onArrival = null)
+    {
+        var waypoints = new ImpactWaypoint[orderedTargets.Count];
+        Vector3 path = to - from;
+        float pathLengthSquared = path.sqrMagnitude;
+        float inversePathLengthSquared = pathLengthSquared > 0f ? 1f / pathLengthSquared : 0f;
+        for (int i = 0; i < waypoints.Length; i++)
+        {
+            EnemyUnit enemy = orderedTargets[i];
+            Vector3 cell = BoardManager.Instance.GridToWorld(enemy.GridPos);
+            float progress = Vector3.Dot(cell - from, path) * inversePathLengthSquared;
+            waypoints[i] = new ImpactWaypoint(Mathf.Clamp01(progress), enemy);
+        }
+
+        Launch(from, to, color, speed, onArrival, waypoints, onImpact);
+    }
+
+    private static void Launch(Vector3 from, Vector3 to, Color color, float speed, Action onArrival,
+        ImpactWaypoint[] waypoints, Action<EnemyUnit> onImpact)
     {
         var go = new GameObject("SkillProjectile");
 
@@ -76,7 +111,7 @@ public class SkillProjectile : MonoBehaviour
         projectile.haloRenderer = halo;
         projectile.projectileTrail = trail;
         ActiveProjectiles.Add(projectile);
-        projectile.StartCoroutine(projectile.Move(to, speed, onHit));
+        projectile.StartCoroutine(projectile.Move(to, speed, onArrival, waypoints, onImpact));
     }
 
     /// <summary>전투 화면 이탈 시 남은 투사체와 지연된 명중 콜백을 모두 취소한다.</summary>
@@ -96,42 +131,65 @@ public class SkillProjectile : MonoBehaviour
         ActiveProjectiles.Remove(this);
     }
 
-    private IEnumerator Move(Vector3 target, float speed, Action onHit)
+    private IEnumerator Move(Vector3 target, float speed, Action onArrival,
+        ImpactWaypoint[] waypoints, Action<EnemyUnit> onImpact)
     {
-        float dist = Vector3.Distance(transform.position, target);
-        float duration = dist / speed;
         Vector3 start = transform.position;
+        Vector3 path = target - start;
+        float duration = speed > 0f ? path.magnitude / speed : 0f;
+        float angle = Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg;
+        transform.rotation = Quaternion.Euler(0f, 0f, angle);
         float elapsed = 0f;
+        int nextImpact = 0;
 
-        while (elapsed < duration)
+        try
         {
-            float t = Mathf.Clamp01(elapsed / duration);
-            float eased = 1f - Mathf.Pow(1f - t, 2.2f);
-            transform.position = Vector3.Lerp(start, target, eased);
-            // 이동 방향으로 회전
-            Vector3 dir = (target - start).normalized;
-            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
-            transform.rotation = Quaternion.Euler(0, 0, angle);
-            float pulse = 0.34f + Mathf.Sin(elapsed * 30f) * 0.035f;
-            transform.localScale = Vector3.one * pulse;
-            if (haloRenderer != null)
+            while (!cancelled && elapsed < duration)
             {
-                float haloPulse = 2.10f + Mathf.Sin(elapsed * 22f + 0.8f) * 0.20f;
-                haloRenderer.transform.localScale = Vector3.one * haloPulse;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = 1f - Mathf.Pow(1f - t, 2.2f);
+                transform.position = Vector3.Lerp(start, target, eased);
+                ResolveReachedWaypoints(eased, waypoints, onImpact, ref nextImpact);
+                if (cancelled) yield break;
+
+                float pulse = 0.34f + Mathf.Sin(elapsed * 30f) * 0.035f;
+                transform.localScale = Vector3.one * pulse;
+                if (haloRenderer != null)
+                {
+                    float haloPulse = 2.10f + Mathf.Sin(elapsed * 22f + 0.8f) * 0.20f;
+                    haloRenderer.transform.localScale = Vector3.one * haloPulse;
+                }
+                elapsed += Time.deltaTime;
+                yield return null;
             }
-            elapsed += Time.deltaTime;
-            yield return null;
-        }
 
-        transform.position = target;
-        if (!cancelled)
-            onHit?.Invoke();
+            if (cancelled) yield break;
+            transform.position = target;
+            ResolveReachedWaypoints(1f, waypoints, onImpact, ref nextImpact);
+            if (cancelled) yield break;
+            onArrival?.Invoke();
+            if (cancelled) yield break;
 
-        // 판정은 착탄 즉시 끝내되 광원은 짧게 퍼졌다 사라져 명중 위치를 또렷하게 남긴다.
-        ActiveProjectiles.Remove(this);
-        if (!cancelled)
+            // 비행과 판정이 끝난 뒤에는 광원만 짧게 남긴다.
+            ActiveProjectiles.Remove(this);
             yield return StartCoroutine(ImpactPulse());
-        Destroy(gameObject);
+        }
+        finally
+        {
+            // 취소 또는 콜백 예외로 중단돼도 턴 종료가 이 투사체를 기다리지 않게 한다.
+            ActiveProjectiles.Remove(this);
+            if (!cancelled && this != null) Destroy(gameObject);
+        }
+    }
+
+    private void ResolveReachedWaypoints(float progress, ImpactWaypoint[] waypoints, Action<EnemyUnit> onImpact, ref int nextImpact)
+    {
+        if (waypoints == null) return;
+        while (!cancelled && nextImpact < waypoints.Length && waypoints[nextImpact].Progress <= progress)
+        {
+            EnemyUnit enemy = waypoints[nextImpact++].Target;
+            if (enemy != null && enemy.IsAlive) onImpact(enemy);
+        }
     }
 
     private IEnumerator ImpactPulse()

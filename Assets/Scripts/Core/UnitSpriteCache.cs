@@ -246,7 +246,7 @@ public static class UnitSpriteCache
         return result;
     }
 
-    /// <summary>플레이어를 검은 외곽선과 스테이지 색 테두리가 있는 초상 토큰으로 구성한다.</summary>
+    /// <summary>보드 위에 플레이어 원화와 현재 체력 색을 적용한다.</summary>
     public static void ConfigurePlayerBoardVisual(GameObject playerObject, int stage, int hp)
     {
         if (playerObject == null) return;
@@ -257,54 +257,22 @@ public static class UnitSpriteCache
         Sprite portrait = LoadPlayerBoardSprite(stage, hp);
         bool hasPortrait = portrait != null;
         Color accent = GetPlayerAccent(stage);
+        Color healthTint = hp <= 1 ? new Color(1f, 0.76f, 0.73f)
+            : hp == 2 ? new Color(1f, 0.93f, 0.82f) : Color.white;
+        if (hp <= 1)
+            accent = Color.Lerp(accent, new Color(0.96f, 0.36f, 0.36f), 0.72f);
 
         renderer.sprite = hasPortrait ? portrait : PlayerTokenSprite;
-        renderer.color = hasPortrait ? Color.white : accent;
+        renderer.color = hasPortrait ? healthTint : accent;
         renderer.sortingOrder = 5;
-        // 런타임 SpriteMask가 일부 그래픽 환경에서 초상화만 가리는 문제가 있어
-        // 초상 자체를 직접 표시하고 뒤쪽 토큰 두 겹으로 테두리를 만든다.
         renderer.maskInteraction = SpriteMaskInteraction.None;
-        playerObject.transform.localScale = Vector3.one * (hasPortrait ? 1.12f : 0.82f);
-
-        Transform outlineTransform = playerObject.transform.Find("PlayerTokenOutline");
-        if (outlineTransform == null)
-        {
-            var outlineObject = new GameObject("PlayerTokenOutline");
-            outlineObject.transform.SetParent(playerObject.transform, false);
-            outlineTransform = outlineObject.transform;
-            outlineObject.AddComponent<SpriteRenderer>();
-        }
-
-        outlineTransform.localPosition = Vector3.zero;
-        outlineTransform.localRotation = Quaternion.identity;
-        outlineTransform.localScale = Vector3.one * 1.22f;
-        var outlineRenderer = outlineTransform.GetComponent<SpriteRenderer>();
-        outlineRenderer.sprite = PlayerTokenSprite;
-        outlineRenderer.color = new Color(0.015f, 0.02f, 0.025f, 1f);
-        outlineRenderer.sortingOrder = 3;
-        outlineRenderer.maskInteraction = SpriteMaskInteraction.None;
-
-        Transform accentTransform = playerObject.transform.Find("PlayerTokenAccent");
-        if (accentTransform == null)
-        {
-            var accentObject = new GameObject("PlayerTokenAccent");
-            accentObject.transform.SetParent(playerObject.transform, false);
-            accentTransform = accentObject.transform;
-            accentObject.AddComponent<SpriteRenderer>();
-        }
-
-        accentTransform.localPosition = Vector3.zero;
-        accentTransform.localRotation = Quaternion.identity;
-        accentTransform.localScale = Vector3.one * 1.13f;
-        var accentRenderer = accentTransform.GetComponent<SpriteRenderer>();
-        accentRenderer.sprite = PlayerTokenSprite;
-        accentRenderer.color = accent;
-        accentRenderer.sortingOrder = 4;
-        accentRenderer.maskInteraction = SpriteMaskInteraction.None;
-
-        // 이전 버전에서 생성된 마스크가 남아 있어도 즉시 비활성화한다.
-        Transform oldMask = playerObject.transform.Find("PlayerPortraitMask");
-        if (oldMask != null) oldMask.gameObject.SetActive(false);
+        // The framed Stage 3 art has more padding around the figure than the unframed tokens.
+        float contentHeight = hasPortrait && portrait.name == "Player_Stage3A_CircularToken" ? 0.83f : 0.91f;
+        float size = hasPortrait ? 1.12f / contentHeight : 0.76f;
+        playerObject.transform.localScale = Vector3.one * size;
+        if (playerObject.transform.Find("PlayerCellLabel") == null)
+            BoardLabel.Create(playerObject.transform, "PlayerCellLabel", "나", new Vector3(0f, -0.365f, 0f),
+                new Color(0.76f, 0.97f, 1f), 0.055f, 16);
     }
 
     public static Color GetPlayerAccent(int stage) => stage switch

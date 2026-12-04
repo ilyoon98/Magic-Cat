@@ -21,11 +21,17 @@ public static class GridUtil
     /// start에서 dir 방향으로 직선 탐색 — 첫 번째 적(EnemyUnit) 반환.
     /// 벽(IsWall) 타일을 만나면 그 너머는 탐색하지 않고 null 반환.
     /// </summary>
-    public static EnemyUnit FindFirstEnemyInDir(Vector2Int start, Vector2Int dir)
+    public static EnemyUnit FindFirstEnemyInDir(Vector2Int start, Vector2Int dir, int maxRange = 0)
     {
+        int steps = 0;
         foreach (var tile in GetOpenLine(start, dir))
-            if (tile.OccupiedUnit is EnemyUnit enemy)
+        {
+            if (maxRange > 0 && steps >= maxRange) break;
+            if (tile.OccupiedUnit is EnemyUnit enemy && enemy.IsAlive)
                 return enemy;
+            if (tile.IsOccupied) break;
+            steps++;
+        }
         return null;
     }
 

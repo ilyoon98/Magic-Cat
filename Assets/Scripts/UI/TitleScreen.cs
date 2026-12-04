@@ -62,7 +62,7 @@ public class TitleScreen : MonoBehaviour
         MakeText(panel.transform, "Subtitle",
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
             new Vector2(397f, -85f), new Vector2(650f, 70f),
-            "세 명의 마법사 · 아홉 개의 전장\n두 번의 행동으로 다음 수를 완성하세요.",
+            "고양이 마법사를 움직여 전장을 돌파하세요.\n적과 함정에 숨은 그림을 찾을 수 있어요.",
             25, UITheme.MutedText, TextAnchor.MiddleLeft);
 
         // ── 조작 안내 ─────────────────────────────────────────────────────
@@ -85,10 +85,12 @@ public class TitleScreen : MonoBehaviour
         var btn = btnGo.AddComponent<Button>();
         startButton = btn;
         UITheme.PrepareButton(btn, UITheme.RuneCyan);
+        AtlasUI.Surface(btnImg, AtlasUI.Shape.Tab, AtlasUI.Paper);
         btn.onClick.AddListener(OnStartClicked);
         var startLabel = MakeText(btnGo.transform, "StartLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "전장 선택", 34, Color.white, TextAnchor.MiddleCenter);
+            "게임 시작", 34, AtlasUI.Ink, TextAnchor.MiddleCenter);
+        startLabel.GetComponent<Shadow>().enabled = false;
         UITheme.FitButtonLabel(startLabel, 22, 34, 36f, 12f);
 
         // ── 갤러리 버튼 ───────────────────────────────────────────────────
@@ -103,10 +105,11 @@ public class TitleScreen : MonoBehaviour
         galImg.color = new Color(0.45f, 0.25f, 0.65f);
         var galBtn = galGo.AddComponent<Button>();
         UITheme.PrepareButton(galBtn, new Color(0.42f, 0.34f, 0.68f));
+        AtlasUI.Surface(galImg, AtlasUI.Shape.Tab, new Color(0.37f, 0.29f, 0.20f));
         galBtn.onClick.AddListener(() => { Hide(); GalleryScreen.Instance?.Show(); });
         var galleryLabel = MakeText(galGo.transform, "GalleryLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "기록 갤러리", 29, Color.white, TextAnchor.MiddleCenter);
+            "그림 모음", 29, Color.white, TextAnchor.MiddleCenter);
         UITheme.FitButtonLabel(galleryLabel, 20, 29, 34f, 10f);
 
         // ── 게임 방법 버튼 ───────────────────────────────────────────────
@@ -119,6 +122,7 @@ public class TitleScreen : MonoBehaviour
         guideGo.AddComponent<Image>();
         var guideBtn = guideGo.AddComponent<Button>();
         UITheme.PrepareButton(guideBtn, new Color(0.20f, 0.42f, 0.54f));
+        AtlasUI.Surface(guideBtn.image, AtlasUI.Shape.Tab, new Color(0.21f, 0.30f, 0.25f));
         guideBtn.onClick.AddListener(() => HowToPlayPanel.Instance?.Show());
         var guideLabel = MakeText(guideGo.transform, "HowToPlayLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
@@ -137,10 +141,11 @@ public class TitleScreen : MonoBehaviour
         settImg.color = new Color(0.22f, 0.35f, 0.45f);
         var settBtn = settGo.AddComponent<Button>();
         UITheme.PrepareButton(settBtn, new Color(0.24f, 0.48f, 0.56f));
+        AtlasUI.Surface(settImg, AtlasUI.Shape.Tab, new Color(0.29f, 0.25f, 0.19f));
         settBtn.onClick.AddListener(() => SettingsPanel.Instance?.Show());
         var settingsLabel = MakeText(settGo.transform, "SettingsLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "소리와 설정", 29, Color.white, TextAnchor.MiddleCenter);
+            "설정", 29, Color.white, TextAnchor.MiddleCenter);
         UITheme.FitButtonLabel(settingsLabel, 20, 29, 34f, 10f);
 
         // ── 게임 종료 버튼 ────────────────────────────────────────────────
@@ -155,6 +160,7 @@ public class TitleScreen : MonoBehaviour
         quitImg.color = new Color(0.45f, 0.12f, 0.12f);
         var quitBtn = quitGo.AddComponent<Button>();
         UITheme.PrepareButton(quitBtn, new Color(0.42f, 0.16f, 0.18f));
+        AtlasUI.Surface(quitImg, AtlasUI.Shape.Tab, new Color(0.37f, 0.21f, 0.16f));
         quitBtn.onClick.AddListener(() => Application.Quit());
         var quitLabel = MakeText(quitGo.transform, "QuitLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,

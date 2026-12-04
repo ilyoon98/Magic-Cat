@@ -20,10 +20,12 @@ using System.Collections.Generic;
 /// </summary>
 public class GolemUnit : EnemyUnit
 {
+    protected override string AttackIntentName => "광역 공격";
     private int giantTurn = 0;
 
     // 경고 하이라이트 타일 목록
-    private readonly List<Vector2Int> aoeDangerTiles = new List<Vector2Int>();
+    private readonly HashSet<Vector2Int> aoeDangerTiles = new HashSet<Vector2Int>();
+    private readonly HashSet<Vector2Int> projectedDangerTiles = new HashSet<Vector2Int>();
 
     protected override void Awake() { base.Awake(); }
 
@@ -36,7 +38,7 @@ public class GolemUnit : EnemyUnit
         switch (giantTurn % 3)
         {
             case 1: ExecuteMoveTurn(player);    break; // 이동
-            case 2: ExecuteWarningTurn(player); break; // 경고
+            case 2: ExecuteWarningTurn(); break; // 경고
             case 0: ExecuteAttackTurn(player);  break; // 공격
         }
     }
@@ -45,20 +47,15 @@ public class GolemUnit : EnemyUnit
     private void ExecuteMoveTurn(PlayerUnit player)
     {
         ClearAoeDanger();
-        Vector2Int? next = BFSNextStep(GridPos, player.GridPos);
-        if (next != null)
-        {
-            Tile tile = BoardManager.Instance.GetTile(next.Value);
-            if (tile != null && !tile.IsOccupied && !tile.IsWall)
-                PlaceOnBoard(next.Value);
-        }
+        AdvanceOneTileToward(player.GridPos);
     }
 
     // ── 턴 2: 5×5 경고 ──────────────────────────────────────────────────────
-    private void ExecuteWarningTurn(PlayerUnit player)
+    private void ExecuteWarningTurn()
     {
         ClearAoeDanger();
-        HighlightAoeRange();
+        RefreshWarning();
+        ShowAttackIntent(true);
         GameUI.Instance?.ShowNotify($"💀 {name} 광역 공격 예고!", 1.5f);
     }
 
@@ -71,35 +68,36 @@ public class GolemUnit : EnemyUnit
         Vector3 quakeTarget = IsInAoeRange(player.GridPos)
             ? player.transform.position
             : transform.position + Vector3.down * 0.8f;
-        EffectManager.Instance?.PlayEnemyAttackVisual(
-            EffectManager.EnemyAttackVisual.GolemQuake, transform.position, quakeTarget);
+        PresentAttack(quakeTarget, true);
 
         // ① 플레이어 피해
         if (IsInAoeRange(player.GridPos))
         {
-            QueueAttackDamage(player, attackDamage, 0.15f,
-                () => EffectManager.Instance?.PlayExplosion(player.transform.position));
+            QueueAttackDamage(player, attackDamage, 0.15f);
         }
 
-        // ② 5×5 범위 내 벽 발사
-        if (WallManager.Instance != null)
+        // ② 벽은 도착 칸을 예약하고, 플레이어에게 닿는 시점에 피해를 적용한다.
+        var walls = WallManager.Instance;
+        if (walls == null) return;
+        foreach (var wp in GetLaunchWalls(walls))
         {
-            // 현재 벽 위치 목록을 먼저 복사 (발사 도중 dict가 바뀌므로)
-            var wallPositions = WallManager.Instance.GetWallPositions();
-            foreach (var wp in wallPositions)
+            Vector2Int dir = GridUtil.SnapToCardinal(wp - GridPos);
+            Vector3 wallOrigin = BoardManager.Instance.GridToWorld(wp);
+            EffectManager.Instance?.PlayEarthHit(wallOrigin);
+            PlayerUnit target = walls.LaunchWall(wp, dir);
+            if (target != null)
             {
-                if (!IsInAoeRange(wp)) continue;
-
-                Vector2Int dir = GridUtil.SnapToCardinal(wp - GridPos);
-
-                // 벽 발사 이펙트
-                EffectManager.Instance?.PlayExplosion(
-                    BoardManager.Instance.GridToWorld(wp));
-
-                WallManager.Instance.LaunchWall(
-                    wp, dir, attackDamage, gameObject.name.Replace(" ", ""));
+                QueueAttackDamage(target, attackDamage, WallManager.WallImpactDelay,
+                    impactOrigin: wallOrigin);
             }
         }
+    }
+
+    private List<Vector2Int> GetLaunchWalls(WallManager walls)
+    {
+        var positions = walls.GetWallPositions();
+        positions.RemoveAll(pos => !IsInAoeRange(pos));
+        return positions;
     }
 
     // ── 5×5 사각 범위 확인 ──────────────────────────────────────────────────
@@ -109,22 +107,15 @@ public class GolemUnit : EnemyUnit
                Mathf.Abs(pos.y - GridPos.y) <= attackRange;
     }
 
-    // ── 5×5 경고 하이라이트 ─────────────────────────────────────────────────
-    private void HighlightAoeRange()
+    private void CollectAoeDanger(HashSet<Vector2Int> danger)
     {
         for (int dx = -attackRange; dx <= attackRange; dx++)
+        for (int dy = -attackRange; dy <= attackRange; dy++)
         {
-            for (int dy = -attackRange; dy <= attackRange; dy++)
-            {
-                if (dx == 0 && dy == 0) continue; // 자기 자신 제외
-
-                Vector2Int pos  = GridPos + new Vector2Int(dx, dy);
-                Tile        tile = BoardManager.Instance.GetTile(pos);
-                if (tile == null || tile.IsWall) continue;
-
-                tile.SetDanger(this, true, specialPattern: true);
-                aoeDangerTiles.Add(pos);
-            }
+            if (dx == 0 && dy == 0) continue;
+            Vector2Int pos = GridPos + new Vector2Int(dx, dy);
+            Tile tile = BoardManager.Instance.GetTile(pos);
+            if (tile != null && !tile.IsWall) danger.Add(pos);
         }
     }
 
@@ -139,11 +130,21 @@ public class GolemUnit : EnemyUnit
 
     public override void RefreshWarning()
     {
-        base.RefreshWarning();
-        // 경고 턴(% 3 == 2) 이후 리프레시 시 Danger 재표시
+        if (giantTurn % 3 != 2 || !IsAlive) return;
+
+        projectedDangerTiles.Clear();
+        CollectAoeDanger(projectedDangerTiles);
+        var walls = WallManager.Instance;
+        if (walls != null)
+            walls.AddProjectedDanger(GridPos, GetLaunchWalls(walls), projectedDangerTiles);
+
         foreach (var pos in aoeDangerTiles)
+            if (!projectedDangerTiles.Contains(pos))
+                BoardManager.Instance.GetTile(pos)?.SetDanger(this, false, specialPattern: true);
+        foreach (var pos in projectedDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(this, true, specialPattern: true);
-        if (aoeDangerTiles.Count > 0) ShowAttackIntent(true);
+        aoeDangerTiles.Clear();
+        aoeDangerTiles.UnionWith(projectedDangerTiles);
     }
 
     protected override void OnDeath()

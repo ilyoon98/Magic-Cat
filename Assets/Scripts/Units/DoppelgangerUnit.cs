@@ -80,13 +80,7 @@ public class DoppelgangerUnit : EnemyUnit
         }
 
         // ④ 순간이동 불가 → BFS 1칸 이동으로 대체
-        Vector2Int? next = BFSNextStep(GridPos, player.GridPos);
-        if (next != null)
-        {
-            Tile tile = BoardManager.Instance.GetTile(next.Value);
-            if (tile != null && !tile.IsOccupied && !tile.IsWall)
-                PlaceOnBoard(next.Value);
-        }
+        AdvanceOneTileToward(player.GridPos);
     }
 
     /// <summary>
@@ -235,8 +229,7 @@ public class DoppelgangerUnit : EnemyUnit
             Vector3 from = transform.position;
             ForceMove(pos);
             UpdateFacing(previous, pos);
-            EffectManager.Instance?.PlayEnemyMoveVisual(
-                EffectManager.EnemyAttackVisual.DoppelgangerBeam, from, transform.position);
+            OnMovePresented(from, transform.position);
             ActivateLandingTile(pos);
         }
 

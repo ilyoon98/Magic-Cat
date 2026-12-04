@@ -87,7 +87,10 @@ public class StatusEffectHandler : MonoBehaviour
     {
         if (burnTurns > 0)
         {
-            unit.TakeDamage(burnDamage);
+            if (unit is PlayerUnit)
+                unit.TakeImpact(burnDamage, new CombatHitSource(null, "Burn"));
+            else
+                unit.TakeDamage(burnDamage);
             burnTurns--;
             Debug.Log($"[화상] {unit.name} {burnDamage} 화상 데미지, 남은 턴: {burnTurns}");
 

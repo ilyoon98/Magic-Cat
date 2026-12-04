@@ -25,7 +25,11 @@ public static class MagicCatsAudioValidator
         "SFX_Cast_Fire", "SFX_Cast_Earth", "SFX_Cast_Wood", "SFX_Cast_Water",
         "SFX_Attune_Fire", "SFX_Attune_Earth", "SFX_Attune_Wood", "SFX_Attune_Water",
         "SFX_Cast_BlackMagic", "SFX_Cast_WhiteMagic", "SFX_Cast_Teleport", "SFX_Cast_ArcaneBlast",
-        "SFX_Aim", "SFX_Invalid", "SFX_MapRecord"
+        "SFX_Aim", "SFX_Invalid", "SFX_MapRecord",
+        "SFX_Impact_Goblin", "SFX_Impact_Orc", "SFX_Impact_Centaur", "SFX_Impact_BriarHound",
+        "SFX_Impact_Slime", "SFX_Impact_Eyeball", "SFX_Impact_ShadowHand", "SFX_Impact_Golem",
+        "SFX_Impact_EclipseMarten", "SFX_Impact_StarMoth", "SFX_Impact_Doppelganger", "SFX_Impact_ChronoOwl",
+        "SFX_Impact_Archmage", "SFX_Impact_Trap", "SFX_Impact_Burn", "SFX_Impact_WallLaunch"
     };
 
     [MenuItem(MenuPath, false, 52)]

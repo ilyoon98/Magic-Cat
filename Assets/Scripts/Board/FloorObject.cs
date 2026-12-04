@@ -29,8 +29,8 @@ public class FloorObject : MonoBehaviour
 
     public string InfoTitle => Type switch
     {
-        ObjectType.Heart => "회복 결정",
-        ObjectType.Trap => IsActive ? "활성 함정" : "재정비 중인 함정",
+        ObjectType.Heart => "체력 회복",
+        ObjectType.Trap => IsActive ? "함정" : "쉬는 중인 함정",
         ObjectType.HolyGround => "신성 지역",
         ObjectType.Element => $"{GetElementName()} 원소 바닥",
         _ => "바닥 오브젝트"
@@ -68,7 +68,7 @@ public class FloorObject : MonoBehaviour
     // 네이티브 메모리와 GC 부담이 불필요하게 늘어난다.
     private static Sprite diamondSprite;
     private static Sprite squareSprite;
-    private static Sprite heartSprite;
+    private static Sprite recoverySprite;
     private static Sprite trapSprite;
 
     private void Awake()
@@ -88,8 +88,6 @@ public class FloorObject : MonoBehaviour
         float pulse = 1f + Mathf.Sin(Time.time * speed + visualPhase) * amount;
         transform.localScale = visualBaseScale * pulse;
 
-        if (Type == ObjectType.Heart)
-            transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 1.8f + visualPhase) * 2.5f);
     }
 
     // ── 초기화 ────────────────────────────────────────────────────────────
@@ -156,19 +154,13 @@ public class FloorObject : MonoBehaviour
     private bool ActivateTrap(Unit unit)
     {
         if (!IsActive) return false;
-        // 사망 코루틴이 즉시 시작되므로 원인을 피해 적용보다 먼저 기록해야 한다.
         if (unit is PlayerUnit)
+            unit.TakeImpact(1, new CombatHitSource(null, "Trap", transform.position));
+        else
         {
-            GameManager.LastKillerName = "Trap";
-            GameManager.LastKillerUnit = null;
+            unit.TakeDamage(1);
+            EffectManager.Instance?.PlayTrap(transform.position);
         }
-        unit.TakeDamage(1);
-        EffectManager.Instance?.PlayTrap(unit.transform.position);
-        if (!unit.IsAlive && unit is PlayerUnit)
-        {
-            GameManager.Instance?.OnPlayerDead();
-        }
-        GameUI.Instance?.ShowNotify("함정 발동!  ♥ -1", 0.9f);
         StartCooldown();
         return true;
     }
@@ -304,7 +296,10 @@ public class FloorObject : MonoBehaviour
         {
             if (!willHit) return;
             if (unit == null || !unit.IsAlive) return;
-            unit.TakeDamage(finalDmg);
+            if (unit is PlayerUnit)
+                unit.TakeImpact(finalDmg, new CombatHitSource(null, "WallLaunch", transform.position));
+            else
+                unit.TakeDamage(finalDmg);
             string extraTag = doubled && finalTag == "땅벽" ? " (전도+땅벽!)" :
                               doubled                        ? " (전도!)"     :
                               finalTag == "땅벽"             ? " (땅벽 2배!)" : "";
@@ -377,8 +372,7 @@ public class FloorObject : MonoBehaviour
         switch (Type)
         {
             case ObjectType.Heart:
-                sr.sprite = UnitSpriteCache.LoadSprite("FloorObjects/Shared/HeartPickup")
-                    ?? MakeHeartSprite();
+                sr.sprite = MakeRecoverySprite();
                 sr.color  = Color.white;
                 SetVisualScale(0.92f);
                 break;
@@ -517,38 +511,39 @@ public class FloorObject : MonoBehaviour
         return squareSprite;
     }
 
-    private static Sprite MakeHeartSprite()
+    private static Sprite MakeRecoverySprite()
     {
-        if (heartSprite != null) return heartSprite;
+        if (recoverySprite != null) return recoverySprite;
 
-        int size = 32;
-        var tex    = new Texture2D(size, size) { filterMode = FilterMode.Point };
+        const int size = 64;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "RecoveryCross",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
         var pixels = new Color[size * size];
-        for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.clear;
-
-        Color c = new Color(0.2f, 1f, 0.4f);
-        DrawCircle(pixels, size, 9,  21, 6, c);
-        DrawCircle(pixels, size, 23, 21, 6, c);
-        for (int y = 5; y < 21; y++)
+        var edge = new Color(0.36f, 0.90f, 0.73f);
+        var baseColor = new Color(0.025f, 0.24f, 0.20f);
+        var cross = new Color(0.87f, 1f, 0.92f);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
         {
-            int hw = y - 4, cx2 = 16;
-            for (int x = cx2 - hw; x <= cx2 + hw; x++)
-                if (x >= 0 && x < size) pixels[y * size + x] = c;
+            Vector2 p = new Vector2(x + 0.5f, y + 0.5f) / size * 2f - Vector2.one;
+            float a = Mathf.Abs(p.x);
+            float b = Mathf.Abs(p.y);
+            float radius = p.magnitude;
+            float crossEdge = Mathf.Min(Mathf.Max(a - 0.11f, b - 0.37f),
+                Mathf.Max(a - 0.37f, b - 0.11f));
+            Color color = Color.Lerp(baseColor, edge, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.53f, 0.64f, radius)));
+            color = Color.Lerp(color, cross, 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.015f, 0.018f, crossEdge)));
+            color.a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.69f, 0.73f, radius));
+            pixels[y * size + x] = color;
         }
-
-        tex.SetPixels(pixels); tex.Apply();
-        heartSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
-        return heartSprite;
-    }
-
-    private static void DrawCircle(Color[] p, int ts, int cx, int cy, int r, Color c)
-    {
-        for (int y = 0; y < ts; y++)
-        for (int x = 0; x < ts; x++)
-        {
-            int dx = x - cx, dy = y - cy;
-            if (dx * dx + dy * dy <= r * r) p[y * ts + x] = c;
-        }
+        tex.SetPixels(pixels);
+        tex.Apply(false, true);
+        recoverySprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return recoverySprite;
     }
 
     private static Sprite MakeTrapSprite()

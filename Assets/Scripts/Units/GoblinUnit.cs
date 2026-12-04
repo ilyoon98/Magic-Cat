@@ -110,8 +110,7 @@ public class GoblinUnit : EnemyUnit
 
             Vector3 startPos  = transform.position;
             Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
-            EffectManager.Instance?.PlayEnemyMoveVisual(
-                EffectManager.EnemyAttackVisual.GoblinSlash, startPos, targetPos);
+            OnMovePresented(startPos, targetPos);
 
             float elapsed = 0f;
             while (elapsed < stepDuration)

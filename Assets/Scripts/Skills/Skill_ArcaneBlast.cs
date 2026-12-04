@@ -41,17 +41,14 @@ public class Skill_ArcaneBlast : SkillBase
         Vector3 to = BoardManager.Instance.GridToWorld(edge);
         var targets = GridUtil.GetEnemiesInOpenLine(origin, dir);
 
-        SkillProjectile.Fire(from, to, color, speed, onHit: () =>
+        System.Action onMiss = targets.Count == 0
+            ? () => EffectManager.Instance?.PlayArcaneImpact(to, echo: !critical)
+            : null;
+        SkillProjectile.FireThroughEnemies(from, to, color, speed, targets, target =>
         {
-            if (targets.Count == 0)
-                EffectManager.Instance?.PlayArcaneImpact(to, echo: !critical);
-            foreach (EnemyUnit target in targets)
-            {
-                if (target == null || !target.IsAlive) continue;
-                target.TakeDamage(damage, isCritical: critical);
-                EffectManager.Instance?.PlayArcaneImpact(target.transform.position, echo: !critical);
-            }
-        });
+            target.TakeDamage(damage, isCritical: critical);
+            EffectManager.Instance?.PlayArcaneImpact(target.transform.position, echo: !critical);
+        }, onMiss);
     }
 
 }

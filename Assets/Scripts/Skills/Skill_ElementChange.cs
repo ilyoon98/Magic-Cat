@@ -1,8 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// E 스킬 — 원소변경: 불→땅→나무→물→불 순환
-/// 예외: 행동 슬롯 소모 없음 (IsFree = true)
+/// E 스킬 — 선택한 원소를 행동 소모 없이 장착한다.
 /// </summary>
 public class Skill_ElementChange : SkillBase
 {
@@ -11,31 +10,19 @@ public class Skill_ElementChange : SkillBase
 
     private void Awake()
     {
-        skillName   = "원소변경";
-        description = "원소를 불→땅→나무→물→불 순서로 순환합니다. 행동 소모 없음.";
+        skillName   = "원소 선택";
+        description = "사용할 원소를 고릅니다. 행동 소모 없음.";
         maxCooldown = 0;
     }
 
-    protected override bool OnUse(PlayerUnit caster, Vector2Int targetPos)
+    internal bool TrySelect(ElementalPlayerUnit caster, ElementalPlayerUnit.Element element)
     {
-        if (caster is ElementalPlayerUnit elemental)
-        {
-            ElementalPlayerUnit.Element previous = elemental.CurrentElement;
-            elemental.CycleElement();
-            EffectManager.Instance?.PlayElementShift(elemental.transform.position,
-                previous, elemental.CurrentElement);
-            string elemLabel = GetElementLabel(elemental.CurrentElement);
-            GameUI.Instance?.ShowNotify($"원소 변경: {elemLabel}", 0.8f);
-        }
+        if (!caster.IsAlive || !CanUse() || caster.CurrentElement == element) return false;
+        var previous = caster.CurrentElement;
+        caster.SetElement(element);
+        EffectManager.Instance?.PlayElementShift(caster.transform.position, previous, element);
         return true;
     }
 
-    private static string GetElementLabel(ElementalPlayerUnit.Element e)
-    {
-        if (e == ElementalPlayerUnit.Element.Fire)  return "불";
-        if (e == ElementalPlayerUnit.Element.Earth) return "땅";
-        if (e == ElementalPlayerUnit.Element.Wood)  return "나무";
-        if (e == ElementalPlayerUnit.Element.Water) return "물";
-        return "?";
-    }
+    protected override bool OnUse(PlayerUnit caster, Vector2Int targetPos) => false;
 }

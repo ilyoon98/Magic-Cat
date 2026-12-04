@@ -96,8 +96,7 @@ public class ShadowHandUnit : EnemyUnit
 
             Vector3 from = transform.position;
             Vector3 to   = BoardManager.Instance.GridToWorld(pos);
-            EffectManager.Instance?.PlayEnemyMoveVisual(
-                EffectManager.EnemyAttackVisual.ShadowClaw, from, to);
+            OnMovePresented(from, to);
 
             float elapsed = 0f;
             while (elapsed < stepDuration)

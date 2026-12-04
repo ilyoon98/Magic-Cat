@@ -13,6 +13,7 @@ public class EnemyManager : MonoBehaviour
     /// 여러 적이 동시에 사망해도 체크는 1회만 실행.
     /// </summary>
     private bool _mapClearCheckPending = false;
+    public bool IsAwaitingMapClear => _mapClearCheckPending && activeEnemies.Count == 0;
 
     private void Awake()
     {
@@ -25,7 +26,8 @@ public class EnemyManager : MonoBehaviour
         if (!activeEnemies.Contains(enemy))
         {
             activeEnemies.Add(enemy);
-            GameUI.Instance?.RefreshEnemyTracker();
+            if (_mapClearCheckPending) GameUI.Instance?.Refresh();
+            else GameUI.Instance?.RefreshEnemyTracker();
         }
     }
 
@@ -33,15 +35,15 @@ public class EnemyManager : MonoBehaviour
     {
         activeEnemies.Remove(enemy);
         Debug.Log($"[EnemyManager] 적 처치. 남은: {activeEnemies.Count}");
-        GameUI.Instance?.RefreshEnemyTracker();
-        GameManager.Instance?.RefreshCombatPressure();
-
         // 1프레임 지연 후 체크 — 슬라임 분열 등 사망 직후 스폰이 완료된 뒤 판정
         if (activeEnemies.Count == 0 && !_mapClearCheckPending)
         {
             _mapClearCheckPending = true;
+            TurnManager.Instance?.GetPlayer()?.GetComponent<PlayerInputController>()?.ClearBoardPreviews();
             StartCoroutine(CheckMapClearNextFrame());
         }
+        GameUI.Instance?.Refresh();
+        GameManager.Instance?.RefreshCombatPressure();
     }
 
     private IEnumerator CheckMapClearNextFrame()
@@ -49,6 +51,8 @@ public class EnemyManager : MonoBehaviour
         yield return null; // 이번 프레임의 분열 스폰 등 완료 대기
         // 마지막 적의 사망 페이드가 보인 뒤 클리어 화면으로 전환한다.
         yield return new WaitForSeconds(0.32f);
+        while (activeEnemies.Count == 0 && SkillProjectile.HasActiveProjectiles)
+            yield return null;
         _mapClearCheckPending = false;
 
         if (activeEnemies.Count != 0) yield break;
@@ -93,16 +97,13 @@ public class EnemyManager : MonoBehaviour
                 }
 
                 float impactWait = 0f;
-                while (Unit.HasPendingAttackImpacts && impactWait < 0.8f)
+                while (EnemyAttackQueue.HasPending && impactWait < 0.8f)
                 {
                     impactWait += Time.deltaTime;
                     yield return null;
                 }
 
                 if (player == null || !player.IsAlive) break;
-
-                // 연속 행동을 구분할 최소 호흡. 여러 적이 있어도 턴이 늘어지지 않는 길이다.
-                yield return new WaitForSeconds(0.055f);
             }
         }
     }

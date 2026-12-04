@@ -23,6 +23,17 @@ public class ArcanePlayerUnit : PlayerUnit
     protected override Color AttackColor  => new Color(0.9f, 0.85f, 0.3f); // 금색
     protected override float AttackSpeed  => 14f;
 
+    protected override System.Action<PlayerUnit> CaptureCharacterResources()
+    {
+        if (skill1 is not Skill_Teleport blink) return null;
+        var charges = blink.CaptureMapEntryCharges();
+        return player =>
+        {
+            if (((ArcanePlayerUnit)player).skill1 is Skill_Teleport skill)
+                skill.RestoreMapEntryCharges(charges);
+        };
+    }
+
     protected override void Awake()
     {
         base.Awake();

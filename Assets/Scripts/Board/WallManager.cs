@@ -9,7 +9,7 @@ using System.Collections.Generic;
 /// · 유닛 이동 불가 (Tile.IsWall = true)
 /// · Golem 스킬 발동 시 공격 방향으로 슬라이드
 /// · 슬라이드 경로에서 플레이어를 만나면 데미지
-/// · 몬스터는 그냥 통과 (데미지 없음)
+/// · 몬스터를 만나면 피해 없이 그 앞에서 정지
 /// · 다른 벽 또는 보드 끝 직전 타일에서 정지
 /// </summary>
 public class WallManager : MonoBehaviour
@@ -23,7 +23,7 @@ public class WallManager : MonoBehaviour
     private readonly Dictionary<GameObject, Coroutine> slideRoutines =
         new Dictionary<GameObject, Coroutine>();
 
-    private static Sprite squareSprite;
+    private static Sprite wallSprite;
 
     private void Awake()
     {
@@ -71,70 +71,101 @@ public class WallManager : MonoBehaviour
         return new List<Vector2Int>(walls.Keys);
     }
 
-    // ── 벽 발사 ─────────────────────────────────────────────────────────────
-    /// <summary>
-    /// wallPos의 벽을 dir 방향으로 발사한다.
-    /// · 플레이어를 만나면 damage 피해 후 해당 유닛 앞 타일에서 정지
-    /// · 몬스터를 만나면 피해 없이 해당 유닛 앞 타일에서 정지
-    /// · 다른 벽이나 보드 끝에 닿으면 그 직전 타일에서 정지
-    /// </summary>
-    public void LaunchWall(Vector2Int wallPos, Vector2Int dir, int damage, string killerKey)
+    internal const float WallImpactDelay = 0.25f;
+
+    /// <summary>각 후보 칸에 플레이어가 있다고 가정해, 같은 순서로 벽의 경로를 계산한다.</summary>
+    internal void AddProjectedDanger(Vector2Int origin, List<Vector2Int> launchWalls, HashSet<Vector2Int> danger)
     {
-        if (!walls.ContainsKey(wallPos)) return;
+        if (launchWalls.Count == 0) return;
 
-        Vector2Int stopPos  = wallPos;           // 최종 정착 위치
-        Vector2Int checkPos = wallPos + dir;     // 현재 검사 중인 위치
-
-        while (BoardManager.Instance.IsInBounds(checkPos))
+        var board = BoardManager.Instance;
+        var projectedWalls = new HashSet<Vector2Int>();
+        for (int x = 0; x < board.Width; x++)
+        for (int y = 0; y < board.Height; y++)
         {
-            Tile tile = BoardManager.Instance.GetTile(checkPos);
+            var candidate = new Vector2Int(x, y);
+            if (danger.Contains(candidate)) continue;
+            Tile tile = board.GetTile(candidate);
+            if (tile == null || tile.IsWall) continue;
+            if (tile.IsOccupied && !(tile.OccupiedUnit is PlayerUnit)) continue;
+
+            projectedWalls.Clear();
+            projectedWalls.UnionWith(walls.Keys);
+            foreach (Vector2Int source in launchWalls)
+            {
+                if (!projectedWalls.Contains(source)) continue;
+                Vector2Int dir = GridUtil.SnapToCardinal(source - origin);
+                var (stop, hit) = TraceWall(source, dir, projectedWalls, candidate);
+                if (hit.HasValue)
+                {
+                    danger.Add(candidate);
+                    break;
+                }
+                if (stop == source) continue;
+                projectedWalls.Remove(source);
+                projectedWalls.Add(stop);
+            }
+        }
+    }
+
+    /// <summary>벽의 도착 칸을 예약하고 슬라이드를 시작한다. 피해는 공격자가 접촉 시점에 처리한다.</summary>
+    internal PlayerUnit LaunchWall(Vector2Int wallPos, Vector2Int dir)
+    {
+        if (!walls.TryGetValue(wallPos, out GameObject visual) || dir == Vector2Int.zero) return null;
+
+        var board = BoardManager.Instance;
+        var (stop, hit) = TraceWall(wallPos, dir, null, null);
+        PlayerUnit target = hit.HasValue ? board.GetTile(hit.Value)?.OccupiedUnit as PlayerUnit : null;
+        if (stop != wallPos)
+        {
+            board.GetTile(wallPos)?.SetWall(false);
+            walls.Remove(wallPos);
+            board.GetTile(stop)?.SetWall(true);
+            walls[stop] = visual;
+        }
+
+        if (visual != null && (stop != wallPos || target != null))
+        {
+            Vector3 dest = board.GridToWorld(stop);
+            dest.z = -0.3f;
+            Vector3 contact = dest;
+            if (target != null)
+            {
+                Vector3 targetCenter = board.GridToWorld(hit.Value);
+                targetCenter.z = dest.z;
+                contact = Vector3.Lerp(dest, targetCenter, 0.23f);
+            }
+            StopSlide(visual);
+            slideRoutines[visual] = StartCoroutine(SlideWall(visual, dest, contact));
+        }
+
+        return target;
+    }
+
+    private (Vector2Int Stop, Vector2Int? Hit) TraceWall(Vector2Int source, Vector2Int dir,
+        HashSet<Vector2Int> projectedWalls, Vector2Int? projectedPlayer)
+    {
+        var board = BoardManager.Instance;
+        Vector2Int stop = source;
+        for (Vector2Int pos = source + dir; board.IsInBounds(pos); pos += dir)
+        {
+            Tile tile = board.GetTile(pos);
             if (tile == null) break;
+            // 이동 가능한 벽은 예측 위치를 사용해도 땅 원소 벽은 항상 실제 위치에 남는다.
+            bool blockedByWall = projectedWalls == null ? tile.IsWall
+                : projectedWalls.Contains(pos) || (tile.IsWall && !walls.ContainsKey(pos));
+            if (blockedByWall) break;
 
-            // 다른 벽에 막힘 → stopPos(직전)에서 멈춤
-            if (tile.IsWall) break;
-
-            // 유닛에 막힘
             if (tile.IsOccupied)
             {
-                // 플레이어면 데미지
-                if (tile.OccupiedUnit is PlayerUnit hitPlayer && hitPlayer.IsAlive)
-                {
-                    GameManager.LastKillerName = string.IsNullOrEmpty(killerKey)
-                        ? "WallLaunch"
-                        : killerKey;
-                    hitPlayer.TakeDamage(damage);
-                }
-                // 몬스터/기타는 데미지 없음
-                break; // 유닛 앞(stopPos)에서 정지
+                if (!(tile.OccupiedUnit is PlayerUnit player)) break;
+                if (projectedWalls == null)
+                    return (stop, player.IsAlive ? pos : (Vector2Int?)null);
             }
-
-            // 빈 타일 → 이동 가능
-            stopPos  = checkPos;
-            checkPos += dir;
+            if (projectedPlayer == pos) return (stop, pos);
+            stop = pos;
         }
-
-        // 이동이 없으면 벽은 제자리
-        if (stopPos == wallPos) return;
-
-        // 소스 타일 해제
-        BoardManager.Instance.GetTile(wallPos)?.SetWall(false);
-        GameObject visual = walls[wallPos];
-        walls.Remove(wallPos);
-
-        // 목적지 타일 설정
-        BoardManager.Instance.GetTile(stopPos)?.SetWall(true);
-        walls[stopPos] = visual;
-
-        // 슬라이드 애니메이션
-        if (visual != null)
-        {
-            Vector3 dest = BoardManager.Instance.GridToWorld(stopPos);
-            dest.z = -0.3f;
-
-            // 이전 슬라이드가 아직 돌고 있으면 중단 — 두 코루틴이 같은 transform을 두고 다투지 않도록
-            StopSlide(visual);
-            slideRoutines[visual] = StartCoroutine(SlideWall(visual, dest));
-        }
+        return (stop, null);
     }
 
     /// <summary>해당 벽의 진행 중인 슬라이드 코루틴을 중단한다.</summary>
@@ -148,27 +179,27 @@ public class WallManager : MonoBehaviour
         }
     }
 
-    private IEnumerator SlideWall(GameObject visual, Vector3 dest)
+    private IEnumerator SlideWall(GameObject visual, Vector3 dest, Vector3 contact)
+    {
+        yield return MoveWallVisual(visual, contact, WallImpactDelay);
+        if (contact != dest)
+            yield return MoveWallVisual(visual, dest, 0.08f);
+        if (visual != null) slideRoutines.Remove(visual);
+    }
+
+    private static IEnumerator MoveWallVisual(GameObject visual, Vector3 destination, float duration)
     {
         if (visual == null) yield break;
-
-        Vector3 start    = visual.transform.position;
-        float   duration = 0.25f;
-        float   elapsed  = 0f;
-
+        Vector3 start = visual.transform.position;
+        float elapsed = 0f;
         while (elapsed < duration)
         {
             if (visual == null) yield break;
             elapsed += Time.deltaTime;
-            visual.transform.position = Vector3.Lerp(start, dest, elapsed / duration);
+            visual.transform.position = Vector3.Lerp(start, destination, elapsed / duration);
             yield return null;
         }
-
-        if (visual != null)
-        {
-            visual.transform.position = dest;
-            slideRoutines.Remove(visual);
-        }
+        if (visual != null) visual.transform.position = destination;
     }
 
     // ── 시각 오브젝트 생성 ────────────────────────────────────────────────────
@@ -178,28 +209,45 @@ public class WallManager : MonoBehaviour
         go.transform.SetParent(transform);
 
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite       = CreateSquareSprite();
-        sr.color        = new Color(0.55f, 0.45f, 0.30f); // 석조 갈색
+        sr.sprite       = GetWallSprite();
         sr.sortingOrder = 3;                               // 타일(1)보다 위, 유닛(5)보다 아래
 
         Vector3 worldPos = BoardManager.Instance.GridToWorld(pos);
         worldPos.z = -0.3f;
         go.transform.position   = worldPos;
         go.transform.localScale = Vector3.one * 0.80f;
-
         return go;
     }
 
-    private static Sprite CreateSquareSprite()
+    private static Sprite GetWallSprite()
     {
-        if (squareSprite != null) return squareSprite;
-
-        var tex    = new Texture2D(4, 4) { filterMode = FilterMode.Point };
-        var pixels = new Color[16];
-        for (int i = 0; i < 16; i++) pixels[i] = Color.white;
+        if (wallSprite != null) return wallSprite;
+        const int size = 48;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "StoneWall",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[size * size];
+        var mortar = new Color(0.19f, 0.15f, 0.13f);
+        var slate = new Color(0.48f, 0.41f, 0.32f);
+        var light = new Color(0.73f, 0.66f, 0.52f);
+        for (int y = 5; y < size - 5; y++)
+        for (int x = 2; x < size - 2; x++)
+        {
+            int row = (y - 5) / 13;
+            int course = (y - 5) % 13;
+            int joint = (x + row % 2 * 8) % 17;
+            Color color = course < 2 || joint < 2 ? mortar
+                : course > 10 ? light
+                : slate * (0.92f + 0.10f * ((x + row % 2 * 8) / 17 % 3));
+            color.a = 1f;
+            pixels[y * size + x] = color;
+        }
         tex.SetPixels(pixels);
-        tex.Apply();
-        squareSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
-        return squareSprite;
+        tex.Apply(false, true);
+        wallSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return wallSprite;
     }
 }

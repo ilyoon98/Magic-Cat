@@ -28,10 +28,16 @@ public class BlackWhitePlayerUnit : PlayerUnit
     /// <summary>0 = 완전 흑 (BlackEmpowered), 100 = 완전 백 (WhiteEmpowered), 초기 50</summary>
     public float Gauge { get; private set; } = 50f;
 
-    internal void RestoreMapEntryBalance(Mode mode, float gauge)
+    protected override System.Action<PlayerUnit> CaptureCharacterResources()
     {
-        CurrentMode = mode;
-        Gauge = gauge;
+        Mode mode = CurrentMode;
+        float gauge = Gauge;
+        return player =>
+        {
+            var blackWhite = (BlackWhitePlayerUnit)player;
+            blackWhite.CurrentMode = mode;
+            blackWhite.Gauge = gauge;
+        };
     }
 
     /// <summary>스킬·평타 1회당 게이지 이동량. 중립(50)에서 양 끝까지 2회가 걸린다.</summary>
@@ -67,35 +73,24 @@ public class BlackWhitePlayerUnit : PlayerUnit
     }
 
     // ── 평타 오버라이드 ──────────────────────────────────────────────────
-    public override bool TryAttackToward(Vector2Int targetPos)
-    {
-        if (!CanAttack) return false;
-
-        bool success = CurrentMode switch
+    protected override bool LaunchBasicAttack(Vector2Int targetPos) => CurrentMode switch
         {
             Mode.Black => AttackBlackMode(targetPos),
             Mode.White => AttackWhiteMode(targetPos),
             _          => AttackDefaultMode(targetPos),
         };
 
-        if (!success) return false;
-
-        hasAttackedThisTurn = true;
-        ActionsUsed++;
-        GameUI.Instance?.Refresh();
-        return true;
-    }
+    protected override void OnBasicAttackCommitted() => GameUI.Instance?.Refresh();
 
     // ── 기본 평타: 무제한 사거리 단일 타격 ──────────────────────────────
     private bool AttackDefaultMode(Vector2Int targetPos)
     {
         Vector2Int dir   = GridUtil.SnapToCardinal(targetPos - GridPos);
-        EnemyUnit  enemy = GridUtil.FindFirstEnemyInDir(GridPos, dir);
+        EnemyUnit  enemy = GetDirectionalAttackTarget(dir);
+        if (enemy == null) return false;
 
         Vector3 from = BoardManager.Instance.GridToWorld(GridPos);
-        Vector3 to   = enemy != null
-            ? BoardManager.Instance.GridToWorld(enemy.GridPos)
-            : BoardManager.Instance.GridToWorld(GridUtil.GetFarEdge(GridPos, dir));
+        Vector3 to   = BoardManager.Instance.GridToWorld(enemy.GridPos);
 
         EnemyUnit captured = enemy;
         BlackWhitePlayerUnit self = this;
@@ -115,12 +110,11 @@ public class BlackWhitePlayerUnit : PlayerUnit
     private bool AttackBlackMode(Vector2Int targetPos)
     {
         Vector2Int dir   = GridUtil.SnapToCardinal(targetPos - GridPos);
-        EnemyUnit  enemy = GridUtil.FindFirstEnemyInDir(GridPos, dir);
+        EnemyUnit  enemy = GetDirectionalAttackTarget(dir);
+        if (enemy == null) return false;
 
         Vector3 from = BoardManager.Instance.GridToWorld(GridPos);
-        Vector3 to   = enemy != null
-            ? BoardManager.Instance.GridToWorld(enemy.GridPos)
-            : BoardManager.Instance.GridToWorld(GridUtil.GetFarEdge(GridPos, dir));
+        Vector3 to   = BoardManager.Instance.GridToWorld(enemy.GridPos);
 
         EnemyUnit captured = enemy;
         BlackWhitePlayerUnit self = this;

@@ -305,8 +305,9 @@ public class AudioManager : MonoBehaviour
 
         bool stinger = name is "SFX_MapClear" or "SFX_MapRecord" or "SFX_Result_Clear" or "SFX_Result_AllClear"
             or "SFX_Result_Defeat" or "SFX_BossWarning" or "SFX_Archmage_WaveUnleash";
+        bool impact = name.StartsWith("SFX_Impact_", System.StringComparison.Ordinal);
         int priority = stinger ? 64 : 144;
-        if (name is "SFX_Hit" or "SFX_HeavyAttack" or "SFX_Critical") priority = 96;
+        if (impact || name is "SFX_Hit" or "SFX_HeavyAttack" or "SFX_Critical") priority = 96;
         else if (name.StartsWith("SFX_Cast_", System.StringComparison.Ordinal)) priority = 120;
         int voiceIndex = FindSfxVoice(priority);
         if (voiceIndex < 0) return;
@@ -320,7 +321,7 @@ public class AudioManager : MonoBehaviour
         voice.Stop();
         voice.clip = clip;
         voice.priority = priority;
-        bool vary = name is "SFX_Move" or "SFX_Attack" or "SFX_Hit" or "SFX_UI_Click" or "SFX_Aim";
+        bool vary = impact || name is "SFX_Move" or "SFX_Attack" or "SFX_Hit" or "SFX_UI_Click" or "SFX_Aim";
         voice.pitch = vary ? NextVariation(0.95f, 1.06f) : 1f;
         sfxVoiceGains[voiceIndex] = stinger ? 0.78f : vary ? NextVariation(0.53f, 0.66f) : 0.68f;
         voice.volume = sfxVolume * sfxVoiceGains[voiceIndex];
@@ -389,6 +390,38 @@ public class AudioManager : MonoBehaviour
                 sweep: (880f, 240f, 0.145f, 0.095f, 0.46f)),
             "SFX_Cast_ArcaneBlast" => CreateChime(name, new[] { 72, 79, 84 }, 0.026f, 0.16f, 0.14f, MusicVoice.Keys,
                 sweep: (1270f, 330f, 0.108f, 0.14f, 0.10f)),
+            "SFX_Impact_Goblin" => CreateChime(name, new[] { 64, 57 }, 0.031f, 0.10f, 0.15f, MusicVoice.Pluck,
+                sweep: (1540f, 290f, 0.088f, 0.22f, 0.58f)),
+            "SFX_Impact_Orc" => CreateChime(name, new[] { 42, 35 }, 0.042f, 0.19f, 0.20f, MusicVoice.Bass,
+                sweep: (190f, 41f, 0.19f, 0.23f, 0.72f)),
+            "SFX_Impact_Centaur" => CreateChime(name, new[] { 47, 40, 34 }, 0.055f, 0.16f, 0.17f, MusicVoice.Bass,
+                sweep: (275f, 53f, 0.22f, 0.20f, 0.65f)),
+            "SFX_Impact_BriarHound" => CreateChime(name, new[] { 58, 73, 52 }, 0.028f, 0.09f, 0.12f, MusicVoice.Pluck,
+                sweep: (1090f, 150f, 0.16f, 0.15f, 0.82f)),
+            "SFX_Impact_Slime" => CreateChime(name, new[] { 48, 58, 44 }, 0.041f, 0.12f, 0.16f, MusicVoice.Keys,
+                sweep: (120f, 340f, 0.14f, 0.18f, 0.19f)),
+            "SFX_Impact_Eyeball" => CreateChime(name, new[] { 79, 70 }, 0.034f, 0.14f, 0.13f, MusicVoice.Bell,
+                sweep: (1730f, 190f, 0.15f, 0.17f, 0.20f)),
+            "SFX_Impact_ShadowHand" => CreateChime(name, new[] { 56, 49 }, 0.043f, 0.17f, 0.13f, MusicVoice.Pad,
+                sweep: (910f, 80f, 0.20f, 0.16f, 0.65f)),
+            "SFX_Impact_Golem" => CreateChime(name, new[] { 36, 40, 31 }, 0.041f, 0.21f, 0.18f, MusicVoice.Bass,
+                sweep: (125f, 34f, 0.25f, 0.23f, 0.80f)),
+            "SFX_Impact_EclipseMarten" => CreateChime(name, new[] { 68, 73, 55 }, 0.038f, 0.15f, 0.13f, MusicVoice.Pluck,
+                sweep: (420f, 1210f, 0.15f, 0.17f, 0.48f)),
+            "SFX_Impact_StarMoth" => CreateChime(name, new[] { 88, 83, 79 }, 0.045f, 0.17f, 0.13f, MusicVoice.Bell,
+                sweep: (1560f, 510f, 0.16f, 0.10f, 0.25f)),
+            "SFX_Impact_Doppelganger" => CreateChime(name, new[] { 61, 67, 55 }, 0.052f, 0.20f, 0.14f, MusicVoice.Keys,
+                sweep: (510f, 110f, 0.18f, 0.16f, 0.44f)),
+            "SFX_Impact_ChronoOwl" => CreateChime(name, new[] { 84, 84, 72 }, 0.074f, 0.12f, 0.12f, MusicVoice.Bell,
+                sweep: (705f, 145f, 0.13f, 0.14f, 0.38f)),
+            "SFX_Impact_Archmage" => CreateChime(name, new[] { 73, 61, 49 }, 0.066f, 0.23f, 0.12f, MusicVoice.Pad,
+                sweep: (280f, 33f, 0.23f, 0.16f, 0.21f)),
+            "SFX_Impact_Trap" => CreateChime(name, new[] { 78, 50 }, 0.022f, 0.11f, 0.16f, MusicVoice.Pluck,
+                sweep: (560f, 77f, 0.16f, 0.20f, 0.73f)),
+            "SFX_Impact_Burn" => CreateChime(name, new[] { 53 }, 0f, 0.15f, 0.10f, MusicVoice.Pad,
+                sweep: (490f, 210f, 0.17f, 0.16f, 0.82f)),
+            "SFX_Impact_WallLaunch" => CreateChime(name, new[] { 45, 36 }, 0.035f, 0.16f, 0.14f, MusicVoice.Bass,
+                sweep: (300f, 69f, 0.17f, 0.20f, 0.75f)),
             _ => null
         };
         if (chime != null)
