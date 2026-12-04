@@ -38,11 +38,14 @@ public class PortraitPanel : MonoBehaviour
     // ── 우측 대형 초상화 ──────────────────────────────────────────────────
     private GameObject bigPortraitFrame;
     private RectTransform bigPortraitRect;
+    private Image bigPortraitBacklight;
     private Image bigPortraitImage;
     private Image previousPortraitImage;
+    private readonly HashSet<Sprite> cutoutPortraits = new HashSet<Sprite>();
     private Sprite defeatPortrait;
     private float portraitFadeRemaining;
     private const float PortraitFadeDuration = 0.17f;
+    private const float BacklightAlpha = 0.40f;
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
     private GameObject gaugeRoot;
@@ -667,6 +670,15 @@ public class PortraitPanel : MonoBehaviour
         var frameImage = frame.AddComponent<Image>();
         UITheme.ApplyPanel(frameImage, new Color(0.04f, 0.05f, 0.08f, 0.92f));
 
+        bigPortraitBacklight = new GameObject("BigPortraitBacklight").AddComponent<Image>();
+        bigPortraitBacklight.transform.SetParent(frame.transform, false);
+        var backlightRect = bigPortraitBacklight.rectTransform;
+        backlightRect.anchorMin = backlightRect.anchorMax = new Vector2(0.5f, 0.5f);
+        backlightRect.sizeDelta = new Vector2(330f, 470f);
+        bigPortraitBacklight.sprite = UnitSpriteCache.SoftGlowSprite;
+        bigPortraitBacklight.raycastTarget = false;
+        bigPortraitBacklight.gameObject.SetActive(false);
+
         previousPortraitImage = BuildPortraitLayer(frame.transform, "PreviousPortraitImage");
         bigPortraitImage = BuildPortraitLayer(frame.transform, "BigPortraitImage");
         bigPortraitFrame.SetActive(false);
@@ -716,6 +728,7 @@ public class PortraitPanel : MonoBehaviour
         }
 
         killerHp0Sprites.Clear();
+        cutoutPortraits.Clear();
         if (stage == 1)
         {
             LoadKillerHp0("Orc", "Portraits/Stage1/Stage1B_HP0_Orc", "Portraits/Stage1/Stage1A_HP0_Orc");
@@ -791,9 +804,12 @@ public class PortraitPanel : MonoBehaviour
         }
     }
 
-    private static Sprite LoadSprite(string path)
+    private Sprite LoadSprite(string path)
     {
-        return UnitSpriteCache.LoadSprite(path);
+        Sprite sprite = UnitSpriteCache.LoadSprite(path);
+        // B 버전 HP0 초상화는 투명 배경을 사용하는 적용본이다.
+        if (sprite != null && path.Contains("B_HP0_")) cutoutPortraits.Add(sprite);
+        return sprite;
     }
 
     private void ApplyHpPortrait(int hp)
@@ -830,7 +846,22 @@ public class PortraitPanel : MonoBehaviour
         }
         bigPortraitImage.sprite = sprite;
         bigPortraitImage.gameObject.SetActive(true);
+        UpdatePortraitBacklight();
         bigPortraitFrame.SetActive(true);
+    }
+
+    private void UpdatePortraitBacklight()
+    {
+        bool currentCutout = cutoutPortraits.Contains(bigPortraitImage.sprite);
+        bool previousCutout = portraitFadeRemaining > 0f && cutoutPortraits.Contains(previousPortraitImage.sprite);
+        float alpha = Mathf.Lerp(previousCutout ? BacklightAlpha : 0f,
+            currentCutout ? BacklightAlpha : 0f, bigPortraitImage.color.a);
+        bigPortraitBacklight.gameObject.SetActive(alpha > 0f);
+        if (alpha <= 0f) return;
+
+        Color tint = UnitSpriteCache.GetPlayerAccent(currentStage);
+        tint.a = alpha;
+        bigPortraitBacklight.color = tint;
     }
 
     public void SetPortraitSprite(Sprite sprite) => ApplyBigPortrait(sprite);
@@ -919,6 +950,7 @@ public class PortraitPanel : MonoBehaviour
         float alpha = 1f - portraitFadeRemaining / PortraitFadeDuration;
         bigPortraitImage.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, alpha));
         if (portraitFadeRemaining <= 0f) previousPortraitImage.gameObject.SetActive(false);
+        UpdatePortraitBacklight();
     }
 
     private float GetHeartBeat(float clock, int index)

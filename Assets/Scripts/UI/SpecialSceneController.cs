@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -33,6 +34,7 @@ public class SpecialSceneController : MonoBehaviour
     private GameObject sceneRoot;    // 특별 씬 루트
     private CanvasGroup resultGroup;
     private Image      sceneImage;   // 메인 일러스트
+    private Image      sceneBottomShade;
     private Button     btn1, btn2;   // 하단 버튼
     private Button     stageRestartButton;
     private bool       resultAcceptsInput;
@@ -45,6 +47,11 @@ public class SpecialSceneController : MonoBehaviour
     private Text defeatDiscoveryText;
     private string preloadedDefeatPath;
     private ResourceRequest preloadedDefeatArt;
+    private const float DefeatTargetLuminance = 0.155f;
+    private const float DefeatMinExposure = 0.84f;
+    private const float BottomShadeHeight = 230f;
+    private const float BottomShadeAlpha = 0.72f;
+    private readonly Dictionary<Texture, float> luminanceCache = new Dictionary<Texture, float>();
 
     private GameObject landscapeRoot; // 풍경 씬 루트
     private GameObject scenicIntroCaption;
@@ -97,6 +104,14 @@ public class SpecialSceneController : MonoBehaviour
         sceneImage = MakeImage(sceneRoot.transform, "SceneImage", Vector2.zero, Vector2.one);
         sceneImage.preserveAspect = true;
         sceneImage.raycastTarget = false;
+
+        sceneBottomShade = MakeImage(sceneRoot.transform, "SceneBottomShade", Vector2.zero, new Vector2(1f, 0f));
+        var shadeRect = sceneBottomShade.rectTransform;
+        shadeRect.pivot = new Vector2(0.5f, 0f);
+        shadeRect.sizeDelta = new Vector2(0f, BottomShadeHeight);
+        sceneBottomShade.sprite = UnitSpriteCache.BottomShadeSprite;
+        sceneBottomShade.color = new Color(0f, 0f, 0f, BottomShadeAlpha);
+        sceneBottomShade.raycastTarget = false;
 
         BuildSceneFallback(sceneRoot.transform);
         BuildDefeatCaption(sceneRoot.transform);
@@ -301,7 +316,7 @@ public class SpecialSceneController : MonoBehaviour
         ResolveDefeatCopy(stage, killerName, out string defeatTitle,
             out string defeatSubtitle, out string defeatMark);
         SetupScene(sp, new Color(0.12f, 0.02f, 0.02f),
-            defeatTitle, defeatSubtitle, defeatMark);
+            defeatTitle, defeatSubtitle, defeatMark, isDefeat: true);
         if (!string.IsNullOrEmpty(killerName))
         {
             SetResultCaption(CombatHitSource.GetDisplayName(killerName), newDiscovery ? "새 그림" : null);
@@ -639,15 +654,16 @@ public class SpecialSceneController : MonoBehaviour
     }
 
     private void SetupScene(Sprite sp, Color bgColor, string fallbackTitle,
-        string fallbackSubtitle, string fallbackMark)
+        string fallbackSubtitle, string fallbackMark, bool isDefeat = false)
     {
         defeatCaption.SetActive(false);
         sceneRoot.GetComponent<Image>().color = bgColor;
         bool hasArt = sp != null;
+        sceneBottomShade.gameObject.SetActive(hasArt && isDefeat);
         if (hasArt)
         {
             sceneImage.sprite = sp;
-            sceneImage.color = Color.white;
+            sceneImage.color = isDefeat ? ResolveDefeatExposure(sp.texture) : Color.white;
         }
         else
         {
@@ -984,6 +1000,44 @@ public class SpecialSceneController : MonoBehaviour
         yield return new WaitForSeconds(0.1f);
         yield return StartCoroutine(FadeIn(0.45f));
         IsTransitioning = false;
+    }
+
+    private Color ResolveDefeatExposure(Texture texture)
+    {
+        float luminance = MeasureDefeatLuminance(texture);
+        float tint = luminance > 0f ? Mathf.Clamp(DefeatTargetLuminance / luminance, DefeatMinExposure, 1f) : 1f;
+        return new Color(tint, tint, tint, 1f);
+    }
+
+    // 압축된 패배 원화도 sRGB 렌더 타깃에서 표본을 읽어 텍스처별로 한 번만 측정한다.
+    private float MeasureDefeatLuminance(Texture texture)
+    {
+        if (texture == null) return 0f;
+        if (luminanceCache.TryGetValue(texture, out float cached)) return cached;
+
+        const int width = 256, height = 144;
+        var sample = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var previous = RenderTexture.active;
+        try
+        {
+            Graphics.Blit(texture, target);
+            RenderTexture.active = target;
+            sample.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+            var pixels = sample.GetPixels32();
+            double sum = 0;
+            foreach (Color32 pixel in pixels)
+                sum += 0.2126 * pixel.r + 0.7152 * pixel.g + 0.0722 * pixel.b;
+            float luminance = (float)(sum / (pixels.Length * 255.0));
+            luminanceCache[texture] = luminance;
+            return luminance;
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            Destroy(sample);
+        }
     }
 
     // ── Resources 로드 (Sprite → Texture2D 폴백) ──────────────────────────
