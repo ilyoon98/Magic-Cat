@@ -44,6 +44,10 @@ Stage/Shared/AllClear
 UI/StageSelect/StageSelect_Stage2
 ```
 
+## 전투 몬스터 스프라이트
+
+`Units/Stage1`부터 `Units/Stage3`까지 전투에 등록된 몬스터의 제작·임포트·검수 기준은 [몬스터 아트 브리프](Monster_Sprite_Art_Direction.md)를 사용한다. 종별 프롬프트와 출처는 [몬스터 에셋 매니페스트](Monster_Sprite_Manifest.json)에 기록한다.
+
 ## 패배 이미지 규칙
 
 - `StageNA_HP0_*`: 배경이 포함된 갤러리·폴백용 초상 이미지

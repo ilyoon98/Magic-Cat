@@ -9,6 +9,8 @@ public class EnemyHPDisplay : MonoBehaviour
     private const float BarWidth = 0.76f;
     private const float BarHeight = 0.135f;
     private const float Edge = 0.018f;
+    private const float TopRowOffset = 0.31f;
+    private const float TopRowScale = 0.83f;
     private const float TrailHold = 0.075f;
     private const float TrailDuration = 0.44f;
 
@@ -64,7 +66,9 @@ public class EnemyHPDisplay : MonoBehaviour
     {
         if (displayRoot == null || BoardManager.Instance == null) return;
         bool topRow = tile.y == BoardManager.Instance.Height - 1;
-        displayRoot.localPosition = new Vector3(0f, topRow ? 0.26f : 0.49f, 0f);
+        // 첫 줄은 상단 HUD와 몬스터 머리 사이의 여백이 좁다.
+        displayRoot.localPosition = new Vector3(0f, topRow ? TopRowOffset : 0.49f, 0f);
+        displayRoot.localScale = Vector3.one * (topRow ? TopRowScale : 1f);
     }
 
     public void UpdateDisplay()

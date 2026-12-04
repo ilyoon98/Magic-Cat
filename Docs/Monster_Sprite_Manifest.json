@@ -1,0 +1,639 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "Docs/Monster_Sprite_Art_Direction.md",
+  "generation_defaults": {
+    "tool": "Codex built-in imagegen",
+    "transparent_background": true,
+    "family_reference": "goblin",
+    "prompt_prefix": "Use case: stylized-concept. Create one original Magic Cats grid tactics board sprite. Image 1 is the approved rendering reference (pixel clusters, visual weight, camera, edge and lighting only). Create a distinct new monster. Orthographic 3/4 front with a slight view from above, facing slightly screen left. One full figure or creature, isolated with true transparent alpha and fully transparent margin on all four edges. Intended readability within 42–60 screen pixels. Cute menacing storybook pixel art, dark chromatic contour, crisp blocky grids, broad cel-shaded clusters, limited bold colors, upper-left key, compact square-friendly silhouette. Strong highlights at key facial features. No text, pedestal, backdrop, ground shadow, border, free-floating particles, checkerboard, gradients, dither, signatures or logos.",
+    "prompt_template": "prompt_prefix + newline + 'Subject: ' + asset.source.prompt_or_source_record",
+    "edits": [
+      "알파 기준 크롭",
+      "비율을 유지한 박스 리샘플",
+      "이진 알파",
+      "디더링 없는 47색 팔레트",
+      "64×64 기준선 배치",
+      "월식 담비 수염에서 분리된 1픽셀 제거"
+    ],
+    "terms": "https://openai.com/policies/terms-of-use/#content",
+    "original_session_folder": "01a23fa8-ed40-7992-8de9-a06b4e70fd42",
+    "restrictions": "서비스 약관과 적용 법률을 따른다. 생성 결과의 고유성은 보장되지 않는다."
+  },
+  "assets": [
+    {
+      "id": "goblin",
+      "enemy_index": 1,
+      "stage": 1,
+      "role": "빠른 근접 정찰병",
+      "path": "Assets/Resources/Units/Stage1/Goblin_Stage1.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "47x45"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-ae5b5d6e-a66b-4b39-9d1d-816e6bacdfa1.png",
+        "prompt_type": "full",
+        "prompt_or_source_record": "Use case: stylized-concept. Create one original gameplay sprite for the Magic Cats grid tactics game, a goblin scout. It is the approved visual seed for a cohesive roster. Genuine transparent alpha background. One isolated full figure, orthographic three-quarter front facing slightly toward screen left, slight view from above, feet visible. Readable as a 42–60 pixel tall board token. Broad simple silhouette, exaggerated broad pointy ears, compact athletic body in charcoal stitched leather, leaf-green skin, small ochre neck scarf, a short curved stone knife held close to the body, intent amber eyes, compact alert crouch. Saturated but controlled forest olive and lime flesh light, warm ochre accent, midnight brown-black contour, broad 3 or 4 flat color clusters per material, warm upper left key light, tiny secondary edge glint. Magic storybook 2D pixel game sprite, make it look genuinely hand-placed on approximately a 64 pixel source grid upscaled with hard edges. Put ample fully transparent margin all around. This should look clean and alive at thumbnail scale. Solid cel shading, controlled clustered contrast, no dithering or noise. No scenery, ground plane, floor shadow, border, frame, labels, props apart from equipped knife, extra character, particles, gradients, mockup, logos, signature or checkerboard."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "orc",
+      "enemy_index": 2,
+      "stage": 1,
+      "role": "중장 근접 공격",
+      "path": "Assets/Resources/Units/Stage1/Orc_Stage1.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "49x46"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-9cd4486a-ac57-49fe-ad32-e096ab250150.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Forest orc bruiser. Wide squat muscular blue-grey teal orc, two ivory tusks, large left pauldron of dull bronze, burnt-rust wrap and compact broad lumber axe carried close. Short legs, huge forearms, clearly bulkier and cooler than the goblin. A big face plus large simplified hands. Pose like a planted brawler."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "centaur",
+      "enemy_index": 3,
+      "stage": 1,
+      "role": "돌진 보스",
+      "path": "Assets/Resources/Units/Stage1/Centaurus_Stage1.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "52x49"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-6f1bca54-9c9f-4a19-ab25-0fff9cd1c2a6.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Forest centaur boss. Deep chestnut horse body with clearly visible four powerful legs and human torso, craggy warm face, dark crimson crest with swept mane, bronze shoulder plates, a short ancient charging spear angled close over the shoulder with blade within the silhouette. Front 3/4 with horse body slightly trailing to screen right. Proud imposing compact charge stance and strong rust-red banner-like tail, exactly one body. No platform."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "slime",
+      "enemy_index": 4,
+      "stage": 2,
+      "role": "분열하는 근접 몬스터",
+      "path": "Assets/Resources/Units/Stage2/Slime_Stage2.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "51x39"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-dd511918-316d-41ba-a1c9-6f43a1bfe4ee.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Shadow caverns Slime, one broad squat grape-purple gelatin dome with a flat wide puddle lip and two big angular ice-cyan eyes. Thick violet rim, midnight lower mass, one broad lilac/blue reflection and a little brighter cyan near the eye line. Frowning, low, resilient melee blob. Use big color planes, solid main silhouette, no bubbles or particles outside."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "small-slime",
+      "enemy_index": 5,
+      "stage": 2,
+      "role": "슬라임 분열체",
+      "path": "Assets/Resources/Units/Stage2/SmallSlime_Stage2.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "36x36"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-028cb829-ec18-496c-a828-909afe882daf.png",
+        "reference": "slime",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Small split Slime offspring. Image 1 is the adult slime species reference; preserve the violet gelatin and cyan ice eyes. Child is a distinctly taller teardrop with a soft curled crest, smaller cyan eyes, light lavender upper body and only a little puddle base, youthful determined expression. Small round simple body with large internal color blocks. No separated droplets."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "golem",
+      "enemy_index": 6,
+      "stage": 2,
+      "role": "지면 충격 보스",
+      "path": "Assets/Resources/Units/Stage2/Golem_Stage2.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "52x49"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-4d281b2f-6188-41d9-964c-b5b486bd276a.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Dark Giant boss, a heavy ancient slate rock golem. Enormous fists low beside a short broad torso and two pillar legs. Dark violet basalt, upper-left desaturated icy blue highlights and a bright cyan diamond core plus two narrow cyan eyes. Raised slabs at shoulders, sharply angular and top-heavy silhouette. Keep both fists and both feet visible and inside a compact square overall footprint. Keep bright fissures only around the solid central core, no scattered effects."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "eyeball",
+      "enemy_index": 7,
+      "stage": 2,
+      "role": "눈빛으로 공격하는 원거리 몬스터",
+      "path": "Assets/Resources/Units/Stage2/Eyeball_Stage2.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 52,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "46x43"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-8674ca62-6884-4943-8a77-fa885f43bd28.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Single floating eyeball monster for the shadow caverns, the big dominant iris is a highly legible lavender-to-purple disk with bright turquoise cross-shaped glint inside a very dark round pupil. Ivory-grey outer sclera wrapped in a dark amethyst ridged eyelid and 3 asymmetrical short tapering curling tendrils attached to the eyeball. Radial almost-round silhouette, narrower at base. Aim the one eye slightly left. Shadow cave material. No body or independent particles."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "shadow-hand",
+      "enemy_index": 8,
+      "stage": 2,
+      "role": "빠른 근접 습격",
+      "path": "Assets/Resources/Units/Stage2/ShadowHand_Stage2.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 54,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "48x46"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-b04d27ba-babc-4bec-8359-75af48d3dc53.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Shadow Hand ambusher. One uncanny large five-digit midnight violet claw reaching outward, open palm partly visible, hooked silver-lavender fingertips, distinctive cool-purple open palm with a small ice-indigo glyph. Forearm dissolves into one solid curling wispy smoke tail behind the hand and above to screen right. Very simple strong directional claw shape with visibly separated fingers and bright contour on top-left fingertips. No eye, humanoid body or detached spark."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "star-moth",
+      "enemy_index": 9,
+      "stage": 3,
+      "role": "최면을 거는 비행 몬스터와 보스 소환수",
+      "path": "Assets/Resources/Units/Stage3/StarMoth.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 54,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "52x44"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-f61ea7a8-da6d-4dd7-96ca-7df0ab3b1916.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Star Moth, a flying arcane jewel moth with exactly four folded-out wings (two sweeping crescent upper wings, two shorter pointed lower wings), upright tiny midnight body and two cream antennae. Its wing masses are pale icy mint and pearly lilac, three saturated cyan diamond veins and short darker indigo borders with restrained thin gold trim. Upward hooked wing tips, luminous milky large patches and a clear X-shaped silhouette. Stained-glass accents limited to one broad facet per wing so it stays readable. No fairy human, no moon or stars outside the body."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "doppelganger",
+      "enemy_index": 10,
+      "stage": 3,
+      "role": "플레이어를 모방하는 적의 기본 형태",
+      "path": "Assets/Resources/Units/Stage3/Doppelganger.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "45x46"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-218287e4-3b51-4127-8f54-36bfd3d81b62.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Doppelganger's untransformed base state. A sinister one-bodied inky amethyst shapeshifter in a hunched narrow hood shape with a dark mask opening, two piercing warm gold eyes (no pupils), an asymmetrical raised claw on one side and the opposite edge rippling down to a narrow reflective lake of dark violet goo at the bottom. Inky aubergine core, a little pink-violet rim on the raised claw and two thin high-value lavender highlights. No clothes or accessories, no secondary face, no regular cute slime dome, no independent droplets. It resembles a distorted person-shaped reflection that wants to steal a form."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "archmage",
+      "enemy_index": 11,
+      "stage": 3,
+      "role": "마법 시전·별나방 소환 보스",
+      "path": "Assets/Resources/Units/Stage3/Archmage.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "50x49"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-a171eed6-a1d8-44c2-ae75-0919e9e759d7.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Arcane Archmage boss. Hooded mysterious void-faced sorcerer with two tiny burning violet eyes, a large architectural gilt circlet at the forehead over a dark deep-blue cowl, regal broad shoulders and a large tapering layered purple robe hem with metallic old-gold geometric edges. Holds one tightly framed long scepter with a purple jewel in an ornate curved golden mount, other hand raised close to chest ready to cast. A single main silhouette, regal and solemn. Full body, feet/robe and scepter top clearly visible. Slight view above and slight left-facing. The first read is the tall royal cowl and glowing scepter. No spell circle, shadow or extra props."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "eclipse-marten",
+      "enemy_index": 12,
+      "stage": 2,
+      "role": "빠른 근접 습격",
+      "path": "Assets/Resources/Units/Stage2/EclipseMarten.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "48x47"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-22bcb4e9-e728-4400-b00f-40329c77ad04.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "One nimble shadow-cavern marten, dark indigo fur with a narrow creamy lavender throat patch, little round mustelid ears, amber eyes, long low sinuous body, stubby claws poised close to nose, large tail looping around into an eclipse-crescent silhouette above and behind the back, icy purple tips and a warm amber pin on its leather collar. Intent motion-ready crouch angled toward screen-left. Recognizable slender marten silhouette, distinct from wolf with big ears."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "briar-hound",
+      "enemy_index": 13,
+      "stage": 1,
+      "role": "가시 덩굴로 구속하는 근접 몬스터",
+      "path": "Assets/Resources/Units/Stage1/BriarHound.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 57,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "51x43"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-f641190a-d0ca-4827-bfe4-e4e8a65530ef.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Briar hound, swift quadrupedal thorn-and-root forest wolf. Low stalking 3/4 pose, long wooden muzzle and amber eyes, bent wood paws, swept asymmetric prickly leaf collar, curved vine tail with single thorn, dark brown bark with mint-to-fern moss on the shoulders. Silhouette primarily reads stalking running hound, green triangular thorn ruff is secondary. Keep curled tail and feet well inside the canvas."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    },
+    {
+      "id": "chrono-owl",
+      "enemy_index": 14,
+      "stage": 3,
+      "role": "시간을 멈추는 원거리 몬스터",
+      "path": "Assets/Resources/Units/Stage3/ChronoOwl.png",
+      "status": "verified",
+      "state": "base",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "max_colors": 48,
+        "frames": 1,
+        "anchor": "center",
+        "content_bottom_px": 52,
+        "filtering": "nearest",
+        "collision_role": "existing grid occupancy",
+        "max_content_dimensions": "52x43"
+      },
+      "visual_locks": [
+        "three-quarter sprite view",
+        "dark contour",
+        "upper-left light",
+        "flat color clusters"
+      ],
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "Codex built-in imagegen",
+        "creator": "Generated for Magic Cats",
+        "created_at": "2026-12-04",
+        "license": "OpenAI Terms of Use, Content section",
+        "attribution": "AI-generated game sprite",
+        "original_image": "exec-7467697f-3d2c-4514-b0bb-7f5da9b54d7f.png",
+        "reference": "goblin",
+        "prompt_type": "subject",
+        "prompt_or_source_record": "Clock owl enemy, a small round living owl with spread wings in shallow downward gliding pose. Compact round ivory mask and big asymmetric eyes (gold eye and pale cyan circular clockwork iris), navy and denim feathers, large feather groups and a round bronze clock face set into its chest with two short hands and simple marks. Wide nearly symmetrical silhouette, squared-off layered feather tips. The wings have a midnight leading edge and cobalt-blue outer glow highlights. Face is the brightest thing, clearly reads as an owl at 42 pixels. No round frames around the wings, no gears outside owl, no flying sparkles."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Codex"
+      }
+    }
+  ]
+}
