@@ -1,0 +1,24 @@
+fileFormatVersion: 2
+guid: 6461a545e86613a4685ad30a22fc52b5
+AudioImporter:
+  externalObjects: {}
+  serializedVersion: 8
+  defaultSettings:
+    serializedVersion: 2
+    loadType: 0
+    sampleRateSetting: 0
+    sampleRateOverride: 44100
+    compressionFormat: 0
+    quality: 1
+    conversionMode: 0
+    preloadAudioData: 0
+  platformSettingOverrides: {}
+  forceToMono: 0
+  normalize: 1
+  loadInBackground: 0
+  ambisonic: 0
+  3D: 1
+  userData: 'CC0 recordings: Nox_Sound, Jacket Whoosh, https://freesound.org/s/495390/
+    | NomadApe, Fire crackling in fireplace, https://freesound.org/s/444920/'
+  assetBundleName:
+  assetBundleVariant:
