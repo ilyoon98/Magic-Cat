@@ -20,7 +20,7 @@ MonoBehaviour:
   water: {fileID: 100000, guid: e44d2c2e76c86104aacd5bbde90994ad, type: 3}
   earth: {fileID: 100000, guid: 5735553d77c31e94e827960479d0e9de, type: 3}
   wood: {fileID: 100000, guid: a8bc4c8952534334bbfcf03c2547fdb3, type: 3}
-  trap: {fileID: 100002, guid: 2ee09145baa56214b9216524bd631195, type: 3}
+  trap: {fileID: 100002, guid: 7a28bcae98379e345abffdb23c6a74f5, type: 3}
   arcane: {fileID: 100000, guid: 900c7f958135ce043a1acbd8b337ce81, type: 3}
   ritual: {fileID: 100000, guid: 1e90bae3193547c47bb7725ce245cd45, type: 3}
   transformation: {fileID: 100002, guid: 7c303995184763e43855f5f719be8fc2, type: 3}

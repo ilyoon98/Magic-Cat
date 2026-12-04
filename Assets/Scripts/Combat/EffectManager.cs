@@ -163,7 +163,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     public void PlayPlayerDefeat(Vector3 pos) => Spawn(null, pos, FallbackFxStyle.PlayerDefeat);
     public void PlayPlayerTransformation(Vector3 pos) =>
         Spawn(palette?.transformation, pos, FallbackFxStyle.PlayerDefeat);
-    public void PlayBlood(Vector3 pos)      => Spawn(palette?.hit, pos, FallbackFxStyle.Blood, 1.38f, 1.85f);
+    public void PlayBlood(Vector3 pos)      => Spawn(palette?.hit, pos, FallbackFxStyle.Blood, 1.52f, 1.85f);
 
     public void PlayEnemyHit(Vector3 position, bool critical)
     {
@@ -816,7 +816,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             case FallbackFxStyle.PlayerDefeat:
                 color = new Color(0.78f, 0.42f, 1f); size = 1.34f; slash = false; break;
             case FallbackFxStyle.Blood:
-                color = new Color(1f, 0.70f, 0.37f, 0.88f); size = 1.03f; slash = true; break;
+                color = new Color(1f, 0.74f, 0.43f, 0.95f); size = 1.29f; slash = true; break;
             case FallbackFxStyle.Trap:
                 color = new Color(1f, 0.18f, 0.34f); size = 0.92f; slash = false; break;
             case FallbackFxStyle.SkillQ:
@@ -870,7 +870,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             float eased = 1f - Mathf.Pow(1f - t, 3f);
             float ringSize = collapse
                 ? Mathf.Lerp(size, size * 0.24f, t * t)
-                : Mathf.Lerp(size * 0.24f, size, eased);
+                : Mathf.Lerp(size * (slash ? 0.62f : 0.24f), size, eased);
             root.transform.localScale = Vector3.one * ringSize;
             root.transform.rotation = Quaternion.Euler(0f, 0f, t * 24f);
             float alpha = color.a * (1f - t);
