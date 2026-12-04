@@ -17,6 +17,8 @@ public class GalleryScreen : MonoBehaviour
 
     // ── UI 참조 ───────────────────────────────────────────────────────────
     private GameObject stageSelectPanel;
+    private RectTransform stageCoverGroup;
+    private Vector2 stagePanelSize;
     private GameObject detailPanel;
     private readonly Button[] stageCards = new Button[3];
 
@@ -80,6 +82,9 @@ public class GalleryScreen : MonoBehaviour
 
     private void Update()
     {
+        if (stageSelectPanel != null && stageSelectPanel.activeInHierarchy
+            && ((RectTransform)stageSelectPanel.transform).rect.size != stagePanelSize)
+            LayoutStageCovers();
         if (detailPanel != null && detailPanel.activeInHierarchy)
         {
             Vector2 size = ((RectTransform)detailPanel.transform).rect.size;
@@ -157,10 +162,10 @@ public class GalleryScreen : MonoBehaviour
             new Vector2(0, -76), new Vector2(760, 80),
             "그림 모음", 56, UITheme.FrostText, TextAnchor.MiddleCenter);
 
-        MakeText(stageSelectPanel.transform, "Sub",
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -142), new Vector2(780, 46),
-            "전장을 눌러 지금까지 찾은 그림을 봐요", 26, UITheme.MutedText, TextAnchor.MiddleCenter);
+        stageCoverGroup = (RectTransform)new GameObject("Covers", typeof(RectTransform)).transform;
+        stageCoverGroup.SetParent(stageSelectPanel.transform, false);
+        stageCoverGroup.anchorMin = stageCoverGroup.anchorMax = Vector2.one * 0.5f;
+        stageCoverGroup.anchoredPosition = Vector2.zero;
 
         float[] xPos = { -510f, 0f, 510f };
         Color[] colors = {
@@ -173,22 +178,24 @@ public class GalleryScreen : MonoBehaviour
         {
             int stage = i + 1;
             var card = new GameObject($"StageCard{stage}");
-            card.transform.SetParent(stageSelectPanel.transform, false);
+            card.transform.SetParent(stageCoverGroup, false);
             var crt = card.AddComponent<RectTransform>();
             crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
             // 스테이지 선택 화면과 같은 세로 리듬을 사용해 부제와 카드가 겹치지 않게 한다.
             crt.anchoredPosition = new Vector2(xPos[i], -50f);
             crt.sizeDelta = new Vector2(480f, 600f);
-            UITheme.ApplyCard(card.AddComponent<Image>());
+            AtlasUI.Surface(card.AddComponent<Image>(), AtlasUI.Shape.Paper,
+                new Color(0.22f, 0.18f, 0.13f, 0.99f));
 
             var portraitFrame = new GameObject("PortraitFrame");
             portraitFrame.transform.SetParent(card.transform, false);
             var portraitFrameRt = portraitFrame.AddComponent<RectTransform>();
             portraitFrameRt.anchorMin = portraitFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
-            portraitFrameRt.anchoredPosition = new Vector2(0f, 66f);
-            portraitFrameRt.sizeDelta = new Vector2(392f, 330f);
+            portraitFrameRt.anchoredPosition = new Vector2(0f, 59f);
+            portraitFrameRt.sizeDelta = new Vector2(243f, 346f);
             AtlasUI.Surface(portraitFrame.AddComponent<Image>(), AtlasUI.Shape.PhotoMask,
                 new Color(0.10f, 0.15f, 0.20f, 1f));
+            portraitFrame.AddComponent<Mask>();
 
             Sprite portraitSprite = (stage == 3 ? LoadSprite("UI/StageSelect/StageSelect_Stage3A") : null)
                                  ?? LoadSprite($"UI/StageSelect/StageSelect_Stage{stage}");
@@ -201,8 +208,9 @@ public class GalleryScreen : MonoBehaviour
                 var portraitRt = portraitGo.AddComponent<RectTransform>();
                 portraitRt.anchorMin = Vector2.zero;
                 portraitRt.anchorMax = Vector2.one;
-                portraitRt.offsetMin = new Vector2(8f, 8f);
-                portraitRt.offsetMax = new Vector2(-8f, -8f);
+                Vector2 inset = Vector2.one * (stage == 3 ? -3f : 2f);
+                portraitRt.offsetMin = inset;
+                portraitRt.offsetMax = -inset;
                 var portrait = portraitGo.AddComponent<Image>();
                 portrait.sprite = portraitSprite;
                 portrait.preserveAspect = true;
@@ -276,7 +284,7 @@ public class GalleryScreen : MonoBehaviour
             cardStatusTexts[i] = MakeText(card.transform, "StatusLbl",
                 new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
                 new Vector2(0,-252), new Vector2(400,30),
-                "카드를 눌러 기록 열기", 20, colors[i], TextAnchor.MiddleCenter);
+                "", 20, colors[i], TextAnchor.MiddleCenter);
 
             var btn = card.AddComponent<Button>();
             card.AddComponent<UIButtonFeedback>();
@@ -336,7 +344,11 @@ public class GalleryScreen : MonoBehaviour
             var label = categoryButtons[i].GetComponentInChildren<Text>();
             label.text = tabLabels[i];
             UITheme.FitButtonLabel(label, 22, 34, 22f, 9f);
-            categoryButtons[i].onClick.AddListener(() => SetDetailCategory(category));
+            categoryButtons[i].onClick.AddListener(() =>
+            {
+                SetDetailCategory(category);
+                MenuFocusOutline.Select(categoryButtons[category]);
+            });
         }
 
         portraitCategoryRoot = MakeCategoryRoot(detailPanel.transform, "PortraitCategory");
@@ -776,8 +788,19 @@ public class GalleryScreen : MonoBehaviour
     private void ShowStageCards()
     {
         stageSelectPanel.SetActive(true);
+        LayoutStageCovers();
         RefreshStageCards();
         MenuFocusOutline.Select(stageCards[Mathf.Clamp(currentStage - 1, 0, stageCards.Length - 1)]);
+    }
+
+    private void LayoutStageCovers()
+    {
+        stagePanelSize = ((RectTransform)stageSelectPanel.transform).rect.size;
+        if (stagePanelSize.x <= 0f || stagePanelSize.y <= 0f) return;
+        float widthScale = (stagePanelSize.x - 64f) / 1500f;
+        float heightScale = (stagePanelSize.y - 230f) / 600f;
+        float fit = Mathf.Clamp(Mathf.Min(widthScale, heightScale), 0.2f, 1f);
+        stageCoverGroup.localScale = Vector3.one * fit;
     }
 
     private void OpenDetail(int stage)
@@ -825,9 +848,7 @@ public class GalleryScreen : MonoBehaviour
             if (cardStatusTexts[index] != null)
             {
                 bool complete = total > 0 && collected >= total;
-                cardStatusTexts[index].text = complete
-                    ? "모든 그림을 찾았어요"
-                    : collected > 0 ? "카드를 눌러 그림 보기" : "카드를 눌러 찾는 방법 보기";
+                cardStatusTexts[index].text = complete ? "모든 그림 수집" : "";
             }
         }
     }

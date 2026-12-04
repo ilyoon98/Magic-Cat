@@ -22,6 +22,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     private Material softParticle;
     private Material healParticle;
     private readonly Dictionary<Material, Material> compatibleMaterials = new();
+    private Transform prefabCache;
 
     private Coroutine cameraShakeRoutine;
     private Camera shakeCamera;
@@ -45,6 +46,12 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         Instance = this;
         palette = Resources.Load<CombatFxPalette>("Effects/CombatFxPalette");
         particleShader = Resources.Load<Shader>("Rendering/CombatParticle");
+        var cache = new GameObject("Cached Prefabs");
+        prefabCache = cache.transform;
+        prefabCache.SetParent(transform, false);
+        cache.SetActive(false);
+        if (palette != null && particleShader != null && particleShader.isSupported)
+            StartCoroutine(WarmPrefabPool());
     }
 
     private void OnDisable()
@@ -71,10 +78,10 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         GameUI.Instance?.ClearImpactFlash();
         foreach (Transform effect in transform)
         {
+            if (effect == prefabCache) continue;
             effect.gameObject.SetActive(false);
             Destroy(effect.gameObject);
         }
-        prefabPools.Clear();
         fallbackParticlePool.Clear();
         impactAccentPool.Clear();
         attackStreakPool.Clear();
@@ -106,26 +113,26 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         string key = source.Key;
         Color color = GetImpactColor(key);
         bool heavy = lethal || damage > 1 || (source.Attacker != null && source.Attacker.IsBoss);
-        (FallbackFxStyle style, bool slash) = key switch
+        (FallbackFxStyle style, GameObject prefab, float size, bool slash) = key switch
         {
-            "Goblin" or "Orc" or "Centaur" => (FallbackFxStyle.PlayerHit, true),
-            "BriarHound" => (FallbackFxStyle.Wood, true),
-            "Slime" => (FallbackFxStyle.Water, false),
-            "Eyeball" or "ChronoOwl" => (FallbackFxStyle.SkillQ, false),
-            "ShadowHand" or "EclipseMarten" or "Doppelganger" => (FallbackFxStyle.SkillE, true),
-            "Golem" or "WallLaunch" => (FallbackFxStyle.Earth, false),
-            "Trap" => (FallbackFxStyle.Trap, false),
-            "Burn" => (FallbackFxStyle.Fire, false),
-            "StarMoth" or "Archmage" => (FallbackFxStyle.EchoImpact, false),
-            _ => (FallbackFxStyle.PlayerHit, true)
+            "Goblin" => (FallbackFxStyle.PlayerHit, palette?.hit, 0.90f, true),
+            "Orc" or "Centaur" => (FallbackFxStyle.PlayerHit, palette?.critical, 1.21f, true),
+            "BriarHound" => (FallbackFxStyle.Wood, palette?.wood, 0.81f, true),
+            "Slime" => (FallbackFxStyle.Water, palette?.water, 0.76f, false),
+            "Eyeball" or "ChronoOwl" => (FallbackFxStyle.SkillQ, palette?.arcane, 0.73f, false),
+            "ShadowHand" or "EclipseMarten" or "Doppelganger" => (FallbackFxStyle.SkillE, palette?.ritual, 0.78f, true),
+            "Golem" or "WallLaunch" => (FallbackFxStyle.Earth, palette?.earth, 1.04f, false),
+            "Burn" => (FallbackFxStyle.Fire, palette?.fire, 0.66f, false),
+            "StarMoth" => (FallbackFxStyle.EchoImpact, palette?.heal, 0.88f, false),
+            _ => (FallbackFxStyle.PlayerHit, palette?.hit, 0.91f, true)
         };
 
         if (key == "Trap")
             PlayTrap(source.Origin ?? position);
         else if (key != "Archmage")
         {
-            SpawnFallback(position, style);
-            StartCoroutine(AnimateImpactAccent(position, color, heavy ? 1.32f : 0.92f, slash));
+            if (!PlayPrefab(prefab, position, size, 1.52f)) SpawnFallback(position, style);
+            if (slash) StartCoroutine(AnimateImpactAccent(position, color, heavy ? 1.32f : 0.92f, true));
         }
         Vector2 direction = source.Origin.HasValue ? (Vector2)(position - source.Origin.Value) : Vector2.down;
         StartCameraShake(heavy ? 0.20f : 0.125f, heavy ? 0.11f : 0.056f, direction);
@@ -171,8 +178,14 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         foreach (Vector3 direction in new[] { Vector3.up, Vector3.left, Vector3.right })
             StartCoroutine(AnimateAttackStreak(pos, pos + direction * 0.66f, new Color(1f, 0.29f, 0.37f), true));
     }
-    public void PlaySkillCast(Vector3 pos, int skillIndex) =>
-        Spawn(null, pos, skillIndex == 1 ? FallbackFxStyle.SkillQ : FallbackFxStyle.SkillE);
+    public void PlaySkillCast(Vector3 pos, int skillIndex)
+    {
+        Color color = skillIndex == 1 ? new Color(0.54f, 0.89f, 1f) : new Color(0.81f, 0.59f, 1f);
+        Vector3 source = pos + Vector3.up * 0.13f;
+        for (int side = -1; side <= 1; side += 2)
+            StartCoroutine(AnimateAttackStreak(source, source + new Vector3(side * 0.28f, 0.61f, 0f),
+                color, false, 0.20f));
+    }
     public void PlayBossCharge(Vector3 pos)    => Spawn(palette?.ritual, pos, FallbackFxStyle.BossCharge, 1.6f);
     public void PlayBossImminent(Vector3 pos)  => Spawn(palette?.ritual, pos, FallbackFxStyle.BossImminent, 2.1f);
     public void PlayBossCancel(Vector3 pos)
@@ -381,13 +394,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
 
     public void PlayElementPlacement(Vector3 pos, ElementalPlayerUnit.Element element)
     {
-        (GameObject prefab, FallbackFxStyle style) = element switch
-        {
-            ElementalPlayerUnit.Element.Fire => (palette?.fire, FallbackFxStyle.Fire),
-            ElementalPlayerUnit.Element.Earth => (palette?.earth, FallbackFxStyle.Earth),
-            ElementalPlayerUnit.Element.Wood => (palette?.wood, FallbackFxStyle.Wood),
-            _ => (palette?.water, FallbackFxStyle.Water)
-        };
+        (GameObject prefab, FallbackFxStyle style) = GetElementEffect(element);
         if (!PlayPrefab(prefab, pos, 1.32f, 1.4f)) SpawnFallback(pos, style);
         StartCoroutine(AnimateElementSigil(pos, GetElementColor(element)));
     }
@@ -395,8 +402,17 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     public void PlayElementShift(Vector3 pos, ElementalPlayerUnit.Element from,
         ElementalPlayerUnit.Element to)
     {
-        StartCoroutine(AnimateElementShift(pos, GetElementColor(from), GetElementColor(to)));
+        StartCoroutine(AnimateElementShift(pos, from, to));
     }
+
+    private (GameObject prefab, FallbackFxStyle style) GetElementEffect(ElementalPlayerUnit.Element element) =>
+        element switch
+        {
+            ElementalPlayerUnit.Element.Fire => (palette?.fire, FallbackFxStyle.Fire),
+            ElementalPlayerUnit.Element.Earth => (palette?.earth, FallbackFxStyle.Earth),
+            ElementalPlayerUnit.Element.Wood => (palette?.wood, FallbackFxStyle.Wood),
+            _ => (palette?.water, FallbackFxStyle.Water)
+        };
 
     public void PlayBlackMagicLine(Vector3 from, Vector3 to, bool empowered, int lane)
     {
@@ -443,13 +459,14 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         yield return null;
     }
 
-    private IEnumerator AnimateElementShift(Vector3 pos, Color from, Color to)
+    private IEnumerator AnimateElementShift(Vector3 pos, ElementalPlayerUnit.Element from, ElementalPlayerUnit.Element to)
     {
-        StartCoroutine(AnimateImpactAccent(pos, from, 0.72f, false));
-        yield return new WaitForSeconds(0.07f);
-        StartCoroutine(AnimateImpactAccent(pos, Color.Lerp(from, to, 0.5f), 0.94f, false));
-        yield return new WaitForSeconds(0.07f);
-        StartCoroutine(AnimateImpactAccent(pos, to, 1.14f, false));
+        Color fading = GetElementColor(from);
+        for (int side = -1; side <= 1; side += 2)
+            StartCoroutine(AnimateAttackStreak(pos + new Vector3(side * 0.40f, 0.17f, 0f), pos, fading, false));
+        yield return new WaitForSecondsRealtime(0.08f);
+        var next = GetElementEffect(to);
+        if (!PlayPrefab(next.prefab, pos, 0.78f, 1.65f)) SpawnFallback(pos, next.style);
     }
 
     private IEnumerator AnimateDelayedHolySigil(Vector3 pos, float delay, bool empowered)
@@ -558,6 +575,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     {
         if (prefab == null || particleShader == null || !particleShader.isSupported) return false;
         var go = AcquirePrefabEffect(prefab);
+        go.transform.SetParent(transform, false);
         go.transform.SetPositionAndRotation(pos, prefab.transform.localRotation);
         go.transform.localScale = prefab.transform.localScale * (size * Mathf.Lerp(0.8f, 1f, CombatPresentationSettings.ParticleScale));
         go.SetActive(true);
@@ -590,7 +608,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         }
 
         if (pool.Count > 0) return pool.Dequeue();
-        GameObject instance = Instantiate(prefab, transform);
+        GameObject instance = Instantiate(prefab, prefabCache);
         instance.SetActive(false);
         foreach (var renderer in instance.GetComponentsInChildren<ParticleSystemRenderer>(true))
         {
@@ -602,6 +620,17 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             renderer.sortingOrder = 12;
         }
         return instance;
+    }
+
+    private IEnumerator WarmPrefabPool()
+    {
+        foreach (GameObject prefab in palette.Prefabs)
+        {
+            yield return null;
+            if (prefab == null || (prefabPools.TryGetValue(prefab, out var pool) && pool.Count > 0)) continue;
+            GameObject instance = AcquirePrefabEffect(prefab);
+            prefabPools[prefab].Enqueue(instance);
+        }
     }
 
     private Material CompatibleMaterial(Material original)
@@ -627,6 +656,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         foreach (var particle in instance.GetComponentsInChildren<ParticleSystem>(true))
             particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         instance.SetActive(false);
+        instance.transform.SetParent(prefabCache, false);
 
         if (!prefabPools.TryGetValue(prefab, out Queue<GameObject> pool))
         {
