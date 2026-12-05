@@ -105,7 +105,8 @@ internal sealed class ElementPicker : MonoBehaviour
         Image card = MakeImage(outer, "PickerCard", Vector2.zero, new Vector2(1050f, 352f));
         AtlasUI.Surface(card, AtlasUI.Shape.Paper, new Color(0.22f, 0.18f, 0.12f));
         page = card.gameObject.AddComponent<CanvasGroup>();
-        MakeLabel(card.transform, "Title", "원소 선택", new Vector2(0f, 131f), new Vector2(860f, 54f), 39);
+        MakeLabel(card.transform, "Title", "원소 선택", new Vector2(0f, 131f), new Vector2(860f, 54f), 39)
+            .color = UITheme.StarlightGold;
         for (int i = 0; i < choices.Length; i++)
         {
             int index = i;

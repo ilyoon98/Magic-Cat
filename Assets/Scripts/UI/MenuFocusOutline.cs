@@ -86,7 +86,7 @@ public sealed class MenuFocusOutline : MonoBehaviour, ISelectHandler, IDeselectH
         rect.offsetMin = offsetMin;
         rect.offsetMax = offsetMax;
         var image = edge.GetComponent<Image>();
-        image.color = UITheme.SpellGold;
+        image.color = UITheme.StarlightGold;
         image.raycastTarget = false;
     }
 

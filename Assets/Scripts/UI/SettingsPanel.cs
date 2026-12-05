@@ -68,7 +68,7 @@ public class SettingsPanel : MonoBehaviour
         // ── 제목 ──────────────────────────────────────────────────────────
         MakeLabel(card.transform, "Title",
             new Vector2(0f, 219f), new Vector2(720f, 66f),
-            "설정", 46, UITheme.FrostText);
+            "설정", 46, UITheme.StarlightGold);
 
         // ── 구분선 ────────────────────────────────────────────────────────
         var divider = new GameObject("Divider");
@@ -78,7 +78,7 @@ public class SettingsPanel : MonoBehaviour
         drt.anchorMax        = new Vector2(0.5f, 0.5f);
         drt.anchoredPosition = new Vector2(0f, 178f);
         drt.sizeDelta        = new Vector2(700f, 3f);
-        divider.AddComponent<Image>().color = new Color(UITheme.RuneCyan.r, UITheme.RuneCyan.g, UITheme.RuneCyan.b, 0.38f);
+        divider.AddComponent<Image>().color = new Color(UITheme.StarlightGold.r, UITheme.StarlightGold.g, UITheme.StarlightGold.b, 0.38f);
 
         // ── BGM 행 ────────────────────────────────────────────────────────
         MakeLabel(card.transform, "BGMLabel",
@@ -331,7 +331,7 @@ public class SettingsPanel : MonoBehaviour
         fillRt.anchorMax = Vector2.one;
         fillRt.sizeDelta = Vector2.zero;
         var fillImg = fillGo.AddComponent<Image>();
-        fillImg.color = UITheme.RuneCyan;
+        fillImg.color = UITheme.StarlightGold;
 
         // Handle Slide Area
         var handleArea = new GameObject("Handle Slide Area");
@@ -467,7 +467,7 @@ public class HowToPlayPanel : MonoBehaviour
         dividerRt.anchorMin = dividerRt.anchorMax = new Vector2(0.5f, 0.5f);
         dividerRt.anchoredPosition = new Vector2(0f, 292f);
         dividerRt.sizeDelta = new Vector2(1220f, 3f);
-        divider.AddComponent<Image>().color = new Color(UITheme.RuneCyan.r, UITheme.RuneCyan.g, UITheme.RuneCyan.b, 0.36f);
+        divider.AddComponent<Image>().color = new Color(UITheme.StarlightGold.r, UITheme.StarlightGold.g, UITheme.StarlightGold.b, 0.36f);
 
         var imageFrame = new GameObject("GuideImageFrame");
         imageFrame.transform.SetParent(card.transform, false);
@@ -480,7 +480,7 @@ public class HowToPlayPanel : MonoBehaviour
         BuildDiagram(imageFrame.transform);
 
         titleText = MakeText(card.transform, "GuideTitle", new Vector2(420f, 164f),
-            new Vector2(380f, 170f), "", 42, UITheme.FrostText, TextAnchor.MiddleLeft, true);
+            new Vector2(380f, 170f), "", 42, UITheme.StarlightGold, TextAnchor.MiddleLeft, true);
         bodyText = MakeText(card.transform, "GuideBody", new Vector2(420f, -76f),
             new Vector2(380f, 292f), "", 23, UITheme.MutedText, TextAnchor.UpperLeft, false);
         bodyText.lineSpacing = 1.15f;
@@ -581,8 +581,10 @@ public class HowToPlayPanel : MonoBehaviour
 
         for (int i = 0; i < tabButtons.Length; i++)
         {
-            Color accent = i == pageIndex ? UITheme.RuneCyan : new Color(0.18f, 0.27f, 0.34f);
+            bool active = i == pageIndex;
+            Color accent = active ? UITheme.StarlightGold : new Color(0.18f, 0.27f, 0.34f);
             UITheme.SetButtonAccent(tabButtons[i].GetComponent<Image>(), accent);
+            tabButtons[i].GetComponentInChildren<Text>().color = active ? UITheme.StarlightGold : UITheme.FrostText;
         }
     }
 

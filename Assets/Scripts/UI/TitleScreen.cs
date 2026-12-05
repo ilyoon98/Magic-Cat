@@ -55,7 +55,7 @@ public class TitleScreen : MonoBehaviour
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
             new Vector2(397f, 100f), new Vector2(650f, 290f),
             "MAGIC\nCATS",
-            112, UITheme.FrostText, TextAnchor.MiddleLeft);
+            112, UITheme.StarlightGold, TextAnchor.MiddleLeft);
         titleText.font = UITheme.DisplayFont;
 
         // ── 서브타이틀 ────────────────────────────────────────────────────
@@ -80,18 +80,16 @@ public class TitleScreen : MonoBehaviour
         brt.anchorMax = new Vector2(1f, 0.5f);
         brt.anchoredPosition = new Vector2(-360f, 180f);
         brt.sizeDelta = new Vector2(430f, 104f);
-        var btnImg = btnGo.AddComponent<Image>();
-        btnImg.color = new Color(0.2f, 0.5f, 0.95f);
+        btnGo.AddComponent<Image>();
         var btn = btnGo.AddComponent<Button>();
         startButton = btn;
-        UITheme.PrepareButton(btn, UITheme.RuneCyan);
-        AtlasUI.Surface(btnImg, AtlasUI.Shape.Tab, AtlasUI.Paper);
+        UITheme.PrepareButton(btn, UITheme.StarlightGold);
         btn.onClick.AddListener(OnStartClicked);
         var startLabel = MakeText(btnGo.transform, "StartLabel",
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             "게임 시작", 34, AtlasUI.Ink, TextAnchor.MiddleCenter);
-        startLabel.GetComponent<Shadow>().enabled = false;
         UITheme.FitButtonLabel(startLabel, 22, 34, 36f, 12f);
+        UITheme.ApplyPrimaryAction(btn);
 
         // ── 갤러리 버튼 ───────────────────────────────────────────────────
         var galGo = new GameObject("GalleryButton");

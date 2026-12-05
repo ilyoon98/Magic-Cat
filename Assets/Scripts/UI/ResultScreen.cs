@@ -96,7 +96,7 @@ public class ResultScreen : MonoBehaviour
         recordText = MakeText(parent, "MapRecord",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0, -108), new Vector2(720, 42),
-            "", 26, UITheme.SpellGold, TextAnchor.MiddleCenter);
+            "", 26, UITheme.StarlightGold, TextAnchor.MiddleCenter);
         recordText.raycastTarget = false;
 
         // ── 버튼 2개 ─────────────────────────────────────────────────────
@@ -121,7 +121,7 @@ public class ResultScreen : MonoBehaviour
         resultPage.alpha = 0f;
         panel.SetActive(true);
         recordText.text = DescribeMapRecord(record);
-        recordText.color = record.IsNewBest ? UITheme.SpellGold : UITheme.FrostText;
+        recordText.color = record.IsNewBest ? UITheme.StarlightGold : UITheme.FrostText;
         recordText.gameObject.SetActive(record.Turns > 0);
 
         var sm       = StageManager.Instance;
@@ -140,9 +140,9 @@ public class ResultScreen : MonoBehaviour
             case ResultType.MapClear:
                 bgImage.color   = new Color(0.08f, 0.07f, 0.045f, 0.72f);
                 mainText.text   = "전장 돌파";
-                mainText.color  = UITheme.FrostText;
+                mainText.color  = UITheme.StarlightGold;
                 subText.text    = StageManager.GetBattlefieldName(stage);
-                SetPrimaryAction("다음 전장 →", new Color(0.61f, 0.36f, 0.20f), AdvanceMap);
+                SetPrimaryAction("다음 전장 →", AdvanceMap);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.8f);
                 AudioManager.Instance?.PlaySFX(record.IsNewBest ? "SFX_MapRecord" : "SFX_MapClear");
                 break;
@@ -151,9 +151,9 @@ public class ResultScreen : MonoBehaviour
             case ResultType.StageClear:
                 bgImage.color   = new Color(0.10f, 0.08f, 0.01f, 0.92f);
                 mainText.text   = $"STAGE {stage} CLEAR!";
-                mainText.color  = new Color(1.00f, 0.88f, 0.25f);
+                mainText.color  = UITheme.StarlightGold;
                 subText.text    = "다음 스테이지가 해금됩니다";
-                SetPrimaryAction("계속하기 →", new Color(0.80f, 0.60f, 0.10f), AdvanceMap);
+                SetPrimaryAction("계속하기 →", AdvanceMap);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Clear", 0.9f);
                 AudioManager.Instance?.PlaySFX("SFX_Result_Clear");
                 break;
@@ -162,9 +162,9 @@ public class ResultScreen : MonoBehaviour
             case ResultType.AllClear:
                 bgImage.color   = new Color(0.06f, 0.02f, 0.14f, 0.93f);
                 mainText.text   = "ALL CLEAR!!";
-                mainText.color  = new Color(1.00f, 0.82f, 0.30f);
+                mainText.color  = UITheme.StarlightGold;
                 subText.text    = "모든 스테이지를 클리어했습니다!";
-                SetPrimaryAction("처음부터", new Color(0.55f, 0.15f, 0.90f), GoRestart);
+                SetPrimaryAction("처음부터", GoRestart);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_AllClear", 1.2f);
                 AudioManager.Instance?.PlaySFX("SFX_Result_AllClear");
                 break;
@@ -175,7 +175,7 @@ public class ResultScreen : MonoBehaviour
                 mainText.text   = "GAME OVER";
                 mainText.color  = new Color(1.00f, 0.28f, 0.28f);
                 subText.text    = $"Stage {stage} · {map}에서 쓰러졌습니다";
-                SetPrimaryAction("재시작", new Color(0.85f, 0.18f, 0.18f), GoRestart);
+                SetPrimaryAction("재시작", GoRestart);
                 AudioManager.Instance?.CrossfadeBGM("BGM_Result_Defeat", 1.0f);
                 AudioManager.Instance?.PlaySFX("SFX_Result_Defeat");
                 break;
@@ -193,9 +193,10 @@ public class ResultScreen : MonoBehaviour
 
     private void FocusTitleButton() => MenuFocusOutline.Select(secondaryBtn);
 
-    private void SetPrimaryAction(string label, Color color, System.Action action)
+    private void SetPrimaryAction(string label, System.Action action)
     {
-        SetBtnStyle(primaryBtn, label, color);
+        UITheme.ApplyPrimaryAction(primaryBtn);
+        primaryBtn.GetComponentInChildren<Text>().text = label;
         primaryBtn.onClick.RemoveAllListeners();
         primaryBtn.onClick.AddListener(() => ConfirmResultAction(action));
     }

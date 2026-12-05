@@ -324,7 +324,7 @@ public class SpecialSceneController : MonoBehaviour
         }
 
         bool canRetryMap = StageManager.Instance?.CanRetryCurrentMap == true;
-        SetBtn(btn1, "다시 시작", new Color(0.75f, 0.18f, 0.18f),
+        SetBtn(btn1, "다시 시작", null,
                () => StartCoroutine(RetryBattleSeq(stage, canRetryMap)));
         if (canRetryMap)
             SetBtn(stageRestartButton, "스테이지 첫 맵부터", new Color(0.42f, 0.25f, 0.32f),
@@ -421,7 +421,7 @@ public class SpecialSceneController : MonoBehaviour
             $"STAGE {stage:00} COMPLETE", "새로운 전장이 열렸습니다", $"{stage:00}");
         SetResultCaption($"스테이지 {stage} 완료");
 
-        SetBtn(btn1, $"스테이지 {stage + 1} 시작", new Color(0.78f, 0.58f, 0.10f),
+        SetBtn(btn1, $"스테이지 {stage + 1} 시작", null,
                () => StartCoroutine(LandscapeSeq(stage)));
         SetBtn(btn2, "타이틀로",   new Color(0.28f, 0.28f, 0.33f), GoTitle);
         yield return StartCoroutine(RevealResult());
@@ -438,7 +438,7 @@ public class SpecialSceneController : MonoBehaviour
             "모든 전장 정복", "세 명의 고양이 마법사가 모든 시련을 돌파했습니다", "ALL CLEAR");
         SetResultCaption("전체 클리어");
 
-        SetBtn(btn1, "스테이지 1 다시", new Color(0.50f, 0.12f, 0.88f),
+        SetBtn(btn1, "스테이지 1 다시", null,
             () => StartCoroutine(RetryBattleSeq(1, retryCurrentMap: false)));
         SetBtn(btn2, "타이틀로",  new Color(0.28f, 0.28f, 0.33f), GoTitle);
         yield return StartCoroutine(RevealResult());
@@ -730,7 +730,7 @@ public class SpecialSceneController : MonoBehaviour
         bool hasSubtitle = !string.IsNullOrEmpty(subtitle);
         ((RectTransform)defeatCaption.transform).sizeDelta = new Vector2(322f, hasSubtitle ? 86f : 58f);
         defeatSourceText.text = title;
-        defeatSourceText.color = UITheme.FrostText;
+        defeatSourceText.color = UITheme.StarlightGold;
         PositionCaptionLabel(defeatSourceText, hasSubtitle ? -74f : -51f, hasSubtitle ? -32f : -7f);
         defeatDiscoveryText.enabled = hasSubtitle;
         defeatDiscoveryText.text = subtitle ?? "";
@@ -942,10 +942,11 @@ public class SpecialSceneController : MonoBehaviour
             image.color = color;
     }
 
-    private void SetBtn(Button btn, string label, Color color, UnityEngine.Events.UnityAction action)
+    private void SetBtn(Button btn, string label, Color? accent, UnityEngine.Events.UnityAction action)
     {
         btn.onClick.RemoveAllListeners();
-        UITheme.SetButtonAccent(btn.GetComponent<Image>(), color);
+        if (accent.HasValue) UITheme.SetButtonAccent(btn.image, accent.Value);
+        else UITheme.ApplyPrimaryAction(btn);
         btn.GetComponentInChildren<Text>().text = label;
         btn.onClick.AddListener(() => ConfirmResultAction(action));
     }

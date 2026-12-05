@@ -222,7 +222,7 @@ public class GameUI : MonoBehaviour
 
         actionCountText = MakeText(panel.transform, "ActionCount",
             new Vector2(0.08f, 0.55f), new Vector2(0.68f, 0.96f),
-            Vector2.zero, Vector2.zero, "남은 행동", 29, AtlasUI.Paper, TextAnchor.MiddleLeft);
+            Vector2.zero, Vector2.zero, "남은 행동", 29, UITheme.StarlightGold, TextAnchor.MiddleLeft);
         actionCountText.font = UITheme.StrongFont;
         actionCountText.raycastTarget = false;
 
@@ -879,22 +879,23 @@ public class GameUI : MonoBehaviour
         MakeText(card.transform, "MenuTitle",
             new Vector2(0f, 0.78f), new Vector2(1f, 1f),
             Vector2.zero, Vector2.zero,
-            "게임 일시정지", 42, UITheme.FrostText, TextAnchor.MiddleCenter);
+            "게임 일시정지", 42, UITheme.StarlightGold, TextAnchor.MiddleCenter);
 
         // 구분선
         var div = new GameObject("Div"); div.transform.SetParent(card.transform, false);
         var drt = div.AddComponent<RectTransform>();
         drt.anchorMin = new Vector2(0.08f, 0.80f); drt.anchorMax = new Vector2(0.92f, 0.805f);
         drt.sizeDelta = Vector2.zero;
-        div.AddComponent<Image>().color = new Color(0.3f, 0.4f, 0.6f, 0.5f);
+        div.AddComponent<Image>().color = new Color(UITheme.StarlightGold.r, UITheme.StarlightGold.g, UITheme.StarlightGold.b, 0.5f);
 
         // ── 계속하기 버튼
         var resumeBtn = MakeButton(card.transform, "ResumeBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, 158f), new Vector2(420f, 66f),
-            new Color(0.15f, 0.55f, 0.95f));
+            UITheme.StarlightGold);
         resumeBtn.GetComponentInChildren<Text>().text = "계속하기";
         resumeBtn.GetComponentInChildren<Text>().fontSize = 29;
+        UITheme.ApplyPrimaryAction(resumeBtn);
         resumeBtn.onClick.AddListener(CloseMenu);
         resumeMenuButton = resumeBtn;
 
@@ -1252,6 +1253,7 @@ public static class UITheme
     public static readonly Color Card      = new Color(0.045f, 0.105f, 0.145f, 0.96f);
     public static readonly Color CardSoft  = new Color(0.065f, 0.13f, 0.18f, 0.88f);
     public static readonly Color RuneCyan  = new Color(0.38f, 0.85f, 0.91f, 1f);
+    public static readonly Color StarlightGold = new Color32(0xE5, 0xB8, 0x5E, 0xFF);
     public static readonly Color SpellGold = new Color(0.96f, 0.79f, 0.36f, 1f);
     public static readonly Color FrostText = new Color(0.92f, 0.97f, 0.98f, 1f);
     public static readonly Color MutedText = new Color(0.62f, 0.74f, 0.79f, 1f);
@@ -1399,6 +1401,15 @@ public static class UITheme
         colors.disabledColor = new Color(0.38f, 0.42f, 0.46f, 0.65f);
         colors.colorMultiplier = 1f;
         button.colors = colors;
+    }
+
+    internal static void ApplyPrimaryAction(Button button)
+    {
+        SetButtonAccent(button.image, StarlightGold);
+        AtlasUI.Surface(button.image, AtlasUI.Shape.Tab, StarlightGold);
+        Text label = button.GetComponentInChildren<Text>(true);
+        label.color = AtlasUI.Ink;
+        if (label.TryGetComponent<Shadow>(out var shadow)) shadow.enabled = false;
     }
 
     public static void ApplyButton(Image image, Color accent)
