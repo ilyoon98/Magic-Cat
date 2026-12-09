@@ -31,6 +31,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     private float hitStopRestoreScale = 1f;
     private static Sprite impactRingSprite;
     private static Sprite attackStreakSprite;
+    private static Sprite trapTileFlashSprite;
     private readonly Queue<GameObject> impactAccentPool = new Queue<GameObject>();
     private readonly Queue<GameObject> attackStreakPool = new Queue<GameObject>();
     private readonly Queue<GameObject> fallbackParticlePool = new Queue<GameObject>();
@@ -136,8 +137,11 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         }
         Vector2 direction = source.Origin.HasValue ? (Vector2)(position - source.Origin.Value) : Vector2.down;
         StartCameraShake(heavy ? 0.20f : 0.125f, heavy ? 0.11f : 0.056f, direction);
-        color.a = heavy ? 0.16f : 0.09f;
-        ShowImpactFlash(color, heavy ? 0.23f : 0.15f);
+        if (key != "Trap")
+        {
+            color.a = heavy ? 0.16f : 0.09f;
+            ShowImpactFlash(color, heavy ? 0.23f : 0.15f);
+        }
         if (key != "Archmage") StartHitStop(heavy ? 0.038f : 0.021f, 0.08f);
         AudioManager.Instance?.PlaySFX(string.IsNullOrEmpty(key) ? "SFX_Hit" : $"SFX_Impact_{key}");
     }
@@ -175,6 +179,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     public void PlayTrap(Vector3 pos)
     {
         Spawn(palette?.trap, pos, FallbackFxStyle.Trap, 1.38f, 1.5f);
+        StartCoroutine(AnimateTrapTileFlash(pos));
         foreach (Vector3 direction in new[] { Vector3.up, Vector3.left, Vector3.right })
             StartCoroutine(AnimateAttackStreak(pos, pos + direction * 0.66f, new Color(1f, 0.29f, 0.37f), true));
     }
@@ -277,13 +282,17 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 StartCoroutine(AnimateImpactAccent(from, GetImpactColor("Eyeball"), 0.72f, false, collapse: true));
                 break;
             case EnemyAttackVisual.ShadowClaw:
-                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.05f, 0.10f),
-                    new Color(0.76f, 0.24f, 1f, 0.92f), false, 0f));
+            {
+                Vector3 openingOffset = new Vector3(-0.05f, 0.10f, 0f);
+                Vector3 openingReach = (to - from).normalized * 0.15f;
+                StartCoroutine(AnimateAttackStreak(from + openingOffset - openingReach, to + openingOffset + openingReach,
+                    new Color(0.94f, 0.62f, 1f, 1f), false, thickness: 0.44f));
                 StartCoroutine(AnimateOffsetStreak(from, to, Vector2.zero,
                     new Color(0.30f, 0.04f, 0.48f, 0.92f), false, 0.028f));
                 StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0.05f, -0.10f),
                     new Color(0.92f, 0.60f, 1f, 0.78f), false, 0.056f));
                 break;
+            }
             case EnemyAttackVisual.StarMothPrism:
                 StartCoroutine(AnimatePrismBeam(from, to));
                 break;
@@ -697,7 +706,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 break;
             case FallbackFxStyle.Trap:
                 StartCameraShake(0.16f, 0.090f);
-                ShowImpactFlash(new Color(0.95f, 0.10f, 0.22f, 0.17f), 0.25f);
+                ShowImpactFlash(new Color(0.95f, 0.10f, 0.22f, 0.035f), 0.12f);
                 break;
             case FallbackFxStyle.BossCharge:
                 ShowImpactFlash(new Color(0.42f, 0.18f, 0.92f, 0.08f), 0.38f);
@@ -949,6 +958,58 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             yield return null;
         }
         ReleasePooledObject(go, attackStreakPool, MaxSpritePoolSize);
+    }
+
+    private IEnumerator AnimateTrapTileFlash(Vector3 position)
+    {
+        GameObject mark = attackStreakPool.Count > 0
+            ? attackStreakPool.Dequeue()
+            : CreateAttackStreakObject();
+        mark.transform.SetPositionAndRotation(position, Quaternion.identity);
+        mark.transform.localScale = Vector3.one;
+
+        var renderer = mark.GetComponent<SpriteRenderer>();
+        renderer.sprite = GetTrapTileFlashSprite();
+        renderer.sortingOrder = 8;
+        mark.SetActive(true);
+
+        const float duration = 0.24f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            float progress = elapsed / duration;
+            renderer.color = new Color(1f, 0.54f, 0.29f, 1f - progress * progress);
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        ReleasePooledObject(mark, attackStreakPool, MaxSpritePoolSize);
+    }
+
+    private static Sprite GetTrapTileFlashSprite()
+    {
+        if (trapTileFlashSprite != null) return trapTileFlashSprite;
+
+        const int size = 48;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            int horizontalInset = Mathf.Min(x, size - 1 - x);
+            int verticalInset = Mathf.Min(y, size - 1 - y);
+            int edge = Mathf.Min(horizontalInset, verticalInset);
+            int corner = horizontalInset + verticalInset;
+            if (edge < 2 || corner < 7) continue;
+
+            bool outline = edge < 4 || corner < 10;
+            pixels[y * size + x] = new Color32(255, 255, 255, outline ? (byte)245 : (byte)62);
+        }
+
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "Trap Tile Flash" };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        trapTileFlashSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return trapTileFlashSprite;
     }
 
     private GameObject CreateAttackStreakObject()

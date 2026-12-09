@@ -14,6 +14,8 @@ using UnityEngine;
 public static class UnitSpriteCache
 {
     private static Sprite _circleSprite;
+    private static Sprite _softGlowSprite;
+    private static Sprite _bottomShadeSprite;
     private static Sprite _playerTokenSprite;
     private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
 
@@ -23,6 +25,8 @@ public static class UnitSpriteCache
     private static void ResetRuntimeCache()
     {
         _circleSprite = null;
+        _softGlowSprite = null;
+        _bottomShadeSprite = null;
         _playerTokenSprite = null;
         SpriteCache.Clear();
     }
@@ -33,6 +37,24 @@ public static class UnitSpriteCache
         {
             if (_circleSprite == null) _circleSprite = CreateCircle();
             return _circleSprite;
+        }
+    }
+
+    public static Sprite SoftGlowSprite
+    {
+        get
+        {
+            if (_softGlowSprite == null) _softGlowSprite = CreateSoftGlow();
+            return _softGlowSprite;
+        }
+    }
+
+    public static Sprite BottomShadeSprite
+    {
+        get
+        {
+            if (_bottomShadeSprite == null) _bottomShadeSprite = CreateBottomShade();
+            return _bottomShadeSprite;
         }
     }
 
@@ -301,6 +323,50 @@ public static class UnitSpriteCache
         tex.Apply();
         // 원형은 ppu = size → 1 world unit 크기
         return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    private static Sprite CreateSoftGlow()
+    {
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "PortraitBacklight",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[size * size];
+        float center = (size - 1) / 2f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float dx = (x - center) / center;
+            float dy = (y - center) / center;
+            float falloff = 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+            pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, falloff));
+        }
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    private static Sprite CreateBottomShade()
+    {
+        const int height = 64;
+        var texture = new Texture2D(1, height, TextureFormat.RGBA32, false)
+        {
+            name = "DefeatButtonShade",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[height];
+        for (int y = 0; y < height; y++)
+        {
+            float falloff = 1f - y / (height - 1f);
+            pixels[y] = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, falloff));
+        }
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, 1, height), new Vector2(0.5f, 0.5f), height);
     }
 
     private static Sprite CreateHexToken()

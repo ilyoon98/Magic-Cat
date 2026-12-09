@@ -160,7 +160,7 @@ public class GalleryScreen : MonoBehaviour
         MakeText(stageSelectPanel.transform, "Title",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0, -76), new Vector2(760, 80),
-            "그림 모음", 56, UITheme.FrostText, TextAnchor.MiddleCenter);
+            "그림 모음", 56, UITheme.StarlightGold, TextAnchor.MiddleCenter);
 
         stageCoverGroup = (RectTransform)new GameObject("Covers", typeof(RectTransform)).transform;
         stageCoverGroup.SetParent(stageSelectPanel.transform, false);
@@ -321,7 +321,7 @@ public class GalleryScreen : MonoBehaviour
         detailTitle = MakeText(detailPanel.transform, "DetailTitle",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0, -65), new Vector2(800, 64),
-            "", 48, AtlasUI.Paper, TextAnchor.MiddleCenter);
+            "", 48, UITheme.StarlightGold, TextAnchor.MiddleCenter);
 
         // 상세 화면 탐색은 하단의 작은 뒤로 버튼 대신 좌측 상단에 고정한다.
         var backBtn = MakeButton(detailPanel.transform, "BackBtn",
@@ -411,9 +411,9 @@ public class GalleryScreen : MonoBehaviour
         {
             if (categoryButtons[i] == null) continue;
             AtlasUI.Surface(categoryButtons[i].image, AtlasUI.Shape.Tab,
-                i == currentCategory ? AtlasUI.Paper : new Color(0.35f, 0.29f, 0.19f));
+                i == currentCategory ? UITheme.StarlightGold : new Color(0.35f, 0.29f, 0.19f));
             var text = categoryButtons[i].GetComponentInChildren<Text>();
-            text.color = i == currentCategory ? new Color(0.23f, 0.15f, 0.09f) : new Color(1f, 0.87f, 0.63f);
+            text.color = i == currentCategory ? AtlasUI.Ink : new Color(1f, 0.87f, 0.63f);
             text.GetComponent<Shadow>().enabled = i != currentCategory;
         }
 

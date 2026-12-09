@@ -16,6 +16,7 @@ public class Tile : MonoBehaviour
     private SpriteRenderer occupantShadow;
     private SpriteRenderer occupantRing;
     private SpriteRenderer aimBrackets;
+    private SpriteRenderer teleportLandingMark;
     private readonly HashSet<(EnemyUnit Enemy, bool SpecialPattern)> dangerSources = new();
     private SpriteRenderer waveShelterRenderer;
     private Transform waveShelterRoot;
@@ -26,6 +27,9 @@ public class Tile : MonoBehaviour
     private static Sprite occupantShadowSprite;
     private static Sprite occupantRingSprite;
     private static Sprite aimBracketsSprite;
+    private static Sprite teleportLandingSprite;
+    private static readonly Color waveThreatColor = new Color(0.70f, 0.55f, 1f, 0.88f);
+    private static readonly Color waveShelterColor = new Color(0.19f, 0.78f, 0.60f, 0.25f);
     private static readonly Color wallColor   = new Color(0.38f, 0.28f, 0.16f); // 땅벽 갈색
     [SerializeField] private Color normalColor = new Color(0.8f, 0.85f, 0.9f);
     [SerializeField] private Color highlightColor = new Color(0.5f, 0.8f, 1f);
@@ -85,7 +89,11 @@ public class Tile : MonoBehaviour
         SetHighlight(HighlightType.None);
     }
 
-    public enum HighlightType { None, Move, RecommendedMove, Attack, Selected, Danger, Skill, InvalidTarget, EchoPath, DoubleHit }
+    public enum HighlightType
+    {
+        None, Move, RecommendedMove, Attack, Selected, Danger, Skill, InvalidTarget, EchoPath, DoubleHit,
+        TeleportLanding, TeleportTarget
+    }
 
     /// <summary>현재 설정된 하이라이트 타입 (마우스 호버 복원에 사용)</summary>
     public HighlightType CurrentHighlight { get; private set; } = HighlightType.None;
@@ -101,6 +109,7 @@ public class Tile : MonoBehaviour
         WaveThreatTurns = turns;
         BoardManager.Instance?.NotifyThreatMarkersChanged();
         RefreshDangerMarker();
+        if (IsTeleportHighlight(CurrentHighlight)) SetHighlight(CurrentHighlight);
     }
 
     /// <summary>현재 행동 미리보기를 유지한 채 적 공격 예고를 갱신한다.</summary>
@@ -149,7 +158,7 @@ public class Tile : MonoBehaviour
             var warning = IsDanger ? BattlePixelStyle.LoadSprite("DangerMark") : null;
             dangerMarker.sprite = warning != null ? warning : GetDangerMarkerSprite();
             dangerMarker.color = warning != null ? Color.white
-                : IsDanger ? dangerColor : new Color(0.70f, 0.55f, 1f, 0.88f);
+                : IsDanger ? dangerColor : waveThreatColor;
         }
     }
 
@@ -262,6 +271,7 @@ public class Tile : MonoBehaviour
     {
         CurrentHighlight = type;
         RefreshOccupantMarker();
+        RefreshTeleportLandingMark();
         if (spriteRenderer == null) return;
 
         // 바닥 원화는 흰색으로 유지하고 이동/공격 표시는 별도 오버레이로 표현한다.
@@ -297,6 +307,7 @@ public class Tile : MonoBehaviour
 
     private Color GetLegacyHighlightColor(HighlightType type)
     {
+        if (IsTeleportHighlight(type)) return WithAlpha(GetTeleportOverlayColor(type), 1f);
         if (type == HighlightType.None && IsDanger) return dangerColor;
         return type switch
         {
@@ -315,10 +326,11 @@ public class Tile : MonoBehaviour
 
     private Color GetHighlightOverlayColor(HighlightType type)
     {
+        if (IsTeleportHighlight(type)) return GetTeleportOverlayColor(type);
         if (type == HighlightType.None && IsDanger)
             return new Color(0.62f, 0.30f, 0.32f, 0.38f);
         if (type == HighlightType.None && IsWaveShelter)
-            return new Color(0.19f, 0.78f, 0.60f, 0.25f);
+            return waveShelterColor;
 
         return type switch
         {
@@ -333,6 +345,39 @@ public class Tile : MonoBehaviour
             HighlightType.DoubleHit => new Color(1f, 0.54f, 0.91f, 0.72f),
             _                      => Color.clear
         };
+    }
+
+    private static bool IsTeleportHighlight(HighlightType type) =>
+        type is HighlightType.TeleportLanding or HighlightType.TeleportTarget;
+
+    private Color GetTeleportOverlayColor(HighlightType type)
+    {
+        if (IsDanger) return WithAlpha(dangerColor, 0.38f);
+        if (WaveThreatTurns > 0) return WithAlpha(waveThreatColor, 0.29f);
+        if (IsWaveShelter) return waveShelterColor;
+        return WithAlpha(highlightColor, type == HighlightType.TeleportTarget ? 0.32f : 0.19f);
+    }
+
+    private void RefreshTeleportLandingMark()
+    {
+        bool visible = IsTeleportHighlight(CurrentHighlight) && !IsWall;
+        if (visible && teleportLandingMark == null)
+        {
+            if (teleportLandingSprite == null)
+                teleportLandingSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f),
+                    new Vector2(0.5f, 0.5f), 1f);
+            teleportLandingMark = AddFootSprite("TeleportLandingMark", teleportLandingSprite, 5, 0.24f, 0.055f);
+            if (highlightRenderer != null)
+                teleportLandingMark.sortingLayerID = highlightRenderer.sortingLayerID;
+        }
+        if (teleportLandingMark == null) return;
+
+        teleportLandingMark.enabled = visible;
+        if (!visible) return;
+        bool selected = CurrentHighlight == HighlightType.TeleportTarget;
+        teleportLandingMark.color = selected ? new Color(0.80f, 0.97f, 1f) : new Color(0.56f, 0.85f, 1f, 0.82f);
+        teleportLandingMark.transform.localScale = selected
+            ? new Vector3(0.32f, 0.075f, 1f) : new Vector3(0.24f, 0.055f, 1f);
     }
 
     private static Color WithAlpha(Color color, float alpha)
@@ -378,7 +423,8 @@ public class Tile : MonoBehaviour
                 : aimedOccupant ? new Color(1f, 0.83f, 0.48f, 1f) : new Color(0.91f, 0.64f, 0.50f, 0.72f);
         }
         bool recommended = CurrentHighlight == HighlightType.RecommendedMove;
-        bool aimed = recommended || CurrentHighlight == HighlightType.Selected || (OccupiedUnit is EnemyUnit &&
+        bool teleportTarget = CurrentHighlight == HighlightType.TeleportTarget;
+        bool aimed = recommended || teleportTarget || CurrentHighlight == HighlightType.Selected || (OccupiedUnit is EnemyUnit &&
             CurrentHighlight is HighlightType.Attack or HighlightType.DoubleHit);
         if (aimed && aimBrackets == null)
         {
@@ -391,7 +437,7 @@ public class Tile : MonoBehaviour
         if (aimBrackets != null)
         {
             aimBrackets.enabled = aimed;
-            if (!recommended) aimBrackets.transform.localScale = Vector3.one;
+            if (!recommended) aimBrackets.transform.localScale = Vector3.one * (teleportTarget ? 0.78f : 1f);
             if (recommended)
             {
                 aimBrackets.color = new Color(0.63f, 0.96f, 1f);
@@ -400,6 +446,7 @@ public class Tile : MonoBehaviour
             }
             aimBrackets.color = CurrentHighlight == HighlightType.DoubleHit
                 ? new Color(1f, 0.66f, 0.94f)
+                : teleportTarget ? new Color(0.80f, 0.97f, 1f)
                 : OccupiedUnit is EnemyUnit ? new Color(1f, 0.85f, 0.47f) : new Color(0.46f, 1f, 0.82f);
         }
     }

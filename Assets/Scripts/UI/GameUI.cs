@@ -75,11 +75,13 @@ public class GameUI : MonoBehaviour
     private Coroutine screenFlashRoutine;
 
     // 보드 타일 호버 정보 — 전투 화면을 가리지 않도록 커서 주변에만 잠시 표시한다.
+    private Canvas hudCanvas;
     private RectTransform canvasRect;
     private GameObject tileInfoPanel;
     private RectTransform tileInfoRect;
     private Text tileInfoTitle;
     private Text tileInfoBody;
+    private Vector2 tileInfoScreenPosition;
 
     // 인게임 메뉴 패널
     private GameObject inGameMenuPanel;
@@ -136,6 +138,7 @@ public class GameUI : MonoBehaviour
 
     public void Build(Canvas canvas)
     {
+        hudCanvas = canvas;
         canvasRect = canvas.transform as RectTransform;
         BuildScreenFlash(canvas.transform);
 
@@ -250,7 +253,7 @@ public class GameUI : MonoBehaviour
         spentActionText = BattlePixelStyle.Label(leftActionPanel, "SpentActions", Vector2.up,
             new Vector2(145f, -48f), new Vector2(212f, 45f), "", 36, BattlePixelStyle.Muted, TextAnchor.MiddleLeft);
         BattlePixelStyle.Label(leftActionPanel, "ActionCount", Vector2.up,
-            new Vector2(144f, -111f), new Vector2(210f, 57f), "남은 행동", 42, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
+            new Vector2(144f, -111f), new Vector2(210f, 57f), "남은 행동", 42, UITheme.StarlightGold, TextAnchor.MiddleLeft);
         remainingActionValue = BattlePixelStyle.Label(leftActionPanel, "RemainingActionValue", Vector2.up,
             new Vector2(333f, -135f), new Vector2(86f, 111f), "0", 87, BattlePixelStyle.Paper, TextAnchor.MiddleRight);
 
@@ -681,23 +684,63 @@ public class GameUI : MonoBehaviour
 
         tileInfoTitle.text = title;
         tileInfoBody.text = body ?? "";
-
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            canvasRect, screenPosition, null, out Vector2 localPoint);
-
-        const float gap = 24f;
-        Vector2 size = tileInfoRect.sizeDelta;
-        float halfWidth = canvasRect.rect.width * 0.5f;
-        float halfHeight = canvasRect.rect.height * 0.5f;
-        float x = localPoint.x + gap;
-        if (x + size.x > halfWidth - 18f)
-            x = localPoint.x - size.x - gap;
-        float y = Mathf.Clamp(localPoint.y - gap,
-            -halfHeight + size.y + 18f, halfHeight - 18f);
-        tileInfoRect.anchoredPosition = new Vector2(x, y);
-
+        tileInfoScreenPosition = screenPosition;
         tileInfoPanel.SetActive(true);
         tileInfoPanel.transform.SetAsLastSibling();
+        PositionTileInfo();
+    }
+
+    private void LateUpdate()
+    {
+        if (tileInfoPanel != null && tileInfoPanel.activeSelf)
+            PositionTileInfo();
+    }
+
+    private void PositionTileInfo()
+    {
+        Camera camera = hudCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : hudCanvas.worldCamera;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            canvasRect, tileInfoScreenPosition, camera, out Vector2 anchor)) return;
+
+        const float pointerGap = 24f;
+        const float edgeGap = 18f;
+        const float panelGap = 12f;
+        Vector2 size = tileInfoRect.rect.size;
+        Rect bounds = canvasRect.rect;
+        Vector2 center = bounds.center;
+        float minX = bounds.xMin + edgeGap;
+        float maxX = Mathf.Max(minX, bounds.xMax - edgeGap - size.x);
+        float maxY = bounds.yMax - edgeGap;
+        float minY = Mathf.Min(maxY, bounds.yMin + edgeGap + size.y);
+        float x = anchor.x + pointerGap;
+        if (x > maxX) x = anchor.x - pointerGap - size.x;
+        x = Mathf.Clamp(x, minX, maxX);
+        float y = Mathf.Clamp(anchor.y - pointerGap, minY, maxY);
+
+        if (bossCastPanel != null && bossCastPanel.activeSelf)
+        {
+            var bossRect = (RectTransform)bossCastPanel.transform;
+            Vector2 bossMin = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.min));
+            Vector2 bossMax = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.max));
+            var reserved = Rect.MinMaxRect(bossMin.x - panelGap, bossMin.y - panelGap,
+                bossMax.x + panelGap, bossMax.y + panelGap);
+            if (new Rect(x, y - size.y, size.x, size.y).Overlaps(reserved))
+            {
+                // 카운트다운 아래 오른쪽 여백을 써서 툴팁이 보드 쪽으로 퍼지지 않게 한다.
+                if (reserved.yMin >= minY)
+                {
+                    x = Mathf.Clamp(Mathf.Max(x, bossMax.x - size.x), minX, maxX);
+                    y = reserved.yMin;
+                }
+                else if (reserved.xMin - size.x >= minX) x = reserved.xMin - size.x;
+                else if (reserved.yMax + size.y <= maxY) y = reserved.yMax + size.y;
+                else if (reserved.xMax <= maxX) x = reserved.xMax;
+                else if (tileInfoPanel.transform.GetSiblingIndex() > bossRect.GetSiblingIndex())
+                    tileInfoPanel.transform.SetSiblingIndex(bossRect.GetSiblingIndex());
+            }
+        }
+
+        tileInfoRect.anchoredPosition = new Vector2(x, y) - center;
     }
 
     public void HideTileInfo()
@@ -879,22 +922,23 @@ public class GameUI : MonoBehaviour
         MakeText(card.transform, "MenuTitle",
             new Vector2(0f, 0.78f), new Vector2(1f, 1f),
             Vector2.zero, Vector2.zero,
-            "게임 일시정지", 42, UITheme.FrostText, TextAnchor.MiddleCenter);
+            "게임 일시정지", 42, UITheme.StarlightGold, TextAnchor.MiddleCenter);
 
         // 구분선
         var div = new GameObject("Div"); div.transform.SetParent(card.transform, false);
         var drt = div.AddComponent<RectTransform>();
         drt.anchorMin = new Vector2(0.08f, 0.80f); drt.anchorMax = new Vector2(0.92f, 0.805f);
         drt.sizeDelta = Vector2.zero;
-        div.AddComponent<Image>().color = new Color(0.3f, 0.4f, 0.6f, 0.5f);
+        div.AddComponent<Image>().color = new Color(UITheme.StarlightGold.r, UITheme.StarlightGold.g, UITheme.StarlightGold.b, 0.5f);
 
         // ── 계속하기 버튼
         var resumeBtn = MakeButton(card.transform, "ResumeBtn",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, 158f), new Vector2(420f, 66f),
-            new Color(0.15f, 0.55f, 0.95f));
+            UITheme.StarlightGold);
         resumeBtn.GetComponentInChildren<Text>().text = "계속하기";
         resumeBtn.GetComponentInChildren<Text>().fontSize = 29;
+        UITheme.ApplyPrimaryAction(resumeBtn);
         resumeBtn.onClick.AddListener(CloseMenu);
         resumeMenuButton = resumeBtn;
 
@@ -1251,6 +1295,7 @@ public static class UITheme
     public static readonly Color Card      = new Color(0.045f, 0.105f, 0.145f, 0.96f);
     public static readonly Color CardSoft  = new Color(0.065f, 0.13f, 0.18f, 0.88f);
     public static readonly Color RuneCyan  = new Color(0.38f, 0.85f, 0.91f, 1f);
+    public static readonly Color StarlightGold = new Color32(0xE5, 0xB8, 0x5E, 0xFF);
     public static readonly Color SpellGold = new Color(0.96f, 0.79f, 0.36f, 1f);
     public static readonly Color FrostText = new Color(0.92f, 0.97f, 0.98f, 1f);
     public static readonly Color MutedText = new Color(0.62f, 0.74f, 0.79f, 1f);
@@ -1398,6 +1443,15 @@ public static class UITheme
         colors.disabledColor = new Color(0.38f, 0.42f, 0.46f, 0.65f);
         colors.colorMultiplier = 1f;
         button.colors = colors;
+    }
+
+    internal static void ApplyPrimaryAction(Button button)
+    {
+        SetButtonAccent(button.image, StarlightGold);
+        AtlasUI.Surface(button.image, AtlasUI.Shape.Tab, StarlightGold);
+        Text label = button.GetComponentInChildren<Text>(true);
+        label.color = AtlasUI.Ink;
+        if (label.TryGetComponent<Shadow>(out var shadow)) shadow.enabled = false;
     }
 
     public static void ApplyButton(Image image, Color accent)

@@ -68,7 +68,7 @@ public class StageSelectScreen : MonoBehaviour
         MakeText(panel.transform, "Title",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0, -82), new Vector2(900, 92),
-            "전장 선택", 58, UITheme.FrostText, TextAnchor.MiddleCenter);
+            "전장 선택", 58, UITheme.StarlightGold, TextAnchor.MiddleCenter);
 
         // ── 스테이지 카드 3개 ─────────────────────────────────────────────
         // 125% UI 배율에서도 양쪽 카드가 잘리지 않도록 좌우 여백을 확보한다.
@@ -182,7 +182,8 @@ public class StageSelectScreen : MonoBehaviour
         // 선택 화면 전용 파생 초상화를 우선 사용한다. 원본 Portraits는 전투/기록용으로
         // 그대로 보존하며, 파생 이미지가 없는 스테이지는 기존 원본으로 안전하게 폴백한다.
         Sprite portraitSprite = (stage == 3
-                                ? Resources.Load<Sprite>("UI/StageSelect/StageSelect_Stage3A")
+                                ? Resources.Load<Sprite>("UI/StageSelect/StageSelect_Stage3B")
+                                  ?? Resources.Load<Sprite>("UI/StageSelect/StageSelect_Stage3A")
                                 : null)
                              ?? Resources.Load<Sprite>($"UI/StageSelect/StageSelect_Stage{stage}")
                              ?? Resources.Load<Sprite>($"Portraits/Stage{stage}/Stage{stage}_HP3");
@@ -220,14 +221,15 @@ public class StageSelectScreen : MonoBehaviour
         var record = MakeText(card.transform, "StageRecords",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, -167f), new Vector2(430f, 52f),
-            "", 19, UITheme.SpellGold, TextAnchor.MiddleCenter);
+            "", 19, UITheme.StarlightGold, TextAnchor.MiddleCenter);
         record.raycastTarget = false;
         stageRecords[stage - 1] = record;
 
         // ── 시작 버튼 ─────────────────────────────────────────────────────
         var startBtn = MakeButton(card.transform, "StartBtn",
             new Vector2(0.5f, 0f), new Vector2(0, 54), new Vector2(430, 94));
-        SetBtnStyle(startBtn, $"스테이지 {stage} 시작", info.color);
+        SetBtnStyle(startBtn, $"스테이지 {stage} 시작", UITheme.StarlightGold);
+        startBtn.GetComponentInChildren<Text>().color = UITheme.StarlightGold;
         startBtn.onClick.AddListener(() => StartFromStage(selectedStage));
         startBtns[stage - 1] = startBtn;
 
@@ -245,7 +247,7 @@ public class StageSelectScreen : MonoBehaviour
         badgeRt.anchoredPosition = Vector2.zero;
         badgeRt.sizeDelta = new Vector2(330, 170);
         var lockIcon = MakeImage(badge.transform, "LockIcon", new Vector2(0f, 35f), new Vector2(86f, 86f));
-        AtlasUI.Surface(lockIcon, AtlasUI.Shape.Lock, UITheme.SpellGold);
+        AtlasUI.Surface(lockIcon, AtlasUI.Shape.Lock, UITheme.StarlightGold);
         MakeText(badge.transform, "LockSub",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0, -37), new Vector2(320, 51),
