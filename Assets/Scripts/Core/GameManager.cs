@@ -132,7 +132,7 @@ public class GameManager : MonoBehaviour
     {
         if (CurrentState is GameState.Idle or GameState.MapClear or GameState.GameOver || gameOverPending) return;
 
-        // 입력과 턴 진행은 즉시 잠그되, 결과 원화는 보드 위 사망 모션이 끝난 뒤 연다.
+        // 입력과 턴 진행은 즉시 잠그고, 보드와 초상화의 패배 연출을 끝까지 보여준다.
         gameOverPending = true;
         if (CurrentState == GameState.Paused) Time.timeScale = 1f;
         CurrentState = GameState.GameOver;
@@ -173,7 +173,8 @@ public class GameManager : MonoBehaviour
     {
         float timeout = Time.unscaledTime + Unit.GetPlayerDefeatPresentationDuration(stage, killerKey) + 0.35f;
         yield return null;
-        while (player != null && player.IsPlayingDefeatPresentation && Time.unscaledTime < timeout)
+        while ((player != null && player.IsPlayingDefeatPresentation && Time.unscaledTime < timeout)
+               || PortraitPanel.Instance?.IsPlayingDefeatPortrait == true)
             yield return null;
         gameOverRoutine = null;
         gameOverPending = false;

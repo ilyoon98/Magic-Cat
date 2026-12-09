@@ -1,0 +1,229 @@
+{
+  "image": "Stage2_HP_Idle_Atlas.png",
+  "atlasWidth": 672,
+  "atlasHeight": 640,
+  "frameWidth": 112,
+  "frameHeight": 160,
+  "pivotNormalized": {
+    "x": 0.5,
+    "y": 0.09
+  },
+  "animations": [
+    {
+      "id": "HP3_Idle",
+      "hp": 3,
+      "frames": [
+        {
+          "name": "Stage2_HP3_Idle_00",
+          "x": 0,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 650
+        },
+        {
+          "name": "Stage2_HP3_Idle_01",
+          "x": 112,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 330
+        },
+        {
+          "name": "Stage2_HP3_Idle_02",
+          "x": 224,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 290
+        },
+        {
+          "name": "Stage2_HP3_Idle_03",
+          "x": 336,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 120
+        },
+        {
+          "name": "Stage2_HP3_Idle_04",
+          "x": 448,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 330
+        },
+        {
+          "name": "Stage2_HP3_Idle_05",
+          "x": 560,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 680
+        }
+      ]
+    },
+    {
+      "id": "HP2_Idle",
+      "hp": 2,
+      "frames": [
+        {
+          "name": "Stage2_HP2_Idle_00",
+          "x": 0,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 520
+        },
+        {
+          "name": "Stage2_HP2_Idle_01",
+          "x": 112,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 420
+        },
+        {
+          "name": "Stage2_HP2_Idle_02",
+          "x": 224,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 330
+        },
+        {
+          "name": "Stage2_HP2_Idle_03",
+          "x": 336,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 130
+        },
+        {
+          "name": "Stage2_HP2_Idle_04",
+          "x": 448,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 350
+        },
+        {
+          "name": "Stage2_HP2_Idle_05",
+          "x": 560,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 650
+        }
+      ]
+    },
+    {
+      "id": "HP1_Idle",
+      "hp": 1,
+      "frames": [
+        {
+          "name": "Stage2_HP1_Idle_00",
+          "x": 0,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 440
+        },
+        {
+          "name": "Stage2_HP1_Idle_01",
+          "x": 112,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 330
+        },
+        {
+          "name": "Stage2_HP1_Idle_02",
+          "x": 224,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 320
+        },
+        {
+          "name": "Stage2_HP1_Idle_03",
+          "x": 336,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 190
+        },
+        {
+          "name": "Stage2_HP1_Idle_04",
+          "x": 448,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 420
+        },
+        {
+          "name": "Stage2_HP1_Idle_05",
+          "x": 560,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 700
+        }
+      ]
+    },
+    {
+      "id": "HP0_Idle",
+      "hp": 0,
+      "frames": [
+        {
+          "name": "Stage2_HP0_Idle_00",
+          "x": 0,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 340
+        },
+        {
+          "name": "Stage2_HP0_Idle_01",
+          "x": 112,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 340
+        },
+        {
+          "name": "Stage2_HP0_Idle_02",
+          "x": 224,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 380
+        },
+        {
+          "name": "Stage2_HP0_Idle_03",
+          "x": 336,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 360
+        },
+        {
+          "name": "Stage2_HP0_Idle_04",
+          "x": 448,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 390
+        },
+        {
+          "name": "Stage2_HP0_Idle_05",
+          "x": 560,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 590
+        }
+      ]
+    }
+  ]
+}

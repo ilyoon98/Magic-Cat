@@ -469,6 +469,7 @@ public class SpecialSceneController : MonoBehaviour
             2 => "흑마법과 백마법으로 길을 여세요",
             _ => "순간이동으로 적의 사각을 노리세요",
         };
+        float viewportWidth = 1920f;
         scenicIntroCaption.SetActive(landSp != null);
         if (landSp != null)
         {
@@ -478,9 +479,17 @@ public class SpecialSceneController : MonoBehaviour
             landscapeImg.sprite = landSp;
             landscapeImg.color  = Color.white;
             float ratio = (float)landSp.texture.width / landSp.texture.height;
-            float width = 1080f * ratio;
-            if (pixelLandscape != null) width = Mathf.Max(width, 1920f);
-            landscapeRt.sizeDelta = new Vector2(width, 1080f);
+            Vector2 imageSize = new Vector2(1080f * ratio, 1080f);
+            if (pixelLandscape != null)
+            {
+                // Leave room to pan a screen-shaped image without stretching it.
+                const float panOverscan = 1.12f;
+                Rect viewport = ((RectTransform)landscapeRoot.transform).rect;
+                viewportWidth = viewport.width;
+                float width = Mathf.Max(viewport.width * panOverscan, viewport.height * ratio);
+                imageSize = new Vector2(width, width / ratio);
+            }
+            landscapeRt.sizeDelta = imageSize;
         }
         else
         {
@@ -495,9 +504,7 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(FadeIn(0.45f));
 
         // 좌→우 패닝
-        float imageW  = landscapeRt.sizeDelta.x;
-        float screenW = 1920f;
-        float maxPan  = Mathf.Max(0f, imageW - screenW);
+        float maxPan = Mathf.Max(0f, landscapeRt.sizeDelta.x - viewportWidth);
         float duration = landSp != null ? Mathf.Clamp(maxPan / 800f, 1.8f, 2.5f) : 1.8f;
 
         yield return StartCoroutine(PanLandscape(maxPan, duration));

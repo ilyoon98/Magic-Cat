@@ -45,12 +45,16 @@ public class PortraitPanel : MonoBehaviour
     private Image previousPortraitImage;
     private readonly HashSet<Sprite> cutoutPortraits = new HashSet<Sprite>();
     private Sprite defeatPortrait;
-    private StageOnePortraitIdle stageOnePortraitIdle;
+    private BattlePortraitAnimation battlePortraitAnimation;
     private int idlePortraitHp = -1;
     private float idlePortraitStartedAt;
     private float portraitFadeRemaining;
     private const float PortraitFadeDuration = 0.17f;
     private const float BacklightAlpha = 0.40f;
+
+    internal bool IsPlayingDefeatPortrait => idlePortraitHp == 0
+        && bigPortraitImage != null && bigPortraitImage.isActiveAndEnabled
+        && Time.unscaledTime - idlePortraitStartedAt < battlePortraitAnimation.GetDurationSeconds(0);
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
     private GameObject gaugeRoot;
@@ -96,7 +100,7 @@ public class PortraitPanel : MonoBehaviour
 
     private void OnDestroy()
     {
-        stageOnePortraitIdle?.Dispose();
+        battlePortraitAnimation?.Dispose();
     }
 
     private void Update()
@@ -104,7 +108,7 @@ public class PortraitPanel : MonoBehaviour
         UpdateHealthFeedback();
         if (idlePortraitHp >= 0 && bigPortraitImage != null && bigPortraitImage.gameObject.activeInHierarchy)
         {
-            Sprite frame = stageOnePortraitIdle.Sample(idlePortraitHp, Time.unscaledTime - idlePortraitStartedAt);
+            Sprite frame = battlePortraitAnimation.Sample(idlePortraitHp, Time.unscaledTime - idlePortraitStartedAt);
             if (bigPortraitImage.sprite != frame) bigPortraitImage.sprite = frame;
         }
         if (attuneSpinAt >= 0f && skillIconImgs[1] != null)
@@ -189,12 +193,14 @@ public class PortraitPanel : MonoBehaviour
         currentElementImage = MakeIcon(root.transform, "CurrentElement", new Vector2(0.87f, 0.5f), 48f);
         elementNameText = MakeTopText(root.transform, "ElementName", new Vector2(0.9f, 0f), Vector2.one,
             "", 37, BattlePixelStyle.Brass);
-        sunIcon = MakeAtlasIcon(root.transform, "WhiteMagicSun", 0.768f, 43f, AtlasUI.Shape.Sun);
-        moonIcon = MakeAtlasIcon(root.transform, "BlackMagicMoon", 0.837f, 43f, AtlasUI.Shape.Moon);
+        const float statusIconX = 0.87f;
+        const float statusIconSpacing = 0.065f;
+        sunIcon = MakeAtlasIcon(root.transform, "WhiteMagicSun", statusIconX, 43f, AtlasUI.Shape.Sun);
+        moonIcon = MakeAtlasIcon(root.transform, "BlackMagicMoon", statusIconX + statusIconSpacing, 43f, AtlasUI.Shape.Moon);
         for (int i = 0; i < chargeIcons.Length; i++)
             chargeIcons[i] = MakeAtlasIcon(root.transform, $"TeleportCharge{i + 1}",
-                0.767f + i * 0.067f, 42f, AtlasUI.Shape.Portal);
-        echoIcon = MakeAtlasIcon(root.transform, "EchoRune", 0.906f, 30f, AtlasUI.Shape.Spell);
+                statusIconX + i * statusIconSpacing, 42f, AtlasUI.Shape.Portal);
+        echoIcon = MakeAtlasIcon(root.transform, "EchoRune", statusIconX + 2f * statusIconSpacing, 30f, AtlasUI.Shape.Spell);
         echoIcon.color = new Color(0.65f, 0.83f, 1f);
     }
 
@@ -786,18 +792,16 @@ public class PortraitPanel : MonoBehaviour
         }
         int portraitIndex = Mathf.Clamp(hp, 0, currentHpSprites.Length - 1);
         Sprite specialDefeat = hp == 0 ? defeatPortrait : null;
-        if (currentStage == 1 && stageOnePortraitIdle != null)
+        if (battlePortraitAnimation != null)
         {
-            bool hadIdle = idlePortraitHp >= 0;
-            bool changedHp = idlePortraitHp != portraitIndex;
-            if (changedHp)
+            if (idlePortraitHp != portraitIndex)
             {
                 idlePortraitHp = portraitIndex;
                 idlePortraitStartedAt = Time.unscaledTime;
             }
 
-            Sprite frame = stageOnePortraitIdle.Sample(idlePortraitHp, Time.unscaledTime - idlePortraitStartedAt);
-            ApplyBigPortrait(frame, crossfade: changedHp && hadIdle);
+            Sprite frame = battlePortraitAnimation.Sample(idlePortraitHp, Time.unscaledTime - idlePortraitStartedAt);
+            ApplyBigPortrait(frame, crossfade: false);
             return;
         }
 
@@ -816,14 +820,13 @@ public class PortraitPanel : MonoBehaviour
             return;
         }
 
-        if (!crossfade && bigPortraitImage.sprite != null && bigPortraitImage.sprite.texture != sprite.texture)
+        if (!crossfade)
         {
             portraitFadeRemaining = 0f;
             previousPortraitImage.gameObject.SetActive(false);
             bigPortraitImage.color = Color.white;
         }
-
-        if (crossfade && bigPortraitImage.sprite != sprite && bigPortraitImage.gameObject.activeInHierarchy)
+        else if (bigPortraitImage.sprite != sprite && bigPortraitImage.gameObject.activeInHierarchy)
         {
             previousPortraitImage.sprite = portraitFadeRemaining > PortraitFadeDuration * 0.5f
                 ? previousPortraitImage.sprite : bigPortraitImage.sprite;
@@ -1212,10 +1215,13 @@ public class PortraitPanel : MonoBehaviour
 
     public void SetStage(int stage)
     {
-        currentStage    = stage;
         idlePortraitHp = -1;
-        if (stage == 1 && stageOnePortraitIdle == null)
-            stageOnePortraitIdle = StageOnePortraitIdle.Load();
+        if (stage != currentStage || battlePortraitAnimation == null)
+        {
+            battlePortraitAnimation?.Dispose();
+            battlePortraitAnimation = BattlePortraitAnimation.Load(stage);
+        }
+        currentStage = stage;
         lowestHpReached = 3;
         defeatPortrait = null;
         displayedHp = 0;

@@ -1,22 +1,22 @@
 using System;
 using UnityEngine;
 
-/// <summary>Loads the Stage 1 portrait atlas and samples its authored frame timings.</summary>
-internal sealed class StageOnePortraitIdle : IDisposable
+/// <summary>Loads a stage's battle portrait atlas and samples its authored frame timings.</summary>
+internal sealed class BattlePortraitAnimation : IDisposable
 {
-    private const string ResourcePath = "Portraits/Stage1/Stage1_HP_Idle_Atlas";
     private readonly Sequence[] sequences = new Sequence[4];
 
-    internal static StageOnePortraitIdle Load()
+    internal static BattlePortraitAnimation Load(int stage)
     {
-        Texture2D texture = Resources.Load<Texture2D>(ResourcePath);
-        TextAsset manifest = Resources.Load<TextAsset>(ResourcePath + "_Timing");
+        string resourcePath = $"Portraits/Stage{stage}/Stage{stage}_HP_Idle_Atlas";
+        Texture2D texture = Resources.Load<Texture2D>(resourcePath);
+        TextAsset manifest = Resources.Load<TextAsset>(resourcePath + "_Timing");
         if (texture == null || manifest == null) return null;
 
         AtlasData data = JsonUtility.FromJson<AtlasData>(manifest.text);
         if (data?.animations == null || data.animations.Length != 4) return null;
 
-        var idle = new StageOnePortraitIdle();
+        var idle = new BattlePortraitAnimation();
         foreach (AnimationData animation in data.animations)
         {
             if (animation.hp < 0 || animation.hp >= idle.sequences.Length ||
@@ -52,12 +52,17 @@ internal sealed class StageOnePortraitIdle : IDisposable
         return idle;
     }
 
+    internal float GetDurationSeconds(int hp) => sequences[hp].EndTimesMs[^1] / 1000f;
+
     internal Sprite Sample(int hp, float elapsedSeconds)
     {
         Sequence sequence = sequences[hp];
-        float timeMs = Mathf.Max(0f, elapsedSeconds) * 1000f % sequence.EndTimesMs[^1];
+        float timeMs = Mathf.Max(0f, elapsedSeconds) * 1000f;
+        // The defeat pose holds on its last frame until the result screen opens.
+        if (hp != 0) timeMs %= sequence.EndTimesMs[^1];
+
         int index = 0;
-        while (timeMs >= sequence.EndTimesMs[index])
+        while (index < sequence.Frames.Length - 1 && timeMs >= sequence.EndTimesMs[index])
             index++;
 
         return sequence.Frames[index];

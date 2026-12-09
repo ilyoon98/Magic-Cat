@@ -151,6 +151,16 @@ public static class UnitSpriteCache
         if (SpriteCache.TryGetValue(cacheKey, out Sprite cached) && cached != null)
             return cached;
 
+        if (stage is 2 or 3)
+        {
+            Sprite pixelPortrait = LoadSprite($"Units/Stage{stage}/Player_Stage{stage}_Pixel");
+            if (pixelPortrait != null)
+            {
+                SpriteCache[cacheKey] = pixelPortrait;
+                return pixelPortrait;
+            }
+        }
+
         // A안의 Stage 3 보드 이미지는 원형 메달 바깥 배경을 런타임에서 투명하게 잘라낸다.
         if (stage == 3)
         {
