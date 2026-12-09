@@ -11,12 +11,14 @@ internal sealed class SkillSlotMotion : MonoBehaviour
     private Image readyEdge;
     private readonly Image[] sparks = new Image[7];
     private RectTransform slot;
+    private float sizeFactor;
     private float goal = -1f, startFill, movingAt, gleamAt = -10f;
     private int identity;
 
     internal void Build(RectTransform root, Image progress)
     {
         slot = root;
+        sizeFactor = root.sizeDelta.x / 148f;
         ring = progress;
         gleam = AddMark("ReadyGleam", AtlasUI.Shape.Seal, 189f);
         readyEdge = AddMark("ReadyEdge", AtlasUI.Shape.Ring, 198f);
@@ -75,7 +77,7 @@ internal sealed class SkillSlotMotion : MonoBehaviour
         {
             float angle = (25f + i * 360f / sparks.Length) * Mathf.Deg2Rad;
             Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-            sparks[i].rectTransform.anchoredPosition = direction * Mathf.Lerp(62f, 131f, phase);
+            sparks[i].rectTransform.anchoredPosition = direction * (Mathf.Lerp(62f, 131f, phase) * sizeFactor);
             sparks[i].rectTransform.localScale = Vector3.one * (1f - phase * 0.50f);
             sparks[i].color = new Color(1f, 0.91f, 0.60f, falloff);
         }
@@ -95,7 +97,7 @@ internal sealed class SkillSlotMotion : MonoBehaviour
         var image = new GameObject(name).AddComponent<Image>();
         image.transform.SetParent(slot, false);
         image.rectTransform.anchorMin = image.rectTransform.anchorMax = Vector2.one * 0.5f;
-        image.rectTransform.sizeDelta = new Vector2(size, size);
+        image.rectTransform.sizeDelta = Vector2.one * (size * sizeFactor);
         image.raycastTarget = false;
         AtlasUI.Surface(image, shape, Color.clear);
         return image;

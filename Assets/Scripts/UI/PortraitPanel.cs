@@ -15,6 +15,8 @@ public class PortraitPanel : MonoBehaviour
     // ── 상단 바에 주입되는 텍스트 ─────────────────────────────────────────
     private Text stageText;
     private Text charNameText;
+    private Text elementNameText;
+    private float attuneSpinAt = -1f;
     private readonly Image[] hpHearts = new Image[3];
     private readonly Image[] heartLossGlows = new Image[3];
     private readonly Image[] lostHeartImages = new Image[3];
@@ -89,6 +91,12 @@ public class PortraitPanel : MonoBehaviour
     private void Update()
     {
         UpdateHealthFeedback();
+        if (attuneSpinAt >= 0f && skillIconImgs[1] != null)
+        {
+            float turn = Mathf.Clamp01((Time.unscaledTime - attuneSpinAt) / 0.6f);
+            skillIconImgs[1].rectTransform.localRotation = Quaternion.Euler(0f, 0f, -30f * Mathf.Floor(turn * 12f));
+            if (turn >= 1f) attuneSpinAt = -1f;
+        }
         if (currentElementImage != null && currentElementImage.enabled && elementChangedAt >= 0f)
         {
             float t = Mathf.Clamp01((Time.unscaledTime - elementChangedAt) / 0.24f);
@@ -119,7 +127,7 @@ public class PortraitPanel : MonoBehaviour
     public void Build(Transform canvasRoot, Transform topBar)
     {
         BuildBigPortrait(canvasRoot);
-        BuildBottomSkillBar(canvasRoot);
+        BuildLeftSkillBar(canvasRoot);
         BuildGaugeBar(canvasRoot);   // 흑/백 게이지 (2스테이지 전용, 초기 비표시)
         if (topBar != null) BuildTopBarInfo(topBar);
     }
@@ -132,35 +140,39 @@ public class PortraitPanel : MonoBehaviour
         root.transform.SetParent(topBar, false);
         var rrt = root.AddComponent<RectTransform>();
         rrt.anchorMin = new Vector2(0f, 0f);
-        rrt.anchorMax = new Vector2(0.42f, 1f);
+        rrt.anchorMax = new Vector2(0.52f, 1f);
         rrt.offsetMin = new Vector2(14f, 0f);
         rrt.offsetMax = Vector2.zero;
 
         // STAGE X (왼쪽 15%)
         stageText = MakeTopText(root.transform, "Stage",
-            new Vector2(0f, 0f), new Vector2(0.20f, 1f),
-            "전장 1", 25, new Color(0.65f, 0.82f, 1f));
+            new Vector2(0.025f, 0f), new Vector2(0.27f, 1f),
+            "STAGE 1", 40, BattlePixelStyle.Blue);
 
         // 구분선
-        MakeDivider(root.transform, 0.205f);
+        MakeDivider(root.transform, 0.275f);
+        BattlePixelStyle.Plate(root.transform, "StageAccent", Vector2.zero,
+            new Vector2(145f, 13f), new Vector2(200f, 6f), BattlePixelStyle.Blue);
 
         // 캐릭터 이름 (15~35%)
         charNameText = MakeTopText(root.transform, "CharName",
-            new Vector2(0.215f, 0f), new Vector2(0.44f, 1f),
-            StageManager.GetCharacterName(1), 30, Color.white);
+            new Vector2(0.295f, 0f), new Vector2(0.54f, 1f),
+            "원소마법사", 39, BattlePixelStyle.Paper);
 
         // 구분선
-        MakeDivider(root.transform, 0.445f);
+        MakeDivider(root.transform, 0.55f);
 
         // HP는 텍스트 문자열 대신 한눈에 읽히는 아이콘 플레이트로 표시한다.
+        MakeTopText(root.transform, "HealthLabel", new Vector2(0.56f, 0f), new Vector2(0.62f, 1f),
+            "HP", 33, BattlePixelStyle.Muted);
         BuildHpDisplay(root.transform);
 
-        // 구분선
-        MakeDivider(root.transform, 0.705f);
-
-        elementHalo = MakeIcon(root.transform, "ElementHalo", new Vector2(0.775f, 0.5f), 54f);
+        MakeDivider(root.transform, 0.829f);
+        elementHalo = MakeIcon(root.transform, "ElementHalo", new Vector2(0.87f, 0.5f), 44f);
         elementHalo.sprite = AtlasUI.Get(AtlasUI.Shape.Seal);
-        currentElementImage = MakeIcon(root.transform, "CurrentElement", new Vector2(0.775f, 0.5f), 42f);
+        currentElementImage = MakeIcon(root.transform, "CurrentElement", new Vector2(0.87f, 0.5f), 48f);
+        elementNameText = MakeTopText(root.transform, "ElementName", new Vector2(0.9f, 0f), Vector2.one,
+            "", 37, BattlePixelStyle.Brass);
         sunIcon = MakeAtlasIcon(root.transform, "WhiteMagicSun", 0.768f, 43f, AtlasUI.Shape.Sun);
         moonIcon = MakeAtlasIcon(root.transform, "BlackMagicMoon", 0.837f, 43f, AtlasUI.Shape.Moon);
         for (int i = 0; i < chargeIcons.Length; i++)
@@ -198,7 +210,9 @@ public class PortraitPanel : MonoBehaviour
         rt.anchorMin = new Vector2(anchorX, 0.15f);
         rt.anchorMax = new Vector2(anchorX + 0.003f, 0.85f);
         rt.offsetMin = rt.offsetMax = Vector2.zero;
-        go.AddComponent<Image>().color = new Color(0.4f, 0.5f, 0.7f, 0.45f);
+        var rule = go.AddComponent<Image>();
+        rule.color = BattlePixelStyle.Line;
+        rule.raycastTarget = false;
     }
 
     private void BuildHpDisplay(Transform parent)
@@ -206,11 +220,11 @@ public class PortraitPanel : MonoBehaviour
         var plate = new GameObject("HpStrip");
         plate.transform.SetParent(parent, false);
         var plateRt = plate.AddComponent<RectTransform>();
-        plateRt.anchorMin = new Vector2(0.455f, 0.13f);
-        plateRt.anchorMax = new Vector2(0.70f, 0.87f);
+        plateRt.anchorMin = new Vector2(0.620f, 0.13f);
+        plateRt.anchorMax = new Vector2(0.82f, 0.87f);
         plateRt.offsetMin = new Vector2(7f, 0f);
         plateRt.offsetMax = new Vector2(-7f, 0f);
-        Sprite heartSprite = MakeHealthHeart();
+        Sprite heartSprite = BattlePixelStyle.LoadSprite("Heart") ?? MakeHealthHeart();
         for (int i = 0; i < hpHearts.Length; i++)
         {
             var heartGo = new GameObject($"Heart{i + 1}");
@@ -281,115 +295,52 @@ public class PortraitPanel : MonoBehaviour
     }
 
     // ── 좌하단 스킬 바 ────────────────────────────────────────────────────
-    private void BuildBottomSkillBar(Transform canvasRoot)
+    private void BuildLeftSkillBar(Transform canvasRoot)
     {
-        var bar = new GameObject("SkillBar");
-        bar.transform.SetParent(canvasRoot, false);
-        var brt = bar.AddComponent<RectTransform>();
-        brt.anchorMin        = new Vector2(0f, 0f);
-        brt.anchorMax        = new Vector2(0f, 0f);
-        brt.pivot            = new Vector2(0f, 0f);
-        brt.anchoredPosition = new Vector2(16f, 16f);
-        brt.sizeDelta        = new Vector2(388f, 220f);
-
-        BuildSkillIconSlot(bar.transform, 0, "Q",
-            new Vector2(0f, 0f), new Vector2(0.5f, 1f));
-        BuildSkillIconSlot(bar.transform, 1, "E",
-            new Vector2(0.5f, 0f), new Vector2(1f, 1f));
+        var bar = BattlePixelStyle.Plate(canvasRoot, "SkillBar", Vector2.zero,
+            new Vector2(268.5f, 205f), new Vector2(405f, 348f), BattlePixelStyle.Panel);
+        BattlePixelStyle.NormalizePanel(bar.rectTransform);
+        BattlePixelStyle.Rule(bar.rectTransform, 0f);
+        BattlePixelStyle.Label(bar.transform, "Skills", Vector2.up, new Vector2(112f, -43f),
+            new Vector2(152f, 50f), "스킬", 39, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
+        BuildSkillIconSlot(bar.transform, 0, "Q", 77f);
+        BuildSkillIconSlot(bar.transform, 1, "E", 203f);
     }
 
-    // ── 스킬 아이콘 슬롯 빌더 ────────────────────────────────────────────
-    private void BuildSkillIconSlot(Transform parent, int idx, string key,
-                                     Vector2 anchorMin, Vector2 anchorMax)
+    private void BuildSkillIconSlot(Transform parent, int idx, string key, float top)
     {
-        var slot = new GameObject($"Skill{key}Slot");
-        slot.transform.SetParent(parent, false);
-        var srt = slot.AddComponent<RectTransform>();
-        srt.anchorMin = anchorMin; srt.anchorMax = anchorMax;
-        srt.offsetMin = new Vector2(5f, 0f); srt.offsetMax = new Vector2(-5f, 0f);
-        var plate = slot.AddComponent<Image>();
-        AtlasUI.Surface(plate, AtlasUI.Shape.Paper, AtlasUI.Charcoal);
-        plate.raycastTarget = false;
+        var slot = BattlePixelStyle.Plate(parent, $"Skill{key}Slot", new Vector2(0.5f, 1f),
+            new Vector2(0f, -top - 56f), new Vector2(375f, 112f), Color.clear);
+        BattlePixelStyle.Rule(slot.rectTransform, 0f, 0f);
+        var keyPlate = BattlePixelStyle.Plate(slot.transform, "KeyOutline", Vector2.up,
+            new Vector2(42f, -65f), new Vector2(61f, 61f), BattlePixelStyle.Line);
+        BattlePixelStyle.Plate(keyPlate.transform, "KeyFill", Vector2.one * 0.5f,
+            Vector2.zero, new Vector2(55f, 55f), BattlePixelStyle.Ink);
+        skillKeyTxts[idx] = BattlePixelStyle.Label(keyPlate.transform, "Key", Vector2.one * 0.5f,
+            Vector2.zero, new Vector2(51f, 51f), key, 34, BattlePixelStyle.Paper, TextAnchor.MiddleCenter);
 
-        var keyPlate = MakeAtlasIcon(slot.transform, "KeySeal", 0.5f, 51f, AtlasUI.Shape.Seal);
-        keyPlate.rectTransform.anchorMin = keyPlate.rectTransform.anchorMax = new Vector2(0.5f, 0.98f);
-        keyPlate.color = AtlasUI.Paper;
-        keyPlate.enabled = true;
-        var keyLbl = new GameObject($"Key{key}");
-        keyLbl.transform.SetParent(slot.transform, false);
-        var klrt = keyLbl.AddComponent<RectTransform>();
-        klrt.anchorMin = new Vector2(0f, 0.86f); klrt.anchorMax = new Vector2(1f, 1.10f);
-        klrt.offsetMin = klrt.offsetMax = Vector2.zero;
-        var kTxt = keyLbl.AddComponent<Text>();
-        kTxt.text = key; kTxt.fontSize = 29; kTxt.color = AtlasUI.Ink;
-        kTxt.alignment = TextAnchor.MiddleCenter;
-        kTxt.font = UITheme.BodyFont;
-        UITheme.StyleText(kTxt, true);
-        kTxt.GetComponent<Shadow>().enabled = false;
-        skillKeyTxts[idx] = kTxt;
-
-        // 큰 스킬 문양. 중복 카드/금색 프레임 없이 아이콘 자체를 주인공으로 둔다.
-        var iconRoot = new GameObject($"IconRoot{idx}");
-        iconRoot.transform.SetParent(slot.transform, false);
-        var irrt = iconRoot.AddComponent<RectTransform>();
-        irrt.anchorMin        = new Vector2(0.5f, 0.55f);
-        irrt.anchorMax        = new Vector2(0.5f, 0.55f);
-        irrt.pivot            = new Vector2(0.5f, 0.5f);
-        irrt.anchoredPosition = Vector2.zero;
-        irrt.sizeDelta        = new Vector2(148f, 148f);
-        var medallion = MakeAtlasIcon(iconRoot.transform, "Medallion", 0.5f, 164f, AtlasUI.Shape.Seal);
-        medallion.color = idx == 0 ? new Color(0.35f, 0.27f, 0.14f) : new Color(0.19f, 0.31f, 0.24f);
-        medallion.enabled = true;
-        var track = MakeAtlasIcon(iconRoot.transform, "CooldownTrack", 0.5f, 148f, AtlasUI.Shape.Ring);
-        track.color = new Color(0.11f, 0.095f, 0.078f);
-        track.enabled = true;
-
-        // 쿨타임 상태 원만 낮은 명도로 남긴다.
-        var ringGo = new GameObject("Ring");
-        ringGo.transform.SetParent(iconRoot.transform, false);
-        var rrt = ringGo.AddComponent<RectTransform>();
-        rrt.anchorMin = Vector2.zero; rrt.anchorMax = Vector2.one;
-        rrt.offsetMin = rrt.offsetMax = Vector2.zero;
-        var ring = ringGo.AddComponent<Image>();
-        ring.sprite     = AtlasUI.Get(AtlasUI.Shape.Ring);
-        ring.raycastTarget = false;
-        ring.color      = SkillRingColors[idx];
-        ring.type       = Image.Type.Filled;
+        var root = new GameObject($"IconRoot{idx}", typeof(RectTransform)).GetComponent<RectTransform>();
+        root.SetParent(slot.transform, false);
+        root.anchorMin = root.anchorMax = Vector2.up;
+        root.anchoredPosition = new Vector2(124f, -64f);
+        root.sizeDelta = new Vector2(78f, 78f);
+        var ring = BattlePixelStyle.Plate(root, "CooldownRing", Vector2.one * 0.5f,
+            Vector2.zero, new Vector2(78f, 78f), BattlePixelStyle.Line);
+        ring.sprite = AtlasUI.Get(AtlasUI.Shape.Ring);
+        ring.type = Image.Type.Filled;
         ring.fillMethod = Image.FillMethod.Radial360;
         ring.fillOrigin = (int)Image.Origin360.Top;
-        ring.fillAmount = 1f;
         skillFillRings[idx] = ring;
+        var icon = BattlePixelStyle.Plate(root, "Icon", Vector2.one * 0.5f,
+            Vector2.zero, new Vector2(75f, 75f), Color.white);
+        icon.preserveAspect = true;
+        skillIconImgs[idx] = icon;
+        skillMotion[idx] = root.gameObject.AddComponent<SkillSlotMotion>();
+        skillMotion[idx].Build(root, ring);
 
-        // 스킬 아이콘 이미지 (강화시 스프라이트 교체로 표현)
-        var iconGo = new GameObject("Icon");
-        iconGo.transform.SetParent(iconRoot.transform, false);
-        var irt = iconGo.AddComponent<RectTransform>();
-        irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
-        irt.pivot     = new Vector2(0.5f, 0.5f);
-        irt.sizeDelta = new Vector2(112f, 112f);
-        var iconImg = iconGo.AddComponent<Image>();
-        iconImg.preserveAspect = true;
-        iconImg.color = Color.white;
-        skillIconImgs[idx] = iconImg;
-        skillMotion[idx] = iconRoot.AddComponent<SkillSlotMotion>();
-        skillMotion[idx].Build(irrt, ring);
-
-        // 스킬 이름과 준비 상태
-        var nameGo = new GameObject($"SkillName{idx}");
-        nameGo.transform.SetParent(slot.transform, false);
-        var nrt = nameGo.AddComponent<RectTransform>();
-        nrt.anchorMin = new Vector2(0f, 0.00f); nrt.anchorMax = new Vector2(1f, 0.27f);
-        nrt.offsetMin = new Vector2(8f, 0f); nrt.offsetMax = new Vector2(-8f, 0f);
-        var nameTxt = nameGo.AddComponent<Text>();
-        nameTxt.text      = "---";
-        nameTxt.fontSize  = 27;
-        nameTxt.color     = AtlasUI.Paper;
-        nameTxt.alignment = TextAnchor.MiddleCenter;
-        nameTxt.font      = UITheme.BodyFont;
-        nameTxt.supportRichText = true;
-        UITheme.StyleText(nameTxt, true);
-        skillNameTxts[idx] = nameTxt;
-
+        skillNameTxts[idx] = BattlePixelStyle.Label(slot.transform, "SkillName", Vector2.up,
+            new Vector2(277f, -62f), new Vector2(206f, 106f), "---", 36, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
+        skillNameTxts[idx].supportRichText = true;
     }
 
     // ── 흑/백 슬라이더 게이지 바 (2스테이지 전용) ──────────────────────
@@ -777,7 +728,7 @@ public class PortraitPanel : MonoBehaviour
         {
             // 기본 아이콘
             string path = $"SkillIcons/Stage{stage}/Stage{stage}_{keys[i]}";
-            Sprite sp = LoadSprite(path);
+            Sprite sp = stage == 1 ? BattlePixelStyle.LoadSprite("Element" + keys[i]) ?? LoadSprite(path) : LoadSprite(path);
             skillIconBaseSprites[i] = sp;
             if (skillIconImgs[i] != null)
             {
@@ -945,11 +896,11 @@ public class PortraitPanel : MonoBehaviour
         if (player == null) return;
 
         if (stageText != null)
-            stageText.text = $"전장 {currentStage}";
+            stageText.text = $"STAGE {currentStage}";
 
         displayedHp = player.currentHp;
         Color filledHeart = displayedHp <= 1 ? new Color(1f, 0.36f, 0.40f)
-            : displayedHp == 2 ? new Color(1f, 0.76f, 0.37f) : new Color(0.47f, 0.99f, 0.74f);
+            : displayedHp == 2 ? new Color(1f, 0.76f, 0.37f) : (Color)BattlePixelStyle.Ready;
         for (int i = 0; i < hpHearts.Length; i++)
         {
             if (hpHearts[i] == null) continue;
@@ -1046,7 +997,7 @@ public class PortraitPanel : MonoBehaviour
         if (currentElementImage == null) return;
         if (player == null)
         {
-            currentElementImage.enabled = elementHalo.enabled = false;
+            currentElementImage.enabled = elementHalo.enabled = elementNameText.enabled = false;
             elementChangedAt = -1f;
             currentElementImage.rectTransform.localScale = Vector3.one;
             return;
@@ -1054,7 +1005,18 @@ public class PortraitPanel : MonoBehaviour
 
         Sprite current = LoadSprite($"FloorObjects/Shared/Element_{player.CurrentElement}");
         if (currentElementImage.enabled && currentElementImage.sprite != current)
+        {
             elementChangedAt = Time.unscaledTime;
+            if (CombatPresentationSettings.Density > 0) attuneSpinAt = elementChangedAt;
+        }
+        elementNameText.enabled = true;
+        elementNameText.text = player.CurrentElement switch
+        {
+            ElementalPlayerUnit.Element.Fire => "불",
+            ElementalPlayerUnit.Element.Earth => "땅",
+            ElementalPlayerUnit.Element.Wood => "나무",
+            _ => "물"
+        };
         currentElementImage.sprite = current;
         currentElementImage.enabled = current != null;
         Color color = player.CurrentElement switch
@@ -1114,10 +1076,14 @@ public class PortraitPanel : MonoBehaviour
             return;
         }
 
+        bool inPlayerTurn = player.IsAlive && !GameManager.IsResolvingVictory
+            && GameManager.Instance?.CurrentState == GameManager.GameState.PlayerTurn;
+        bool hasAction = player.CanUseActionForSkill(skill);
         // 충전형 스킬 (Skill_Teleport)
         if (skill is Skill_Teleport tp)
         {
             float fill = tp.maxCharges > 0 ? (float)tp.Charges / tp.maxCharges : 1f;
+            if (skillFillRings[idx] != null) skillFillRings[idx].enabled = fill < 1f;
             if (skillFillRings[idx] != null)
             {
                 skillFillRings[idx].color = tp.Charges > 0
@@ -1129,7 +1095,7 @@ public class PortraitPanel : MonoBehaviour
                     ? skill.skillName
                     : $"{skill.skillName}\n충전 중";
             SetSkillAvailabilityVisual(idx,
-                tp.Charges > 0 && player.CanUseActionForSkill(tp));
+                inPlayerTurn && tp.Charges > 0 && hasAction);
             return;
         }
 
@@ -1140,21 +1106,25 @@ public class PortraitPanel : MonoBehaviour
 
         if (skillFillRings[idx] != null)
         {
-            skillFillRings[idx].color = cd <= 0 ? SkillRingColors[idx]
-                : Color.Lerp(SkillRingColors[idx], AtlasUI.Paper, 0.42f);
+            skillFillRings[idx].enabled = cd > 0;
+            skillFillRings[idx].color = BattlePixelStyle.Line;
         }
         int identity = skill is Skill_ElementPlace && player is ElementalPlayerUnit elemental
             ? (int)elemental.CurrentElement + 1 : 0;
-        skillMotion[idx]?.SetProgress(fillAmt, identity, cd == 0);
+        bool usable = inPlayerTurn && cd <= 0 && hasAction;
+        skillMotion[idx]?.SetProgress(fillAmt, identity, usable);
 
         if (skillNameTxts[idx] != null)
         {
-            skillNameTxts[idx].text = cd <= 0
-                ? skill.skillName
-                : $"{skill.skillName}\n<color=#F1BF7A>{cd}턴</color>";
+            string displayName = skill is Skill_ElementChange ? "원소변경"
+                : skill is Skill_ElementPlace ? "원소포설" : skill.skillName;
+            skillNameTxts[idx].text = inPlayerTurn && player.HasActedThisTurn && !skill.IsFree
+                ? $"{displayName}\n<color=#A1ABB1>행동 부족</color>"
+                : cd > 0 ? $"{displayName}\n<color=#F1BF7A>{cd}턴</color>"
+                : usable ? $"{displayName}\n<color=#B0DBAA>▪ 준비됨</color>"
+                : displayName;
         }
-        SetSkillAvailabilityVisual(idx,
-            cd <= 0 && player.CanUseActionForSkill(skill));
+        SetSkillAvailabilityVisual(idx, usable);
     }
 
     private void SetSkillAvailabilityVisual(int idx, bool usable)
@@ -1165,7 +1135,7 @@ public class PortraitPanel : MonoBehaviour
         if (skillIconImgs[idx] != null) skillIconImgs[idx].color = iconTint;
 
         if (skillKeyTxts[idx] != null)
-            skillKeyTxts[idx].color = usable ? AtlasUI.Ink : new Color(0.50f, 0.42f, 0.32f);
+            skillKeyTxts[idx].color = usable ? BattlePixelStyle.Paper : BattlePixelStyle.Muted;
     }
 
     public void SetStage(int stage)
@@ -1176,8 +1146,11 @@ public class PortraitPanel : MonoBehaviour
         displayedHp = 0;
         foreach (var motion in skillMotion) motion?.ResetProgress();
         for (int i = 0; i < hpHearts.Length; i++) ResetLostHeart(i);
-        if (stageText != null) stageText.text = $"전장 {stage}";
-        if (charNameText != null) charNameText.text = StageManager.GetCharacterName(stage);
+        if (stageText != null) stageText.text = $"STAGE {stage}";
+        if (charNameText != null)
+            charNameText.text = stage switch { 1 => "원소마법사", 2 => "흑백마법사", _ => "비전마법사" };
+        attuneSpinAt = -1f;
+        if (skillIconImgs[1] != null) skillIconImgs[1].rectTransform.localRotation = Quaternion.identity;
         LoadPortraitsForStage(stage);
         LoadSkillIcons(stage);
         if (bigPortraitRect != null)
@@ -1231,6 +1204,7 @@ public class PortraitPanel : MonoBehaviour
         txt.resizeTextMinSize = 17;
         txt.resizeTextMaxSize = fontSize;
         UITheme.StyleText(txt);
+        BattlePixelStyle.UsePixelText(txt);
         return txt;
     }
 

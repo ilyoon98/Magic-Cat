@@ -21,7 +21,10 @@ public class GameUI : MonoBehaviour
     private Text   actionSkillText;
     private Button endTurnButton;
     private Text endTurnLabel;
-    private Text   actionCountText;
+    private RectTransform leftActionPanel;
+    private Text remainingActionValue;
+    private Text spentActionText;
+    private float remainingActionPop;
     internal enum ActionAim { None, Attack, Skill }
     private ActionAim actionAim;
     private readonly Image[] actionIcons = new Image[3];
@@ -139,8 +142,10 @@ public class GameUI : MonoBehaviour
         // ━━━ 상단 바: 전체 너비. PortraitPanel이 좌측 42%를 채움 ━━━━━━━━━━
         var topPanel = MakePanel(canvas.transform, "TopPanel",
             new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(0f, -48f), new Vector2(0f, 96f),
-            new Color(0f, 0f, 0f, 0.62f));
+            new Vector2(0f, -56.25f), new Vector2(0f, 112.5f),
+            BattlePixelStyle.Ink);
+        topPanel.raycastTarget = false;
+        BattlePixelStyle.Rule(topPanel.rectTransform, 109.5f, 0f);
 
         // ━━━ 캐릭터 정보 패널 (사이드바 없음 — 상단 바 + 우측 초상화 + 좌하단 스킬 바) ━━━━━━━━━━
         var portraitPanelGo = new GameObject("PortraitPanel");
@@ -152,25 +157,34 @@ public class GameUI : MonoBehaviour
         turnDisplay.Build(topPanel.transform, canvasRect);
 
         BuildActionPanel(canvas.transform);
+        BuildRemainingActionPanel(canvas.transform);
 
         // ━━━ 좌측 하단: 턴 종료 버튼 (SkillBar 위) ━━━━━━━━━━━━━━━━━━━━━━━━━
-        endTurnButton = MakeButton(canvas.transform, "EndTurnBtn",
-            new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(150f, 309f), new Vector2(254f, 98f),
-            new Color(0.2f, 0.5f, 0.95f));
+        endTurnButton = MakeButton(leftActionPanel, "EndTurnBtn",
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 62f), new Vector2(339f, 75f), BattlePixelStyle.Selected);
+        endTurnButton.image.sprite = null;
+        endTurnButton.image.type = Image.Type.Simple;
         endTurnLabel = endTurnButton.GetComponentInChildren<Text>();
         SetEndTurnInput(false);
-        endTurnLabel.fontSize = 28;
+        endTurnLabel.fontSize = 39;
+        endTurnLabel.color = BattlePixelStyle.Paper;
+        BattlePixelStyle.UsePixelText(endTurnLabel);
         endTurnButton.navigation = new Navigation { mode = Navigation.Mode.None };
         endTurnButton.onClick.AddListener(() => TurnManager.Instance?.SkipTurn());
 
         // ━━━ 우상단: 메뉴 버튼 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         var menuBtn = MakeButton(canvas.transform, "MenuBtn",
             new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-118f, -48f), new Vector2(216f, 82f),
-            new Color(0.22f, 0.22f, 0.28f));
-        menuBtn.GetComponentInChildren<Text>().text = "≡ 메뉴";
-        menuBtn.GetComponentInChildren<Text>().fontSize = 31;
+            new Vector2(-153f, -63f), new Vector2(201f, 75f), BattlePixelStyle.Selected);
+        BattlePixelStyle.NormalizePanel(menuBtn.image.rectTransform);
+        menuBtn.image.sprite = null;
+        menuBtn.image.type = Image.Type.Simple;
+        var menuLabel = menuBtn.GetComponentInChildren<Text>();
+        menuLabel.text = "≡ 메뉴";
+        menuLabel.fontSize = 39;
+        menuLabel.color = BattlePixelStyle.Paper;
+        BattlePixelStyle.UsePixelText(menuLabel);
         menuBtn.navigation = new Navigation { mode = Navigation.Mode.None };
         menuBtn.onClick.AddListener(OpenMenu);
 
@@ -200,64 +214,73 @@ public class GameUI : MonoBehaviour
 
         // ━━━ 인게임 메뉴 패널 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         BuildInGameMenu(canvas.transform);
+        enemyTrackerPanel.transform.SetParent(inGameMenuPanel.transform, false);
         ElementPicker.Build(canvas.transform);
     }
 
     internal void SetEndTurnInput(bool gamepad)
     {
         if (endTurnLabel != null)
-            endTurnLabel.text = gamepad ? "턴 넘기기\n패드 왼쪽 버튼" : "턴 넘기기\nSpace";
+            endTurnLabel.text = gamepad ? "턴 종료   [패드]" : "턴 종료   [Space]";
     }
 
     private void BuildActionPanel(Transform canvasRoot)
     {
         var panel = MakePanel(canvasRoot, "ActionPanel",
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 66f), new Vector2(536f, 120f), AtlasUI.Charcoal);
+            new Vector2(0f, 45f), new Vector2(798f, 69f), BattlePixelStyle.Panel);
+        BattlePixelStyle.NormalizePanel(panel.rectTransform);
         panel.raycastTarget = false;
-        AtlasUI.Surface(panel, AtlasUI.Shape.Paper, AtlasUI.Charcoal);
-
-        actionCountText = MakeText(panel.transform, "ActionCount",
-            new Vector2(0.08f, 0.55f), new Vector2(0.68f, 0.96f),
-            Vector2.zero, Vector2.zero, "남은 행동", 29, AtlasUI.Paper, TextAnchor.MiddleLeft);
-        actionCountText.font = UITheme.StrongFont;
-        actionCountText.raycastTarget = false;
-
-        for (int i = 0; i < actionPips.Length; i++)
-        {
-            var frame = MakePanel(panel.transform, $"ActionSlot{i + 1}",
-                new Vector2(1f, 0.735f), new Vector2(1f, 0.735f),
-                new Vector2(-136f + i * 66f, 0f), new Vector2(56f, 44f), AtlasUI.Paper);
-            frame.raycastTarget = false;
-            AtlasUI.Surface(frame, AtlasUI.Shape.Seal, new Color(0.52f, 0.41f, 0.25f));
-            var pip = MakePanel(frame.transform, "Fill", Vector2.one * 0.5f, Vector2.one * 0.5f,
-                Vector2.zero, new Vector2(45f, 34f), AtlasUI.Ink);
-            AtlasUI.Surface(pip, AtlasUI.Shape.Seal, AtlasUI.Ink);
-            pip.raycastTarget = false;
-            actionPips[i] = pip;
-        }
-
-        var divider = MakePanel(panel.transform, "ActionDivider",
-            new Vector2(0.06f, 0.49f), new Vector2(0.94f, 0.49f),
-            Vector2.zero, new Vector2(0f, 2f), new Color(0.85f, 0.73f, 0.54f, 0.28f));
-        divider.raycastTarget = false;
+        BattlePixelStyle.Rule(panel.rectTransform, 0f);
 
         actionMoveText = BuildActionLabel(panel.transform, "MoveText", 0, "이동", AtlasUI.Shape.Move);
         actionAttackText = BuildActionLabel(panel.transform, "AtkText", 1, "공격", AtlasUI.Shape.Attack);
         actionSkillText = BuildActionLabel(panel.transform, "SkillText", 2, "스킬", AtlasUI.Shape.Spell);
     }
 
+    private void BuildRemainingActionPanel(Transform canvasRoot)
+    {
+        var plate = BattlePixelStyle.Plate(canvasRoot, "RemainingActions", Vector2.zero,
+            new Vector2(268.5f, 574.5f), new Vector2(405f, 363f), BattlePixelStyle.Panel);
+        leftActionPanel = plate.rectTransform;
+        BattlePixelStyle.NormalizePanel(leftActionPanel);
+        BattlePixelStyle.Rule(leftActionPanel, 0f);
+        BattlePixelStyle.Rule(leftActionPanel, 230f, 36f);
+
+        spentActionText = BattlePixelStyle.Label(leftActionPanel, "SpentActions", Vector2.up,
+            new Vector2(145f, -48f), new Vector2(212f, 45f), "", 36, BattlePixelStyle.Muted, TextAnchor.MiddleLeft);
+        BattlePixelStyle.Label(leftActionPanel, "ActionCount", Vector2.up,
+            new Vector2(144f, -111f), new Vector2(210f, 57f), "남은 행동", 42, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
+        remainingActionValue = BattlePixelStyle.Label(leftActionPanel, "RemainingActionValue", Vector2.up,
+            new Vector2(333f, -135f), new Vector2(86f, 111f), "0", 87, BattlePixelStyle.Paper, TextAnchor.MiddleRight);
+
+        for (int i = 0; i < actionPips.Length; i++)
+        {
+            var slot = BattlePixelStyle.Plate(leftActionPanel, $"ActionSlot{i + 1}", Vector2.up,
+                new Vector2(69f + i * 63f, -180f), new Vector2(32f, 32f), BattlePixelStyle.Muted);
+            slot.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            actionPips[i] = BattlePixelStyle.Plate(slot.transform, "Fill", Vector2.one * 0.5f,
+                Vector2.zero, new Vector2(22f, 22f), BattlePixelStyle.Panel);
+        }
+    }
+
     private Text BuildActionLabel(Transform parent, string name, int column, string label, AtlasUI.Shape glyph)
     {
-        Vector2 origin = new Vector2((column + 0.5f) / 3f, 0.25f);
-        var icon = MakePanel(parent, name + "Glyph", origin, origin,
-            new Vector2(-46f, 0f), new Vector2(34f, 34f), AtlasUI.Paper);
+        int position = column == 0 ? 1 : column == 1 ? 0 : 2;
+        Vector2 left = new Vector2(position / 3f, 0.5f);
+        Vector2 right = new Vector2((position + 1f) / 3f, 0.5f);
+        var icon = MakePanel(parent, name + "Glyph", left, left,
+            new Vector2(53f, 0f), new Vector2(34f, 34f), AtlasUI.Paper);
         AtlasUI.Surface(icon, glyph, AtlasUI.Paper);
         icon.raycastTarget = false;
         actionIcons[column] = icon;
-        var text = MakeText(parent, name,
-            origin, origin, new Vector2(12f, 0f), new Vector2(92f, 46f), label, 22, AtlasUI.Paper, TextAnchor.MiddleCenter);
+
+        var text = MakeText(parent, name, left, right, Vector2.zero, Vector2.zero,
+            label, 33, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
+        text.rectTransform.offsetMin = new Vector2(88f, -23.5f);
+        text.rectTransform.offsetMax = new Vector2(-16f, 23.5f);
         text.raycastTarget = false;
+        BattlePixelStyle.UsePixelText(text);
         return text;
     }
 
@@ -274,15 +297,20 @@ public class GameUI : MonoBehaviour
         bool active = player != null && player.IsAlive && displayedRemainingActions > 0;
         SetActionState(0, actionMoveText, "이동", player?.HasMovedThisTurn == true, active && player.CanMove, false);
         SetActionState(1, actionAttackText, "공격", player?.HasAttackedThisTurn == true, active && player.CanAttack, actionAim == ActionAim.Attack);
-        SetActionState(2, actionSkillText, "스킬", player?.HasUsedSkillThisTurn == true, active && player.CanUseSkill, actionAim == ActionAim.Skill);
+        bool freeElementSelection = displayedRemainingActions == 0 && player != null && player.IsAlive
+            && GameManager.Instance?.CurrentState == GameManager.GameState.PlayerTurn && !GameManager.IsResolvingVictory
+            && player.GetSkill(2) is Skill_ElementChange elementChange && elementChange.CanUse();
+        SetActionState(2, actionSkillText, "스킬", player?.HasUsedSkillThisTurn == true && !freeElementSelection,
+            (active && player.CanUseSkill) || freeElementSelection, actionAim == ActionAim.Skill);
     }
 
     private void SetActionState(int index, Text label, string action, bool spent, bool available, bool aiming)
     {
         if (label == null) return;
         label.text = spent ? $"{action} 완료" : action;
-        label.color = spent ? new Color(0.61f, 0.86f, 0.73f) : aiming ? UITheme.SpellGold
-            : available ? new Color(0.96f, 0.85f, 0.63f) : new Color(0.49f, 0.43f, 0.35f);
+        label.color = spent && displayedRemainingActions > 0 ? BattlePixelStyle.Ready
+            : (aiming || index == 0) && available ? BattlePixelStyle.Blue
+            : available ? BattlePixelStyle.Paper : BattlePixelStyle.Muted;
         AtlasUI.Surface(actionIcons[index], spent ? AtlasUI.Shape.Check : actionShapes[index], label.color);
     }
 
@@ -321,6 +349,14 @@ public class GameUI : MonoBehaviour
         bool playerChanged = actionPanelPlayer != player;
         actionPanelPlayer = player;
         displayedRemainingActions = remaining;
+        if (remainingActionValue != null)
+        {
+            remainingActionValue.text = remaining.ToString();
+            spentActionText.text = player != null ? $"행동 {player.ActionsUsed} / {actionPips.Length}" : "";
+            if (playerChanged || !canAct) remainingActionPop = 0f;
+            else if (previousRemaining > remaining && CombatPresentationSettings.Density > 0)
+                remainingActionPop = 1f;
+        }
 
         for (int i = 0; i < actionPips.Length; i++)
         {
@@ -335,6 +371,13 @@ public class GameUI : MonoBehaviour
 
     private void AnimateActionPips()
     {
+        if (remainingActionValue != null && (remainingActionPop > 0f || remainingActionValue.rectTransform.localScale != Vector3.one))
+        {
+            float popScale = 1f + 0.12f * remainingActionPop * CombatPresentationSettings.MotionScale;
+            remainingActionValue.rectTransform.localScale = Vector3.one * popScale;
+            remainingActionPop = Mathf.MoveTowards(remainingActionPop, 0f, Time.unscaledDeltaTime / 0.12f);
+        }
+
         for (int i = 0; i < actionPipFeedback.Length; i++)
         {
             if (actionPipFeedback[i] <= 0f) continue;
@@ -348,8 +391,8 @@ public class GameUI : MonoBehaviour
         var pip = actionPips[index];
         bool available = index < displayedRemainingActions;
         float feedback = actionPipFeedback[index];
-        Color restColor = available ? UITheme.SpellGold : AtlasUI.Ink;
-        Color flashColor = available ? UITheme.FrostText : UITheme.SpellGold;
+        Color restColor = available ? BattlePixelStyle.Blue : BattlePixelStyle.Panel;
+        Color flashColor = available ? BattlePixelStyle.Paper : BattlePixelStyle.Muted;
         pip.color = Color.Lerp(restColor, flashColor, feedback * 0.72f);
         float scaleY = 1f + (available ? 0.24f : -0.24f) * feedback * CombatPresentationSettings.MotionScale;
         pip.rectTransform.localScale = new Vector3(1f, scaleY, 1f);
@@ -999,10 +1042,9 @@ public class GameUI : MonoBehaviour
         RefreshActionSymbols();
 
         endTurnButton.interactable = canAct;
-        endTurnLabel.color = OpeningPracticeCell.HasValue ? UITheme.MutedText : UITheme.FrostText;
+        endTurnLabel.color = !canAct ? BattlePixelStyle.Muted : BattlePixelStyle.Paper;
 
-        AtlasUI.Surface(endTurnButton.image, AtlasUI.Shape.Tab, !canAct ? AtlasUI.Ink
-            : remaining == 1 ? new Color(0.46f, 0.31f, 0.17f) : AtlasUI.Charcoal);
+        endTurnButton.image.color = !canAct ? BattlePixelStyle.Ink : BattlePixelStyle.Selected;
 
         endTurnButton.GetComponent<UIButtonFeedback>()?.SetAttention(
             canAct && remaining == 0);

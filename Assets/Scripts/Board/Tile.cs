@@ -20,10 +20,7 @@ public class Tile : MonoBehaviour
     private SpriteRenderer waveShelterRenderer;
     private Transform waveShelterRoot;
     private Sprite defaultSprite;
-    private bool usesStageSprite;
     private Color targetHighlightColor = Color.clear;
-    private static readonly System.Collections.Generic.Dictionary<int, Sprite> StageSprites =
-        new System.Collections.Generic.Dictionary<int, Sprite>();
     private static Sprite waveShelterSprite;
     private static Sprite dangerMarkerSprite;
     private static Sprite occupantShadowSprite;
@@ -149,7 +146,10 @@ public class Tile : MonoBehaviour
         if (dangerMarker != null)
         {
             dangerMarker.enabled = visible;
-            dangerMarker.color = IsDanger ? dangerColor : new Color(0.70f, 0.55f, 1f, 0.88f);
+            var warning = IsDanger ? BattlePixelStyle.LoadSprite("DangerMark") : null;
+            dangerMarker.sprite = warning != null ? warning : GetDangerMarkerSprite();
+            dangerMarker.color = warning != null ? Color.white
+                : IsDanger ? dangerColor : new Color(0.70f, 0.55f, 1f, 0.88f);
         }
     }
 
@@ -268,7 +268,7 @@ public class Tile : MonoBehaviour
         // Highlight 자식이 없는 예전 프리팹은 기존 색상 변경 방식으로 폴백한다.
         if (highlightRenderer != null)
         {
-            spriteRenderer.color = IsWall ? wallColor : (usesStageSprite ? GroundTint : normalColor);
+            spriteRenderer.color = IsWall ? wallColor : GroundTint;
             targetHighlightColor = IsWall ? Color.clear : GetHighlightOverlayColor(type);
             if (!Application.isPlaying)
                 highlightRenderer.color = targetHighlightColor;
@@ -279,14 +279,18 @@ public class Tile : MonoBehaviour
         spriteRenderer.color = GetLegacyHighlightColor(type);
     }
 
-    /// <summary>스테이지 전용 바닥 원화를 적용한다. 이미지가 없으면 기본 단색 타일을 유지한다.</summary>
+    /// <summary>스테이지의 절제된 픽셀 전투판 색을 적용한다.</summary>
     public void SetStageVisual(int stage)
     {
         if (spriteRenderer == null) return;
 
-        Sprite stageSprite = LoadStageSprite(stage);
-        usesStageSprite = stageSprite != null;
-        spriteRenderer.sprite = stageSprite != null ? stageSprite : defaultSprite;
+        normalColor = stage switch
+        {
+            2 => new Color32(56, 69, 82, 255),
+            3 => new Color32(68, 61, 79, 255),
+            _ => new Color32(62, 80, 77, 255)
+        };
+        spriteRenderer.sprite = defaultSprite;
         spriteRenderer.transform.localScale = Vector3.one * 0.975f;
         SetHighlight(CurrentHighlight);
     }
@@ -312,7 +316,7 @@ public class Tile : MonoBehaviour
     private Color GetHighlightOverlayColor(HighlightType type)
     {
         if (type == HighlightType.None && IsDanger)
-            return WithAlpha(dangerColor, 0.24f);
+            return new Color(0.62f, 0.30f, 0.32f, 0.38f);
         if (type == HighlightType.None && IsWaveShelter)
             return new Color(0.19f, 0.78f, 0.60f, 0.25f);
 
@@ -337,39 +341,7 @@ public class Tile : MonoBehaviour
         return color;
     }
 
-    private static Sprite LoadStageSprite(int stage)
-    {
-        if (StageSprites.TryGetValue(stage, out Sprite cached))
-            return cached;
 
-        string path = stage switch
-        {
-            1 => "Tiles/Stage1/Floor_QuietForest",
-            2 => "Tiles/Stage2/Floor_QuietMoonstone",
-            3 => "Tiles/Stage3/Floor_QuietObservatory",
-            _ => null
-        };
-
-        if (string.IsNullOrEmpty(path))
-        {
-            StageSprites[stage] = null;
-            return null;
-        }
-
-        Texture2D texture = Resources.Load<Texture2D>(path);
-        if (texture == null)
-        {
-            StageSprites[stage] = null;
-            return null;
-        }
-
-        // 긴 변을 1유닛으로 맞춰 타일 한 칸 안에 정확히 들어오게 한다.
-        float ppu = Mathf.Max(texture.width, texture.height);
-        Sprite sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-            new Vector2(0.5f, 0.5f), ppu);
-        StageSprites[stage] = sprite;
-        return sprite;
-    }
 
     public void SetUnit(Unit unit)
     {
@@ -381,8 +353,8 @@ public class Tile : MonoBehaviour
 
     public void ClearUnit() => SetUnit(null);
 
-    private Color GroundTint => (GridPos.x + GridPos.y) % 2 == 0
-        ? Color.white : new Color(0.962f, 0.972f, 0.967f);
+    private Color GroundTint => Color.Lerp(normalColor, new Color32(120, 145, 123, 255),
+        Mathf.Max(0, 4 - (GridPos.x + GridPos.y) / 3) * 0.0125f);
 
     private void RefreshOccupantMarker()
     {
@@ -401,7 +373,8 @@ public class Tile : MonoBehaviour
             occupantShadow.enabled = occupied;
             occupantRing.enabled = occupied;
             bool aimedOccupant = CurrentHighlight is HighlightType.Attack or HighlightType.Selected or HighlightType.DoubleHit;
-            occupantRing.color = player ? new Color(0.52f, 0.93f, 1f, 0.96f)
+            occupantRing.sprite = player ? BattlePixelStyle.LoadSprite("PlayerRing") ?? occupantRingSprite : occupantRingSprite;
+            occupantRing.color = player ? BattlePixelStyle.Paper
                 : aimedOccupant ? new Color(1f, 0.83f, 0.48f, 1f) : new Color(0.91f, 0.64f, 0.50f, 0.72f);
         }
         bool recommended = CurrentHighlight == HighlightType.RecommendedMove;

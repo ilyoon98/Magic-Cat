@@ -78,7 +78,7 @@ public class SceneBootstrapper : MonoBehaviour
 
         var bgSr = go.AddComponent<SpriteRenderer>();
         bgSr.sprite     = squareSprite;
-        bgSr.color      = new Color(0.22f, 0.25f, 0.23f, 0.80f);
+        bgSr.color      = new Color32(22, 40, 45, 255);
         bgSr.sortingOrder = 0;
 
         var inner = new GameObject("Inner");
@@ -88,7 +88,7 @@ public class SceneBootstrapper : MonoBehaviour
 
         var innerSr = inner.AddComponent<SpriteRenderer>();
         innerSr.sprite     = squareSprite;
-        innerSr.color      = new Color(0.30f, 0.38f, 0.55f); // 타일 본체
+        innerSr.color      = new Color32(62, 80, 77, 255); // 전투판 기본 슬레이트
         innerSr.sortingOrder = 1;
 
         // 실제 타일 원화를 훼손하지 않고 이동/공격/위험 색상을 얹는 전용 레이어

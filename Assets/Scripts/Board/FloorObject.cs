@@ -372,9 +372,9 @@ public class FloorObject : MonoBehaviour
         switch (Type)
         {
             case ObjectType.Heart:
-                sr.sprite = MakeRecoverySprite();
-                sr.color  = Color.white;
-                SetVisualScale(0.92f);
+                sr.sprite = BattlePixelStyle.LoadSprite("Heart") ?? MakeRecoverySprite();
+                sr.color  = BattlePixelStyle.Ready;
+                SetVisualScale(0.61f);
                 break;
 
             case ObjectType.Trap:

@@ -1,9 +1,10 @@
 using UnityEngine;
 
-/// <summary>게임패드가 선택한 칸에만 표시하는 전투용 월드 커서.</summary>
+/// <summary>선택한 한 칸에 표시하는 전투용 월드 커서.</summary>
 public sealed class BattleTargetCursor : MonoBehaviour
 {
-    private const float SettleDuration = 0.14f;
+    private const float TravelDuration = 0.15f;
+    private const float RestScale = 0.83f;
     private static Sprite cursorSprite;
 
     private SpriteRenderer outline;
@@ -11,8 +12,14 @@ public sealed class BattleTargetCursor : MonoBehaviour
     private Vector2Int shownTile;
     private int shownStage;
     private float tileWidth;
-    private float settleStartedAt;
-    private float initialInset;
+    private bool shownAsMove;
+    private Vector3 startPosition;
+    private Vector3 targetPosition;
+    private Vector2Int direction;
+    private float travelStartedAt;
+    private bool isMoving;
+
+    public bool IsVisible => outline != null && outline.enabled;
 
     public static BattleTargetCursor Create(Transform owner)
     {
@@ -23,7 +30,7 @@ public sealed class BattleTargetCursor : MonoBehaviour
         return cursor;
     }
 
-    public void Show(Vector2Int gridPosition)
+    public void Show(Vector2Int gridPosition, bool previewsMove)
     {
         BoardManager board = BoardManager.Instance;
         if (!gameObject.activeInHierarchy || board == null || !board.IsInBounds(gridPosition))
@@ -33,21 +40,28 @@ public sealed class BattleTargetCursor : MonoBehaviour
         }
 
         int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
-        if (outline != null && outline.enabled && shownBoard == board && shownTile == gridPosition && shownStage == stage)
-            return;
+        bool sameContext = IsVisible && shownBoard == board && shownStage == stage;
+        if (sameContext && shownTile == gridPosition && shownAsMove == previewsMove) return;
 
         if (outline == null) CreateOutline();
+        direction = gridPosition - shownTile;
+        isMoving = sameContext && direction != Vector2Int.zero
+            && Mathf.Abs(direction.x) <= 1 && Mathf.Abs(direction.y) <= 1
+            && CombatPresentationSettings.Density > 0;
+        startPosition = outline.transform.position;
+        targetPosition = board.GridToWorld(gridPosition);
+        travelStartedAt = Time.unscaledTime;
         shownBoard = board;
         shownTile = gridPosition;
         shownStage = stage;
+        shownAsMove = previewsMove;
         tileWidth = Mathf.Abs(board.GridToWorld(Vector2Int.right).x - board.GridToWorld(Vector2Int.zero).x);
-        settleStartedAt = Time.unscaledTime;
-        initialInset = CombatPresentationSettings.Density == 0 || !CombatPresentationSettings.FlashEnabled
-            ? 0f : 0.045f * CombatPresentationSettings.MotionScale;
 
-        outline.color = Color.Lerp(Color.white, UnitSpriteCache.GetPlayerAccent(stage), 0.68f);
-        outline.transform.position = board.GridToWorld(gridPosition);
-        outline.transform.localScale = Vector3.one * (tileWidth * (1f - initialInset));
+        outline.color = previewsMove ? new Color(0.76f, 0.9f, 1f)
+            : Color.Lerp(Color.white, UnitSpriteCache.GetPlayerAccent(stage), 0.68f);
+        // 이동 테두리는 표시말 아래, 전투 조준은 그 위에 그린다.
+        outline.sortingOrder = previewsMove ? 4 : 13;
+        PresentTravel(isMoving ? 0f : 1f);
         outline.enabled = true;
         enabled = true;
     }
@@ -64,8 +78,7 @@ public sealed class BattleTargetCursor : MonoBehaviour
         var visual = new GameObject("BattleTargetCursorVisual");
         outline = visual.AddComponent<SpriteRenderer>();
         outline.sprite = GetCursorSprite();
-        // 발밑의 강조와 방패보다 위에 놓고, 면을 비워 표시말과 상태 문양을 읽을 수 있게 한다.
-        outline.sortingOrder = 13;
+
     }
 
     private void LateUpdate()
@@ -76,11 +89,28 @@ public sealed class BattleTargetCursor : MonoBehaviour
             return;
         }
 
-        if (initialInset <= 0f) return;
-        float progress = Mathf.Clamp01((Time.unscaledTime - settleStartedAt) / SettleDuration);
-        float remaining = 1f - progress;
-        outline.transform.localScale = Vector3.one * (tileWidth * (1f - initialInset * remaining * remaining));
-        if (progress >= 1f) initialInset = 0f;
+        if (!isMoving) return;
+        float progress = Mathf.Clamp01((Time.unscaledTime - travelStartedAt) / TravelDuration);
+        PresentTravel(progress);
+        if (progress >= 1f) isMoving = false;
+    }
+
+    private void PresentTravel(float progress)
+    {
+        if (progress >= 1f)
+        {
+            outline.transform.position = targetPosition;
+            outline.transform.localScale = Vector3.one * (tileWidth * RestScale);
+            return;
+        }
+
+        float eased = progress * progress * (3f - 2f * progress);
+        outline.transform.position = Vector3.LerpUnclamped(startPosition, targetPosition, eased);
+        float stretch = 4f * progress * (1f - progress) * CombatPresentationSettings.MotionScale;
+        float axis = direction.y == 0 ? 1f : direction.x == 0 ? -1f : 0f;
+        float deformation = axis * stretch;
+        outline.transform.localScale = new Vector3(
+            RestScale + 0.23f * deformation, RestScale - 0.19f * deformation, 1f) * tileWidth;
     }
 
     private void OnDisable()
@@ -106,12 +136,11 @@ public sealed class BattleTargetCursor : MonoBehaviour
         {
             int edgeX = Mathf.Min(x, size - 1 - x);
             int edgeY = Mathf.Min(y, size - 1 - y);
-            int centerX = Mathf.Abs(x * 2 + 1 - size);
-            int centerY = Mathf.Abs(y * 2 + 1 - size);
-            // 모서리의 빨간 위험 표식은 그대로 보이도록 각 변의 중앙에만 커서를 그린다.
-            int depth = centerX <= 19 ? edgeY : centerY <= 19 ? edgeX : -1;
-            if (depth < 0 || depth > 4) continue;
-            bool lit = depth >= 1 && depth <= 3 && (centerX <= 15 || centerY <= 15);
+            // 모서리를 안쪽으로 깎아 칸 끝의 위험 표시와 겹치지 않게 한다.
+            int bevel = edgeX + edgeY;
+            int border = Mathf.Min(edgeX, edgeY);
+            if (bevel < 5 || (bevel > 8 && border > 3)) continue;
+            bool lit = bevel >= 6 && bevel <= 7 || border == 1 || border == 2;
             pixels[y * size + x] = lit ? core : shadow;
         }
 

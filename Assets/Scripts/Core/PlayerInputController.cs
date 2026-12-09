@@ -101,7 +101,7 @@ public class PlayerInputController : MonoBehaviour
         ClearHoverHighlight();
         ClearMoveHighlight();
         ClearTileInspector();
-        HideGamepadCursor();
+        HideTargetCursor();
     }
 
     private void ClearMoveHighlight(bool immediately = false)
@@ -148,6 +148,11 @@ public class PlayerInputController : MonoBehaviour
         if (picker != null && picker.IsOpen)
         {
             if (!canUseBoardInput) picker.Close();
+            else if (player.HasActedThisTurn && (pad.EndTurn || Keyboard.current?.spaceKey.wasPressedThisFrame == true))
+            {
+                picker.Close();
+                turnManager.SkipTurn();
+            }
             else picker.HandleKeys(pad);
             return;
         }
@@ -157,14 +162,14 @@ public class PlayerInputController : MonoBehaviour
             CancelPendingAction(silent: true);
             SetGamepadAiming(pad.SkillIndex == 2 && Keyboard.current?.eKey.wasPressedThisFrame != true);
             ClearTileInspector();
-            HideGamepadCursor();
+            HideTargetCursor();
             picker.Open(elemental);
             return;
         }
         if (resultOrTransition || GameUI.MenuClosedThisFrame)
         {
             ClearTileInspector();
-            HideGamepadCursor();
+            HideTargetCursor();
             if (gameState == GameManager.GameState.MapClear || gameState == GameManager.GameState.GameOver)
                 gamepadAimCell = NoPreviewTarget;
             return;
@@ -177,7 +182,7 @@ public class PlayerInputController : MonoBehaviour
         if (!canUseBoardInput || !CanUseBoardInput())
         {
             ClearTileInspector();
-            HideGamepadCursor();
+            HideTargetCursor();
             return;
         }
 
@@ -193,7 +198,18 @@ public class PlayerInputController : MonoBehaviour
             SetGamepadAiming(false);
         }
 
+        // 원소 선택은 위에서 처리하고, 행동 소진 뒤에는 턴 종료만 받는다.
+        if (player.HasActedThisTurn)
+        {
+            ClearTileInspector();
+            HideTargetCursor();
+            if (useGamepadFrame && pad.EndTurn) turnManager.SkipTurn();
+            else HandleSkip();
+            return;
+        }
+
         if (gamepadAiming) ShowGamepadCursor();
+        else if (state != InputState.Normal) HideTargetCursor();
         bool inspectLanding = state == InputState.SkillPending && player.GetSkill(pendingSkillIndex) is Skill_Teleport;
         if (state == InputState.Normal || inspectLanding) UpdateTileInspector(inspectLanding);
         else ClearTileInspector();
@@ -223,12 +239,6 @@ public class PlayerInputController : MonoBehaviour
         // 투사체 비행 중 — 착탄 전까지 행동 입력 차단
         if (player is BlackWhitePlayerUnit bwFlight && bwFlight.IsProjectilePending)
             return;
-
-        if (player.HasActedThisTurn)
-        {
-            ClearAttackPreview();
-            return;
-        }
 
         if (useGamepadFrame && HandleGamepadBattleAction(pad)) return;
 
@@ -270,7 +280,7 @@ public class PlayerInputController : MonoBehaviour
         }
 
         ClearTileInspector();
-        HideGamepadCursor();
+        HideTargetCursor();
         return true;
     }
 
@@ -401,11 +411,7 @@ public class PlayerInputController : MonoBehaviour
                     && !IsPointerOverHud() ? mouseCell : DefaultGamepadAimCell();
             }
         }
-        else
-        {
-            HideGamepadCursor();
-        }
-
+        HideTargetCursor();
         if (state == InputState.SkillPending) lastPreviewVersion = -1;
     }
 
@@ -434,11 +440,18 @@ public class PlayerInputController : MonoBehaviour
     private void ShowGamepadCursor()
     {
         if (!BoardManager.Instance.IsInBounds(gamepadAimCell)) gamepadAimCell = DefaultGamepadAimCell();
-        if (targetCursor == null) targetCursor = BattleTargetCursor.Create(transform);
-        targetCursor.Show(gamepadAimCell);
+        bool previewsMove = state == InputState.Normal && player.CanMove && moveTiles.Count > 0
+            && (moveTiles.Contains(gamepadAimCell) || gamepadAimCell == player.GridPos);
+        ShowTargetCursor(gamepadAimCell, previewsMove);
     }
 
-    private void HideGamepadCursor()
+    private void ShowTargetCursor(Vector2Int cell, bool previewsMove)
+    {
+        if (targetCursor == null) targetCursor = BattleTargetCursor.Create(transform);
+        targetCursor.Show(cell, previewsMove);
+    }
+
+    private void HideTargetCursor()
     {
         if (targetCursor != null) targetCursor.Hide();
     }
@@ -554,6 +567,13 @@ public class PlayerInputController : MonoBehaviour
                 cur.SetHighlight(Tile.HighlightType.None);
         }
 
+        if (!gamepadAiming)
+        {
+            bool crossingPlayer = hover == player.GridPos && moveTiles.Count > 0 && targetCursor?.IsVisible == true;
+            if (!IsPointerOverHud() && (isMoveTile || crossingPlayer)) ShowTargetCursor(hover, previewsMove: true);
+            else HideTargetCursor();
+        }
+
         lastHover = hover;
     }
 
@@ -636,6 +656,7 @@ public class PlayerInputController : MonoBehaviour
     {
         if (player.TryMove(dir))
         {
+            HideTargetCursor();
             ClearMoveHighlight(immediately: true);
             lastMoveDirection = dir;
             if (gamepadAiming) gamepadAimCell = DefaultGamepadAimCell();

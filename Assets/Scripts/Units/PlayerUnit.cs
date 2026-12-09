@@ -4,7 +4,7 @@ using UnityEngine;
 /// 플레이어 유닛 베이스
 ///
 /// [턴 구조] 턴당 최대 2행동 — 이동 / 평타 / 스킬 각 1회씩 사용 가능
-///   · 2행동 소진 → 자동 턴 종료
+///   · 2행동 소진 → 원소변경을 제외한 전투 행동 종료
 ///   · 1행동 후 Space → 수동 턴 종료
 /// </summary>
 public abstract class PlayerUnit : Unit
@@ -66,7 +66,7 @@ public abstract class PlayerUnit : Unit
     /// <summary>이번 턴에 사용한 행동 수 (0~2)</summary>
     public int  ActionsUsed { get; protected set; } = 0;
 
-    /// <summary>2행동 모두 소진 — 더 이상 입력 불가</summary>
+    /// <summary>2행동 모두 소진. 자유 스킬과 턴 종료는 별도로 처리한다.</summary>
     public bool HasActedThisTurn  => ActionsUsed >= 2;
 
     public bool CanMove     => !hasMovedThisTurn     && ActionsUsed < 2;

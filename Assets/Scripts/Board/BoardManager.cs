@@ -161,8 +161,8 @@ public class BoardManager : MonoBehaviour
             return;
         }
 
-        // 보드를 살짝 위로 올려 하단 조작 안내가 마지막 줄을 가리지 않게 한다.
-        cam.transform.position = new Vector3(boardCX, boardCY - 0.18f, -10f);
+        // 상단 HUD와 보드 좌표 안내가 겹치지 않도록 보드 중심을 프레임 안쪽에 둔다.
+        cam.transform.position = new Vector3(boardCX, boardCY + 0.375f, -10f);
         SetHudScale(hudScale);
     }
 
@@ -171,7 +171,7 @@ public class BoardManager : MonoBehaviour
         hudScale = scale;
         var camera = Camera.main;
         if (camera == null) return;
-        float margin = Mathf.Lerp(1.12f, 1.46f, Mathf.InverseLerp(1f, 1.25f, scale));
+        float margin = Mathf.Lerp(1.48f, 1.78f, Mathf.InverseLerp(1f, 1.25f, scale));
         camera.orthographicSize = Mathf.Max(width, height) * tileSize / 2f + margin;
     }
 }

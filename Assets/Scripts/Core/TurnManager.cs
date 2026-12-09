@@ -6,7 +6,7 @@ using System.Collections;
 ///
 /// [플레이어 턴]
 ///   이동 / 평타 / 스킬 중 최대 2행동 선택
-///   · 2행동 소진 → 자동으로 적 턴으로 전환
+///   · 2행동 소진 → 보통 자동 종료. 원소마법사는 E와 수동 턴 종료를 기다린다.
 ///   · 1행동 후 Space → 수동으로 적 턴으로 전환
 ///
 /// [AI 턴]
@@ -89,8 +89,7 @@ public class TurnManager : MonoBehaviour
 
     // ── 플레이어 행동 1개 완료 시 호출 ───────────────────────────────────
     /// <summary>
-    /// 행동 후 ActionsUsed &gt;= 2이면 자동으로 적 턴 시작.
-    /// 1행동만 했으면 대기 (Space로 수동 종료 가능).
+    /// 행동을 모두 쓰면, 원소변경이 가능한 턴을 제외하고 자동으로 적 턴을 시작한다.
     /// </summary>
     public void OnPlayerActed()
     {
@@ -100,10 +99,15 @@ public class TurnManager : MonoBehaviour
         GameManager.Instance?.RefreshCombatPressure();
         GameUI.Instance?.Refresh();
 
-        // 2행동 소진 → 자동 턴 종료
-        if (player != null && player.ActionsUsed >= 2)
-            EndPlayerTurn();
-        // else: 1행동만 완료 — 두 번째 행동 대기
+        if (player == null || !player.HasActedThisTurn) return;
+
+        if (player.GetSkill(2) is Skill_ElementChange)
+        {
+            player.GetComponent<PlayerInputController>()?.ClearBoardPreviews();
+            return;
+        }
+
+        EndPlayerTurn();
     }
 
     // ── 플레이어 턴 종료 (2행동 소진 or 수동 스킵) ───────────────────────

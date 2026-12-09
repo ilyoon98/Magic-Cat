@@ -7,13 +7,10 @@ internal sealed class TurnDisplay : MonoBehaviour
     private const float HoldTime = 0.32f;
     private const float ExitTime = 0.23f;
     private static readonly Color PlayerColor = new Color(0.72f, 0.96f, 0.78f);
-    private static readonly Color EnemyColor = new Color(1f, 0.74f, 0.62f);
 
     private RectTransform canvas;
     private Image badge;
-    private Image turnChip;
     private Text phase;
-    private Text number;
     private RectTransform banner;
     private CanvasGroup bannerGroup;
     private float started;
@@ -21,15 +18,11 @@ internal sealed class TurnDisplay : MonoBehaviour
     internal void Build(Transform header, RectTransform canvasRoot)
     {
         canvas = canvasRoot;
-        badge = CreatePlate(header, "TurnBadge", new Vector2(0.625f, 0.66f),
-            new Vector2(242f, 66f), Vector2.zero);
-        AtlasUI.Surface(badge, AtlasUI.Shape.Tab, Color.white);
-        turnChip = CreatePlate(badge.transform, "TurnNumberChip", new Vector2(1f, 0.5f),
-            new Vector2(63f, 49f), new Vector2(-39f, 0f));
-        AtlasUI.Surface(turnChip, AtlasUI.Shape.Seal, Color.white);
-        number = CreateLabel(turnChip.transform, "TurnNumber", Vector2.zero, Vector2.one, 32, true);
-        number.GetComponent<Shadow>().enabled = false;
-        phase = CreateLabel(badge.transform, "TurnPhase", new Vector2(0f, 0f), new Vector2(0.70f, 1f), 35, true);
+        badge = CreatePlate(header, "TurnBadge", new Vector2(0.68f, 0.5f),
+            new Vector2(490f, 75f), Vector2.zero);
+        badge.color = Color.clear;
+        phase = CreateLabel(badge.transform, "TurnPhase", Vector2.zero, Vector2.one, 41, true);
+        BattlePixelStyle.UsePixelText(phase);
 
         var card = CreatePlate(canvas, "MyTurnBanner", new Vector2(0.5f, 0.60f),
             new Vector2(428f, 105f), Vector2.zero);
@@ -51,18 +44,8 @@ internal sealed class TurnDisplay : MonoBehaviour
     internal void ShowPhase(bool playerTurn, bool enemyTurn, bool clearing, int turn)
     {
         badge.gameObject.SetActive(playerTurn || enemyTurn || clearing);
-        Color accent = clearing ? UITheme.SpellGold : enemyTurn ? EnemyColor : PlayerColor;
-        badge.color = clearing ? new Color(0.25f, 0.17f, 0.07f, 0.94f)
-            : enemyTurn ? new Color(0.49f, 0.18f, 0.135f, 0.98f)
-            : new Color(0.13f, 0.31f, 0.24f, 0.99f);
-        turnChip.color = accent;
-        turnChip.enabled = !clearing;
-        number.enabled = !clearing;
-        number.text = turn.ToString("00");
-        number.color = new Color(0.045f, 0.075f, 0.10f);
-        phase.text = clearing ? "전장 정리 중" : enemyTurn ? "상대 턴" : "내 턴";
-        phase.color = accent;
-        phase.rectTransform.anchorMax = new Vector2(clearing ? 1f : 0.72f, 1f);
+        phase.text = clearing ? "[ 전장 정리 중 ]" : enemyTurn ? $"[ 적 턴 {turn} ]" : $"[ 플레이어 턴 {turn} ]";
+        phase.color = enemyTurn ? BattlePixelStyle.Warning : BattlePixelStyle.Paper;
         if (!playerTurn || clearing) HideBanner();
     }
 

@@ -10,6 +10,8 @@ public class BoardBackground : MonoBehaviour
     public static BoardBackground Instance { get; private set; }
 
     private SpriteRenderer sr;
+    private SpriteRenderer frame;
+    private bool fitCamera;
     private static Sprite fallbackSprite;
     private static readonly Color DefaultCameraColor = new Color(0.06f, 0.07f, 0.10f);
 
@@ -18,7 +20,12 @@ public class BoardBackground : MonoBehaviour
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
 
-        sr = gameObject.AddComponent<SpriteRenderer>();
+        sr = new GameObject("BattleBackdrop").AddComponent<SpriteRenderer>();
+        sr.transform.SetParent(transform, false);
+        frame = new GameObject("BattlePixelFrame").AddComponent<SpriteRenderer>();
+        frame.transform.SetParent(transform, false);
+        frame.sortingOrder = -1;
+        frame.enabled = false;
         sr.sortingLayerName = "Default";
         sr.sortingOrder     = -2; // 타일(0,1) 보다 뒤
         sr.color            = Color.clear;
@@ -29,9 +36,31 @@ public class BoardBackground : MonoBehaviour
     {
         if (stage <= 0)
         {
+            fitCamera = false;
+            frame.enabled = false;
             sr.sprite = null;
             sr.color  = Color.clear;
             if (Camera.main != null) Camera.main.backgroundColor = DefaultCameraColor;
+            return;
+        }
+
+        var board = BoardManager.Instance;
+        if (board != null)
+        {
+            frame.sprite = BattleBoardFrame.Get(board.Width, board.Height);
+            frame.transform.position = (board.GridToWorld(Vector2Int.zero)
+                + board.GridToWorld(new Vector2Int(board.Width - 1, board.Height - 1))) * 0.5f;
+            frame.enabled = true;
+        }
+
+        Sprite pixelForest = stage == 1 ? BattlePixelStyle.LoadSprite("Forest") : null;
+        fitCamera = pixelForest != null;
+        if (fitCamera)
+        {
+            sr.sprite = pixelForest;
+            sr.color = Color.white;
+            if (Camera.main != null) Camera.main.backgroundColor = BattlePixelStyle.Ink;
+            FitToCamera();
             return;
         }
 
@@ -67,6 +96,23 @@ public class BoardBackground : MonoBehaviour
         FitToBoard(sp);
     }
 
+    private void LateUpdate()
+    {
+        if (fitCamera) FitToCamera();
+    }
+
+    private void FitToCamera()
+    {
+        var cam = Camera.main;
+        if (cam == null || sr.sprite == null) return;
+        float height = cam.orthographicSize * 2f;
+        var spriteSize = sr.sprite.bounds.size;
+        float scale = Mathf.Max(height / spriteSize.y, height * cam.aspect / spriteSize.x);
+        var p = cam.transform.position;
+        sr.transform.SetPositionAndRotation(new Vector3(p.x, p.y, 1f), Quaternion.identity);
+        sr.transform.localScale = new Vector3(scale, scale, 1f);
+    }
+
     private void FitToBoard(Sprite sp)
     {
         if (BoardManager.Instance == null) return;
@@ -86,12 +132,12 @@ public class BoardBackground : MonoBehaviour
         float scaleY = targetH / sprH;
         float scale  = Mathf.Max(scaleX, scaleY);
 
-        transform.localScale = new Vector3(scale, scale, 1f);
+        sr.transform.localScale = new Vector3(scale, scale, 1f);
 
         // 보드 중심에 배치, z=1f (카메라 near=-100 이므로 양수도 렌더링됨)
         float cx = (w - 1) * 0.5f;
         float cy = (h - 1) * 0.5f;
-        transform.position = new Vector3(cx, cy, 1f);
+        sr.transform.position = new Vector3(cx, cy, 1f);
     }
 
     private static Sprite LoadSprite(string path)
