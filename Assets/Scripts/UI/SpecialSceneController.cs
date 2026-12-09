@@ -455,14 +455,14 @@ public class SpecialSceneController : MonoBehaviour
         fadeOverlay.color = new Color(0, 0, 0, 1f);
         yield return null; // 한 프레임 대기 (렌더링 반영)
 
-        // 캐릭터 포함 Landscape를 우선 사용하고, 없으면 기존 Landscape로 폴백한다.
-        // ShowSensitiveImages=false 일 때 이미지 표시 안 함
+        // 스테이지 1 인트로는 픽셀 풍경을 먼저 사용한다.
         bool showImg = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
-        Sprite landSp = showImg
+        Sprite pixelLandscape = stage == 1 ? LoadImage("Stage/Stage1", "Landscape_1_Pixel") : null;
+        Sprite landSp = pixelLandscape ?? (showImg
             ? (stage == 3 ? LoadImage("Stage/Stage3", "Landscape_Character_3A") : null)
               ?? LoadImage($"Stage/Stage{stage}", $"Landscape_Character_{stage}")
               ?? LoadImage($"Stage/Stage{stage}", $"Landscape_{stage}")
-            : null;
+            : null);
         string objective = stage switch
         {
             1 => "적이 지날 길목에 원소를 설치하세요",
@@ -478,7 +478,9 @@ public class SpecialSceneController : MonoBehaviour
             landscapeImg.sprite = landSp;
             landscapeImg.color  = Color.white;
             float ratio = (float)landSp.texture.width / landSp.texture.height;
-            landscapeRt.sizeDelta = new Vector2(1080f * ratio, 1080f);
+            float width = 1080f * ratio;
+            if (pixelLandscape != null) width = Mathf.Max(width, 1920f);
+            landscapeRt.sizeDelta = new Vector2(width, 1080f);
         }
         else
         {

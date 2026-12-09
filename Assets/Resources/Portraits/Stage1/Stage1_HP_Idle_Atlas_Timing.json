@@ -1,0 +1,249 @@
+{
+  "image": "Stage1_HP_Idle_Atlas.png",
+  "size": {
+    "width": 672,
+    "height": 640
+  },
+  "frameSize": {
+    "width": 112,
+    "height": 160
+  },
+  "pivotNormalized": {
+    "x": 0.5,
+    "y": 0.0625
+  },
+  "pivotOrigin": "bottom-left",
+  "rectangleOrigin": "top-left",
+  "filter": "Point",
+  "compression": "None",
+  "animations": [
+    {
+      "id": "HP3_Idle",
+      "hp": 3,
+      "pose": "Relaxed breath, short blink and lifted tail tip",
+      "loop": true,
+      "durationMs": 2400,
+      "frames": [
+        {
+          "name": "Stage1_HP3_Idle_00",
+          "x": 0,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 680
+        },
+        {
+          "name": "Stage1_HP3_Idle_01",
+          "x": 112,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 300
+        },
+        {
+          "name": "Stage1_HP3_Idle_02",
+          "x": 224,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 230
+        },
+        {
+          "name": "Stage1_HP3_Idle_03",
+          "x": 336,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 100
+        },
+        {
+          "name": "Stage1_HP3_Idle_04",
+          "x": 448,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 300
+        },
+        {
+          "name": "Stage1_HP3_Idle_05",
+          "x": 560,
+          "y": 0,
+          "width": 112,
+          "height": 160,
+          "durationMs": 790
+        }
+      ]
+    },
+    {
+      "id": "HP2_Idle",
+      "hp": 2,
+      "pose": "Tired breathing, heavy eyelids and a slight braid settle",
+      "loop": true,
+      "durationMs": 2400,
+      "frames": [
+        {
+          "name": "Stage1_HP2_Idle_00",
+          "x": 0,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 580
+        },
+        {
+          "name": "Stage1_HP2_Idle_01",
+          "x": 112,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 360
+        },
+        {
+          "name": "Stage1_HP2_Idle_02",
+          "x": 224,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 420
+        },
+        {
+          "name": "Stage1_HP2_Idle_03",
+          "x": 336,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 120
+        },
+        {
+          "name": "Stage1_HP2_Idle_04",
+          "x": 448,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 310
+        },
+        {
+          "name": "Stage1_HP2_Idle_05",
+          "x": 560,
+          "y": 160,
+          "width": 112,
+          "height": 160,
+          "durationMs": 610
+        }
+      ]
+    },
+    {
+      "id": "HP1_Idle",
+      "hp": 1,
+      "pose": "Labored breathing while leaning on the planted staff",
+      "loop": true,
+      "durationMs": 2400,
+      "frames": [
+        {
+          "name": "Stage1_HP1_Idle_00",
+          "x": 0,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 430
+        },
+        {
+          "name": "Stage1_HP1_Idle_01",
+          "x": 112,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 350
+        },
+        {
+          "name": "Stage1_HP1_Idle_02",
+          "x": 224,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 280
+        },
+        {
+          "name": "Stage1_HP1_Idle_03",
+          "x": 336,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 540
+        },
+        {
+          "name": "Stage1_HP1_Idle_04",
+          "x": 448,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 380
+        },
+        {
+          "name": "Stage1_HP1_Idle_05",
+          "x": 560,
+          "y": 320,
+          "width": 112,
+          "height": 160,
+          "durationMs": 420
+        }
+      ]
+    },
+    {
+      "id": "HP0_Idle",
+      "hp": 0,
+      "pose": "Shallow breathing in a seated, eyes-closed posture",
+      "loop": true,
+      "durationMs": 2400,
+      "frames": [
+        {
+          "name": "Stage1_HP0_Idle_00",
+          "x": 0,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 720
+        },
+        {
+          "name": "Stage1_HP0_Idle_01",
+          "x": 112,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 280
+        },
+        {
+          "name": "Stage1_HP0_Idle_02",
+          "x": 224,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 170
+        },
+        {
+          "name": "Stage1_HP0_Idle_03",
+          "x": 336,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 340
+        },
+        {
+          "name": "Stage1_HP0_Idle_04",
+          "x": 448,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 280
+        },
+        {
+          "name": "Stage1_HP0_Idle_05",
+          "x": 560,
+          "y": 480,
+          "width": 112,
+          "height": 160,
+          "durationMs": 610
+        }
+      ]
+    }
+  ]
+}

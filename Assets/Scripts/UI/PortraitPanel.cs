@@ -45,6 +45,9 @@ public class PortraitPanel : MonoBehaviour
     private Image previousPortraitImage;
     private readonly HashSet<Sprite> cutoutPortraits = new HashSet<Sprite>();
     private Sprite defeatPortrait;
+    private StageOnePortraitIdle stageOnePortraitIdle;
+    private int idlePortraitHp = -1;
+    private float idlePortraitStartedAt;
     private float portraitFadeRemaining;
     private const float PortraitFadeDuration = 0.17f;
     private const float BacklightAlpha = 0.40f;
@@ -91,9 +94,19 @@ public class PortraitPanel : MonoBehaviour
         circleSprite = UnitSpriteCache.CircleSprite;
     }
 
+    private void OnDestroy()
+    {
+        stageOnePortraitIdle?.Dispose();
+    }
+
     private void Update()
     {
         UpdateHealthFeedback();
+        if (idlePortraitHp >= 0 && bigPortraitImage != null && bigPortraitImage.gameObject.activeInHierarchy)
+        {
+            Sprite frame = stageOnePortraitIdle.Sample(idlePortraitHp, Time.unscaledTime - idlePortraitStartedAt);
+            if (bigPortraitImage.sprite != frame) bigPortraitImage.sprite = frame;
+        }
         if (attuneSpinAt >= 0f && skillIconImgs[1] != null)
         {
             float turn = Mathf.Clamp01((Time.unscaledTime - attuneSpinAt) / 0.6f);
@@ -772,22 +785,45 @@ public class PortraitPanel : MonoBehaviour
             GalleryScreen.Instance?.RefreshAll();
         }
         int portraitIndex = Mathf.Clamp(hp, 0, currentHpSprites.Length - 1);
-        ApplyBigPortrait(hp == 0 && defeatPortrait != null ? defeatPortrait : currentHpSprites[portraitIndex]);
+        Sprite specialDefeat = hp == 0 ? defeatPortrait : null;
+        if (currentStage == 1 && stageOnePortraitIdle != null)
+        {
+            bool hadIdle = idlePortraitHp >= 0;
+            bool changedHp = idlePortraitHp != portraitIndex;
+            if (changedHp)
+            {
+                idlePortraitHp = portraitIndex;
+                idlePortraitStartedAt = Time.unscaledTime;
+            }
+
+            Sprite frame = stageOnePortraitIdle.Sample(idlePortraitHp, Time.unscaledTime - idlePortraitStartedAt);
+            ApplyBigPortrait(frame, crossfade: changedHp && hadIdle);
+            return;
+        }
+
+        SetPortraitSprite(specialDefeat ?? currentHpSprites[portraitIndex]);
     }
 
-    private void ApplyBigPortrait(Sprite sprite)
+    private void ApplyBigPortrait(Sprite sprite, bool crossfade = true)
     {
         if (bigPortraitImage == null || bigPortraitFrame == null) return;
 
-        // 민감 이미지 숨기기: ShowSensitiveImages가 꺼져 있으면 초상화 비표시
-        bool show = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
+        // 픽셀 아이들은 이미지 보기 설정과 관계없이 표시한다.
+        bool show = idlePortraitHp >= 0 || CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         if (!show || sprite == null)
         {
             bigPortraitFrame.SetActive(false);
             return;
         }
 
-        if (bigPortraitImage.sprite != sprite && bigPortraitImage.gameObject.activeInHierarchy)
+        if (!crossfade && bigPortraitImage.sprite != null && bigPortraitImage.sprite.texture != sprite.texture)
+        {
+            portraitFadeRemaining = 0f;
+            previousPortraitImage.gameObject.SetActive(false);
+            bigPortraitImage.color = Color.white;
+        }
+
+        if (crossfade && bigPortraitImage.sprite != sprite && bigPortraitImage.gameObject.activeInHierarchy)
         {
             previousPortraitImage.sprite = portraitFadeRemaining > PortraitFadeDuration * 0.5f
                 ? previousPortraitImage.sprite : bigPortraitImage.sprite;
@@ -795,7 +831,7 @@ public class PortraitPanel : MonoBehaviour
             portraitFadeRemaining = PortraitFadeDuration;
             bigPortraitImage.color = new Color(1f, 1f, 1f, 0f);
         }
-        bigPortraitImage.sprite = sprite;
+        if (bigPortraitImage.sprite != sprite) bigPortraitImage.sprite = sprite;
         bigPortraitImage.gameObject.SetActive(true);
         UpdatePortraitBacklight();
         bigPortraitFrame.SetActive(true);
@@ -815,7 +851,11 @@ public class PortraitPanel : MonoBehaviour
         bigPortraitBacklight.color = tint;
     }
 
-    public void SetPortraitSprite(Sprite sprite) => ApplyBigPortrait(sprite);
+    public void SetPortraitSprite(Sprite sprite)
+    {
+        idlePortraitHp = -1;
+        ApplyBigPortrait(sprite);
+    }
 
     /// <summary>
     /// 패배 연출이 보드 표시말을 교체하는 순간 호출한다. HP0이 아니거나 전용 이미지가
@@ -836,7 +876,7 @@ public class PortraitPanel : MonoBehaviour
         if (defeatSprite != null)
         {
             defeatPortrait = defeatSprite;
-            ApplyBigPortrait(defeatSprite);
+            ApplyHpPortrait(currentHp);
         }
     }
 
@@ -850,7 +890,7 @@ public class PortraitPanel : MonoBehaviour
         if (killerHp0Sprites.TryGetValue(key, out Sprite sprite) && sprite != null)
         {
             defeatPortrait = sprite;
-            ApplyBigPortrait(sprite);
+            ApplyHpPortrait(currentHp);
         }
     }
 
@@ -1173,6 +1213,9 @@ public class PortraitPanel : MonoBehaviour
     public void SetStage(int stage)
     {
         currentStage    = stage;
+        idlePortraitHp = -1;
+        if (stage == 1 && stageOnePortraitIdle == null)
+            stageOnePortraitIdle = StageOnePortraitIdle.Load();
         lowestHpReached = 3;
         defeatPortrait = null;
         displayedHp = 0;

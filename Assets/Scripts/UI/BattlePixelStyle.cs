@@ -95,7 +95,7 @@ internal static class BattlePixelStyle
 
     internal static void UsePixelText(Text source)
     {
-        var pixel = new GameObject("PixelText", typeof(RectTransform), typeof(BattlePixelLabel))
+        var pixel = new GameObject("PixelText", typeof(RectTransform), typeof(CanvasRenderer), typeof(BattlePixelLabel))
             .GetComponent<BattlePixelLabel>();
         var rect = pixel.rectTransform;
         rect.SetParent(source.rectTransform, false);
