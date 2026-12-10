@@ -38,6 +38,15 @@ public class PortraitPanel : MonoBehaviour
     private readonly SkillSlotMotion[] skillMotion = new SkillSlotMotion[2];
 
     // ── 우측 대형 초상화 ──────────────────────────────────────────────────
+    private const float PortraitSideInset = 24f;
+    private const float PortraitBoardGap = 18f;
+    private const float PortraitMaxWidth = 456f;
+    private const float PortraitTopInset = 126f;
+    private const float PortraitBottomReserve = 123f; // 2스테이지 마력 게이지와 간격 포함
+    private const float PortraitArtPadding = 16f;
+    private const float StandingPortraitFill = 0.86f;
+    private const float PortraitWidthPerStandingHeight = 0.70f;
+    private RectTransform portraitCanvasRect;
     private GameObject bigPortraitFrame;
     private RectTransform bigPortraitRect;
     private Image bigPortraitBacklight;
@@ -46,15 +55,20 @@ public class PortraitPanel : MonoBehaviour
     private readonly HashSet<Sprite> cutoutPortraits = new HashSet<Sprite>();
     private Sprite defeatPortrait;
     private BattlePortraitAnimation battlePortraitAnimation;
+    private bool pixelPortraitFraming;
     private int idlePortraitHp = -1;
     private float idlePortraitStartedAt;
+    private int hitPortraitTargetHp = -1;
+    private float hitPortraitStartedAt;
     private float portraitFadeRemaining;
     private const float PortraitFadeDuration = 0.17f;
     private const float BacklightAlpha = 0.40f;
 
-    internal bool IsPlayingDefeatPortrait => idlePortraitHp == 0
+    internal bool IsPlayingDefeatPortrait => isActiveAndEnabled
         && bigPortraitImage != null && bigPortraitImage.isActiveAndEnabled
-        && Time.unscaledTime - idlePortraitStartedAt < battlePortraitAnimation.GetDurationSeconds(0);
+        && bigPortraitRect.rect.height > 0f
+        && (hitPortraitTargetHp == 0 || (idlePortraitHp == 0
+            && Time.unscaledTime - idlePortraitStartedAt < battlePortraitAnimation.GetDurationSeconds(0)));
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
     private GameObject gaugeRoot;
@@ -101,16 +115,13 @@ public class PortraitPanel : MonoBehaviour
     private void OnDestroy()
     {
         battlePortraitAnimation?.Dispose();
+        if (Instance == this) Instance = null;
     }
 
     private void Update()
     {
         UpdateHealthFeedback();
-        if (idlePortraitHp >= 0 && bigPortraitImage != null && bigPortraitImage.gameObject.activeInHierarchy)
-        {
-            Sprite frame = battlePortraitAnimation.Sample(idlePortraitHp, Time.unscaledTime - idlePortraitStartedAt);
-            if (bigPortraitImage.sprite != frame) bigPortraitImage.sprite = frame;
-        }
+        UpdateBattlePortrait();
         if (attuneSpinAt >= 0f && skillIconImgs[1] != null)
         {
             float turn = Mathf.Clamp01((Time.unscaledTime - attuneSpinAt) / 0.6f);
@@ -146,11 +157,15 @@ public class PortraitPanel : MonoBehaviour
     // topBar = GameUI가 미리 생성해서 넘겨주는 TopPanel의 Transform
     public void Build(Transform canvasRoot, Transform topBar)
     {
+        portraitCanvasRect = canvasRoot as RectTransform;
         BuildBigPortrait(canvasRoot);
         BuildLeftSkillBar(canvasRoot);
         BuildGaugeBar(canvasRoot);   // 흑/백 게이지 (2스테이지 전용, 초기 비표시)
         if (topBar != null) BuildTopBarInfo(topBar);
+        RefreshPortraitLayout();
     }
+
+    private void OnRectTransformDimensionsChange() => RefreshPortraitLayout();
 
     // ── 상단 바 좌측 정보 영역 ───────────────────────────────────────────
     private void BuildTopBarInfo(Transform topBar)
@@ -632,19 +647,17 @@ public class PortraitPanel : MonoBehaviour
         frame.transform.SetParent(canvasRoot, false);
         var frt = frame.AddComponent<RectTransform>();
         bigPortraitRect = frt;
-        frt.anchorMin        = new Vector2(1f, 0f);
-        frt.anchorMax        = new Vector2(1f, 1f);
-        frt.pivot            = new Vector2(1f, 0.5f);
-        frt.anchoredPosition = new Vector2(-24f, -16f);
-        frt.sizeDelta        = new Vector2(330f, -108f);
+        frt.anchorMin = frt.anchorMax = frt.pivot = Vector2.one;
+        frt.anchoredPosition = new Vector2(-PortraitSideInset, -PortraitTopInset);
         var frameImage = frame.AddComponent<Image>();
         UITheme.ApplyPanel(frameImage, new Color(0.04f, 0.05f, 0.08f, 0.92f));
+        frameImage.raycastTarget = false;
+        frame.AddComponent<RectMask2D>();
 
         bigPortraitBacklight = new GameObject("BigPortraitBacklight").AddComponent<Image>();
         bigPortraitBacklight.transform.SetParent(frame.transform, false);
         var backlightRect = bigPortraitBacklight.rectTransform;
         backlightRect.anchorMin = backlightRect.anchorMax = new Vector2(0.5f, 0.5f);
-        backlightRect.sizeDelta = new Vector2(330f, 470f);
         bigPortraitBacklight.sprite = UnitSpriteCache.SoftGlowSprite;
         bigPortraitBacklight.raycastTarget = false;
         bigPortraitBacklight.gameObject.SetActive(false);
@@ -654,15 +667,65 @@ public class PortraitPanel : MonoBehaviour
         bigPortraitFrame.SetActive(false);
     }
 
+    internal void RefreshPortraitLayout()
+    {
+        if (portraitCanvasRect == null || bigPortraitImage == null) return;
+
+        Vector2 canvasSize = portraitCanvasRect.rect.size;
+        var board = BoardManager.Instance;
+        var camera = Camera.main;
+        float boardRightExtent = 0f;
+        if (board != null && camera != null && camera.orthographic)
+        {
+            float worldExtent = Mathf.Max(board.WorldWidth * 0.5f, board.Width * 0.5f + BattleBoardFrame.RightOverhang);
+            boardRightExtent = worldExtent * canvasSize.y / (2f * camera.orthographicSize);
+        }
+        Vector2 size = GetPortraitPanelSize(canvasSize, boardRightExtent);
+        bigPortraitRect.sizeDelta = size;
+        bigPortraitBacklight.rectTransform.sizeDelta = new Vector2(size.x, size.y * 0.68f);
+
+        var framing = pixelPortraitFraming && battlePortraitAnimation != null ? battlePortraitAnimation.Framing : default;
+        LayoutPortraitLayer(bigPortraitImage.rectTransform, size, framing);
+        LayoutPortraitLayer(previousPortraitImage.rectTransform, size, framing);
+    }
+
+    private static Vector2 GetPortraitPanelSize(Vector2 canvasSize, float boardRightExtent)
+    {
+        float sideWidth = canvasSize.x * 0.5f - boardRightExtent;
+        float width = Mathf.Clamp(sideWidth - PortraitSideInset - PortraitBoardGap, 0f, PortraitMaxWidth);
+        float heightByWidth = (width - 2f * PortraitArtPadding) / (StandingPortraitFill * PortraitWidthPerStandingHeight);
+        float heightByScreen = canvasSize.y - PortraitTopInset - PortraitBottomReserve;
+        return new Vector2(width, Mathf.Max(0f, Mathf.Min(heightByScreen, heightByWidth)));
+    }
+
+    private static void LayoutPortraitLayer(RectTransform layer, Vector2 panelSize,
+        (Vector2 FrameSize, Rect Content, float StandingHeight) framing)
+    {
+        if (framing.StandingHeight <= 0f)
+        {
+            float inset = Mathf.Min(PortraitArtPadding, Mathf.Min(panelSize.x, panelSize.y) * 0.5f);
+            layer.anchorMin = Vector2.zero;
+            layer.anchorMax = Vector2.one;
+            layer.offsetMin = Vector2.one * inset;
+            layer.offsetMax = -layer.offsetMin;
+            return;
+        }
+
+        float scale = panelSize.y * StandingPortraitFill / framing.StandingHeight;
+        scale = Mathf.Min(scale, Mathf.Max(0f, panelSize.x - 2f * PortraitArtPadding) / framing.Content.width);
+        // The atlas uses a top-left origin. Center the standing silhouette and keep its foot line for every frame.
+        float standingCenterY = framing.Content.yMax - framing.StandingHeight * 0.5f;
+        layer.anchorMin = layer.anchorMax = new Vector2(0.5f, 0.5f);
+        layer.sizeDelta = framing.FrameSize * scale;
+        layer.anchoredPosition = new Vector2(
+            framing.FrameSize.x * 0.5f - framing.Content.center.x,
+            standingCenterY - framing.FrameSize.y * 0.5f) * scale;
+    }
+
     private static Image BuildPortraitLayer(Transform parent, string layerName)
     {
         var image = new GameObject(layerName).AddComponent<Image>();
         image.transform.SetParent(parent, false);
-        var irt = image.rectTransform;
-        irt.anchorMin = Vector2.zero;
-        irt.anchorMax = Vector2.one;
-        irt.offsetMin = new Vector2(32f, 32f);
-        irt.offsetMax = new Vector2(-32f, -32f);
         image.color = Color.white;
         image.preserveAspect = true;
         image.raycastTarget = false;
@@ -790,6 +853,11 @@ public class PortraitPanel : MonoBehaviour
             ProgressManager.UnlockGallery(currentStage, hp);
             GalleryScreen.Instance?.RefreshAll();
         }
+
+        // Refreshes after a hit already see the new HP. Keep the one-shot until it finishes.
+        if (hitPortraitTargetHp >= 0 && hitPortraitTargetHp == hp) return;
+        hitPortraitTargetHp = -1;
+
         int portraitIndex = Mathf.Clamp(hp, 0, currentHpSprites.Length - 1);
         Sprite specialDefeat = hp == 0 ? defeatPortrait : null;
         if (battlePortraitAnimation != null)
@@ -808,16 +876,51 @@ public class PortraitPanel : MonoBehaviour
         SetPortraitSprite(specialDefeat ?? currentHpSprites[portraitIndex]);
     }
 
+    private void UpdateBattlePortrait()
+    {
+        float now = Time.unscaledTime;
+        if (hitPortraitTargetHp >= 0)
+        {
+            float elapsed = (now - hitPortraitStartedAt) / CombatPresentationSettings.MotionScale;
+            if (elapsed >= battlePortraitAnimation.HitDurationSeconds)
+            {
+                int hp = hitPortraitTargetHp;
+                hitPortraitTargetHp = -1;
+                ApplyHpPortrait(hp);
+            }
+            else if (bigPortraitImage.gameObject.activeInHierarchy)
+            {
+                Sprite frame = battlePortraitAnimation.SampleHit(elapsed);
+                if (bigPortraitImage.sprite != frame) bigPortraitImage.sprite = frame;
+            }
+            return;
+        }
+
+        if (idlePortraitHp >= 0 && bigPortraitImage != null && bigPortraitImage.gameObject.activeInHierarchy)
+        {
+            Sprite frame = battlePortraitAnimation.Sample(idlePortraitHp, now - idlePortraitStartedAt);
+            if (bigPortraitImage.sprite != frame) bigPortraitImage.sprite = frame;
+        }
+    }
+
     private void ApplyBigPortrait(Sprite sprite, bool crossfade = true)
     {
         if (bigPortraitImage == null || bigPortraitFrame == null) return;
 
         // 픽셀 아이들은 이미지 보기 설정과 관계없이 표시한다.
-        bool show = idlePortraitHp >= 0 || CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
+        bool pixelPortrait = idlePortraitHp >= 0 || hitPortraitTargetHp >= 0;
+        bool show = pixelPortrait || CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
         if (!show || sprite == null)
         {
             bigPortraitFrame.SetActive(false);
             return;
+        }
+
+        if (pixelPortraitFraming != pixelPortrait)
+        {
+            pixelPortraitFraming = pixelPortrait;
+            RefreshPortraitLayout();
+            crossfade = false;
         }
 
         if (!crossfade)
@@ -856,6 +959,7 @@ public class PortraitPanel : MonoBehaviour
 
     public void SetPortraitSprite(Sprite sprite)
     {
+        hitPortraitTargetHp = -1;
         idlePortraitHp = -1;
         ApplyBigPortrait(sprite);
     }
@@ -899,14 +1003,24 @@ public class PortraitPanel : MonoBehaviour
 
     public void PlayHealthLoss(int previousHp, int currentHp)
     {
+        float now = Time.unscaledTime;
         displayedHp = currentHp;
         for (int i = Mathf.Clamp(currentHp, 0, hpHearts.Length);
             i < Mathf.Min(previousHp, hpHearts.Length); i++)
         {
             if (hpHearts[i] == null) continue;
-            heartLossStarted[i] = Time.unscaledTime;
+            heartLossStarted[i] = now;
             hpHearts[i].color = EmptyHeart;
         }
+
+        if (currentHp >= previousHp || bigPortraitImage == null) return;
+        Sprite hit = battlePortraitAnimation?.SampleHit(0f);
+        if (hit == null) return;
+
+        idlePortraitHp = -1;
+        hitPortraitTargetHp = currentHp;
+        hitPortraitStartedAt = now;
+        ApplyBigPortrait(hit, crossfade: false);
     }
 
     private void UpdateHealthFeedback()
@@ -1215,7 +1329,9 @@ public class PortraitPanel : MonoBehaviour
 
     public void SetStage(int stage)
     {
+        hitPortraitTargetHp = -1;
         idlePortraitHp = -1;
+        pixelPortraitFraming = false;
         if (stage != currentStage || battlePortraitAnimation == null)
         {
             battlePortraitAnimation?.Dispose();
@@ -1234,18 +1350,7 @@ public class PortraitPanel : MonoBehaviour
         if (skillIconImgs[1] != null) skillIconImgs[1].rectTransform.localRotation = Quaternion.identity;
         LoadPortraitsForStage(stage);
         LoadSkillIcons(stage);
-        if (bigPortraitRect != null)
-        {
-            bigPortraitRect.sizeDelta = new Vector2(330f, stage == 2 ? -215f : -108f);
-            bigPortraitRect.anchoredPosition = new Vector2(-24f, stage == 2 ? 37.5f : -16f);
-            // Aster's portrait has more space around the figure inside the art itself.
-            var inset = new Vector2(stage == 3 ? 16f : 32f, 32f);
-            foreach (Image layer in new[] { previousPortraitImage, bigPortraitImage })
-            {
-                layer.rectTransform.offsetMin = inset;
-                layer.rectTransform.offsetMax = -inset;
-            }
-        }
+        RefreshPortraitLayout();
 
         // 흑/백 슬라이더 게이지는 2스테이지에서만 표시
         if (gaugeRoot != null)

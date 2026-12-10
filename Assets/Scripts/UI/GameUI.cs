@@ -151,8 +151,12 @@ public class GameUI : MonoBehaviour
         BattlePixelStyle.Rule(topPanel.rectTransform, 109.5f, 0f);
 
         // ━━━ 캐릭터 정보 패널 (사이드바 없음 — 상단 바 + 우측 초상화 + 좌하단 스킬 바) ━━━━━━━━━━
-        var portraitPanelGo = new GameObject("PortraitPanel");
-        portraitPanelGo.transform.SetParent(canvas.transform, false);
+        var portraitPanelGo = new GameObject("PortraitPanel", typeof(RectTransform));
+        var portraitPanelRoot = (RectTransform)portraitPanelGo.transform;
+        portraitPanelRoot.SetParent(canvas.transform, false);
+        portraitPanelRoot.anchorMin = Vector2.zero;
+        portraitPanelRoot.anchorMax = Vector2.one;
+        portraitPanelRoot.offsetMin = portraitPanelRoot.offsetMax = Vector2.zero;
         var portraitPanel = portraitPanelGo.AddComponent<PortraitPanel>();
         portraitPanel.Build(canvas.transform, topPanel.transform);
 

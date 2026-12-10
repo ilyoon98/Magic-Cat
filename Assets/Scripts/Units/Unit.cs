@@ -43,6 +43,11 @@ public abstract class Unit : MonoBehaviour
     private Coroutine attackPoseRoutine;
     private Vector3 attackRestScale;
     private Quaternion attackRestRotation;
+    private SpriteRenderer attackSpriteRenderer;
+    private Sprite attackRestSprite;
+    private bool attackRestFlipX;
+    private Sprite attackImpactSprite;
+    private float attackImpactAt;
     private int boardMotionVersion;
     private bool boardMotionActive;
     private System.Action restoreBoardMotionPose;
@@ -195,6 +200,17 @@ public abstract class Unit : MonoBehaviour
     protected bool OwnsBoardMotion(int motion) =>
         boardMotionActive && motion == boardMotionVersion && !deathStarted && isActiveAndEnabled;
 
+    protected void SetBoardMotionSprite(int motion, SpriteRenderer renderer, Sprite sprite)
+    {
+        if (!OwnsBoardMotion(motion) || renderer == null || sprite == null) return;
+        if (restoreBoardMotionPose == null)
+        {
+            Sprite rest = renderer.sprite;
+            restoreBoardMotionPose = () => { if (renderer != null) renderer.sprite = rest; };
+        }
+        renderer.sprite = sprite;
+    }
+
     protected bool CompleteBoardMotion(int motion)
     {
         if (!OwnsBoardMotion(motion)) return false;
@@ -219,7 +235,9 @@ public abstract class Unit : MonoBehaviour
             FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
     }
 
-    public virtual void PlaceOnBoard(Vector2Int pos)
+    public virtual void PlaceOnBoard(Vector2Int pos) => PlaceOnBoard(pos, null);
+
+    protected void PlaceOnBoard(Vector2Int pos, Vector3? spawnOrigin)
     {
         if (deathStarted || !isActiveAndEnabled) return;
         int motion = BeginBoardMotion();
@@ -231,7 +249,7 @@ public abstract class Unit : MonoBehaviour
             transform.position = targetPos;
             placed = true;
             if (this is EnemyUnit)
-                StartCoroutine(SpawnAnimation(motion));
+                StartCoroutine(SpawnAnimation(motion, spawnOrigin));
             else
                 CompleteBoardMotion(motion);
             // 초기 배치 시에도 바닥 오브젝트 체크
@@ -266,7 +284,7 @@ public abstract class Unit : MonoBehaviour
         ActivateLandingTile(gridPos);
     }
 
-    private IEnumerator SpawnAnimation(int motion)
+    private IEnumerator SpawnAnimation(int motion, Vector3? spawnOrigin)
     {
         var sr = GetComponent<SpriteRenderer>();
         if (sr == null)
@@ -286,10 +304,12 @@ public abstract class Unit : MonoBehaviour
             if (sr != null) sr.color = finalColor;
         };
         var (startScale, duration, verticalOffset, startTilt, wobble) = MotionProfile.Spawn;
-        OnSpawnPresented(finalPosition);
+        bool jumpingFromOrigin = spawnOrigin.HasValue;
+        Vector3 startPosition = spawnOrigin ?? (finalPosition + Vector3.up * verticalOffset);
+        if (!jumpingFromOrigin) OnSpawnPresented(finalPosition);
 
         transform.localScale = finalScale * startScale;
-        transform.position = finalPosition + Vector3.up * verticalOffset;
+        transform.position = startPosition;
         transform.rotation = finalRotation * Quaternion.Euler(0f, 0f, startTilt);
         sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, 0f);
 
@@ -305,14 +325,16 @@ public abstract class Unit : MonoBehaviour
             float squash = Mathf.Sin(t * Mathf.PI * 2f) * (1f - t) * wobble;
             transform.localScale = new Vector3(finalScale.x * (settle + squash),
                 finalScale.y * (settle - squash * 0.65f), finalScale.z * (wobble > 0f ? 1f : settle));
-            transform.position = Vector3.Lerp(finalPosition + Vector3.up * verticalOffset, finalPosition, back);
+            float travel = jumpingFromOrigin ? t : back;
+            float arc = jumpingFromOrigin ? Mathf.Sin(Mathf.PI * t) * verticalOffset : 0f;
+            transform.position = Vector3.Lerp(startPosition, finalPosition, travel) + Vector3.up * arc;
             transform.rotation = Quaternion.Lerp(
                 finalRotation * Quaternion.Euler(0f, 0f, startTilt), finalRotation, t);
             sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, Mathf.Clamp01(t * 1.8f));
             yield return null;
         }
 
-        CompleteBoardMotion(motion);
+        if (CompleteBoardMotion(motion) && jumpingFromOrigin) OnSpawnPresented(finalPosition);
     }
 
     public virtual void TakeDamage(int amount, bool isCritical = false) =>
@@ -357,7 +379,9 @@ public abstract class Unit : MonoBehaviour
         else
         {
             AudioManager.Instance?.PlaySFX(isCritical ? "SFX_Critical" : "SFX_Hit");
-            EffectManager.Instance?.PlayEnemyHit(transform.position, isCritical);
+            EffectManager effects = EffectManager.Instance;
+            if (this is not EnemyUnit enemy || effects?.TryPlayEnemyPixelHit(enemy.ImpactFramesPath, transform.position, isCritical) != true)
+                effects?.PlayEnemyHit(transform.position, isCritical);
             DamagePopup.Create(transform.position, amount, isCritical: isCritical);
             if (previousHp > currentHp) OnDamagePresented(isCritical);
         }
@@ -457,6 +481,9 @@ public abstract class Unit : MonoBehaviour
 
     protected virtual void OnHpChanged() { }
     protected virtual void OnDamagePresented(bool critical) { }
+    private protected virtual Sprite[] EnemyReactionFrames => null;
+    private protected virtual Sprite[] EnemyDefeatFrames => null;
+    internal float EnemyDefeatPresentationEndAt { get; private set; }
 
     protected virtual void OnDeath()
     {
@@ -1208,11 +1235,46 @@ public abstract class Unit : MonoBehaviour
 
     private IEnumerator DeathAnimation()
     {
-        EffectManager.Instance?.PlayEnemyDefeat(transform.position, IsBoss);
-
         var sr = GetComponent<SpriteRenderer>();
+        Sprite[] defeatFrames = EnemyDefeatFrames;
+        if (sr != null && defeatFrames != null)
+        {
+            GetComponent<EnemyOutline>()?.HideForDefeat();
+            const float defeatFps = 20f;
+            float startedAt = Time.time;
+            EnemyDefeatPresentationEndAt = startedAt + defeatFrames.Length / defeatFps;
+            while (Time.time < EnemyDefeatPresentationEndAt)
+            {
+                int index = Mathf.FloorToInt((Time.time - startedAt) * defeatFps);
+                sr.sprite = defeatFrames[Mathf.Min(index, defeatFrames.Length - 1)];
+                yield return null;
+            }
+            gameObject.SetActive(false);
+            yield break;
+        }
+
+        EffectManager.Instance?.PlayEnemyDefeat(transform.position, IsBoss);
         if (sr == null)
         {
+            gameObject.SetActive(false);
+            yield break;
+        }
+
+        Sprite[] frames = EnemyReactionFrames;
+        if (frames?.Length >= 2)
+        {
+            sr.sprite = frames[0];
+            yield return new WaitForSeconds(0.07f);
+            sr.sprite = frames[1];
+
+            Color poseColor = sr.color;
+            float downAt = Time.time;
+            while (Time.time - downAt < 0.20f)
+            {
+                float fade = Mathf.InverseLerp(0.09f, 0.20f, Time.time - downAt);
+                sr.color = new Color(poseColor.r, poseColor.g, poseColor.b, poseColor.a * (1f - fade));
+                yield return null;
+            }
             gameObject.SetActive(false);
             yield break;
         }
@@ -1258,12 +1320,17 @@ public abstract class Unit : MonoBehaviour
 
     protected void PresentAttack(Vector3 target, bool heavy)
     {
-        OnAttackPresented(target, heavy);
         PlayAttackPose(target, heavy);
+        OnAttackPresented(target, heavy);
     }
 
     protected virtual void OnSpawnPresented(Vector3 position) { }
     protected virtual void OnMovePresented(Vector3 from, Vector3 to) { }
+    private protected virtual Sprite[] AttackPoseFrames => null;
+    private protected virtual bool HasPendingAttackImpact => false;
+    private protected virtual bool BoardArtworkFacesLeft => false;
+    private protected bool ShouldFlipBoardSprite(bool facingLeft) => facingLeft != BoardArtworkFacesLeft;
+    private protected bool IsSpriteAttackWindingUp => attackSpriteRenderer != null && attackImpactAt < 0f;
 
     protected virtual void OnAttackPresented(Vector3 target, bool heavy)
     {
@@ -1276,7 +1343,49 @@ public abstract class Unit : MonoBehaviour
         if (attackPoseRoutine != null || IsInBoardMotion || deathStarted || !isActiveAndEnabled) return;
         attackRestScale = transform.localScale;
         attackRestRotation = transform.rotation;
-        attackPoseRoutine = StartCoroutine(AttackPose(target, MotionProfile.GetAttack(heavy)));
+        AttackMotion motion = MotionProfile.GetAttack(heavy);
+        Sprite[] frames = AttackPoseFrames;
+        if (frames != null && TryGetComponent<SpriteRenderer>(out var renderer) && renderer.sprite != null)
+        {
+            attackSpriteRenderer = renderer;
+            attackRestSprite = renderer.sprite;
+            attackRestFlipX = renderer.flipX;
+            attackImpactSprite = frames[1];
+            attackImpactAt = -1f;
+            float deltaX = target.x - transform.position.x;
+            if (Mathf.Abs(deltaX) > 0.001f) renderer.flipX = ShouldFlipBoardSprite(deltaX < 0f);
+            attackPoseRoutine = StartCoroutine(AttackSpritePose(frames[0], frames[2], motion.Duration, heavy));
+            return;
+        }
+        attackPoseRoutine = StartCoroutine(AttackPose(target, motion));
+    }
+
+    private protected bool ShowAttackImpactFrame()
+    {
+        if (!IsSpriteAttackWindingUp) return false;
+        attackSpriteRenderer.sprite = attackImpactSprite;
+        attackImpactAt = Time.time;
+        return true;
+    }
+
+    private IEnumerator AttackSpritePose(Sprite windup, Sprite followThrough, float duration, bool heavy)
+    {
+        float beganAt = Time.time;
+        attackSpriteRenderer.sprite = windup;
+
+        // Attack() registers its hit after starting the windup. The queue owns the contact time.
+        yield return null;
+        while (IsSpriteAttackWindingUp && HasPendingAttackImpact) yield return null;
+
+        if (attackSpriteRenderer != null && attackImpactAt >= 0f)
+        {
+            float impactHold = heavy ? 0.06f : 0.04f;
+            float recoveryEnd = Mathf.Max(impactHold + 0.05f, duration - (attackImpactAt - beganAt));
+            while (Time.time - attackImpactAt < impactHold) yield return null;
+            if (attackSpriteRenderer != null) attackSpriteRenderer.sprite = followThrough;
+            while (Time.time - attackImpactAt < recoveryEnd) yield return null;
+        }
+        RestoreAttackPose();
     }
 
     private IEnumerator AttackPose(Vector3 targetPosition, AttackMotion motion)
@@ -1312,6 +1421,14 @@ public abstract class Unit : MonoBehaviour
 
     private void RestoreAttackPose()
     {
+        if (attackSpriteRenderer != null)
+        {
+            attackSpriteRenderer.sprite = attackRestSprite;
+            attackSpriteRenderer.flipX = attackRestFlipX;
+        }
+        attackSpriteRenderer = null;
+        attackRestSprite = null;
+        attackImpactSprite = null;
         transform.localScale = attackRestScale;
         transform.rotation = attackRestRotation;
         attackPoseRoutine = null;

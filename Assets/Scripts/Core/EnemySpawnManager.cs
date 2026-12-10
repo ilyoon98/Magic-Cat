@@ -164,6 +164,9 @@ public class EnemySpawnManager : MonoBehaviour
     /// Inspector에 프리팹이 연결돼 있으면 Instantiate, 없으면 런타임으로 생성.
     /// </summary>
     public EnemyUnit SpawnEnemy(int enemyIndex, Vector2Int pos)
+        => SpawnEnemy(enemyIndex, pos, null);
+
+    internal EnemyUnit SpawnEnemy(int enemyIndex, Vector2Int pos, Vector2Int? splitOrigin)
     {
         if (!EnemyDataTable.Contains(enemyIndex))
         {
@@ -189,7 +192,8 @@ public class EnemySpawnManager : MonoBehaviour
         if (data.IsBoss) EnemyManager.Instance.SpawnBoss(enemy);
         else             EnemyManager.Instance.RegisterEnemy(enemy);
 
-        enemy.PlaceOnBoard(pos);
+        if (splitOrigin.HasValue) enemy.PlaceSpawnedFrom(pos, splitOrigin.Value);
+        else                      enemy.PlaceOnBoard(pos);
         return enemy;
     }
 

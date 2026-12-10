@@ -13,8 +13,6 @@ using System.Collections.Generic;
 /// </summary>
 public class GoblinUnit : EnemyUnit
 {
-    protected override void Awake() { base.Awake(); }
-
     public override void ExecuteTurn(PlayerUnit player)
     {
         if (!IsAlive || player == null) return;

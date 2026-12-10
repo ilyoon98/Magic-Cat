@@ -21,6 +21,7 @@ using System.Collections.Generic;
 public class GolemUnit : EnemyUnit
 {
     protected override string AttackIntentName => "광역 공격";
+    private const float SlamWindup = 0.15f;
     private int giantTurn = 0;
 
     // 경고 하이라이트 타일 목록
@@ -65,18 +66,24 @@ public class GolemUnit : EnemyUnit
         ClearAoeDanger();
         GameUI.Instance?.ShowNotify($"💀 {name} 광역 공격!", 1.2f);
 
-        Vector3 quakeTarget = IsInAoeRange(player.GridPos)
+        bool hitsPlayer = IsInAoeRange(player.GridPos);
+        Vector3 quakeTarget = hitsPlayer
             ? player.transform.position
             : transform.position + Vector3.down * 0.8f;
         PresentAttack(quakeTarget, true);
+        // 대상이 범위 밖이어도 내려찍기와 벽 발사는 같은 타격 신호를 사용한다.
+        EnemyAttackQueue.Schedule(this, SlamWindup, () => ResolveSlam(player, hitsPlayer, quakeTarget));
+    }
 
-        // ① 플레이어 피해
-        if (IsInAoeRange(player.GridPos))
-        {
-            QueueAttackDamage(player, attackDamage, 0.15f);
-        }
+    private void ResolveSlam(PlayerUnit player, bool hitsPlayer, Vector3 quakeTarget)
+    {
+        PresentQueuedAttackImpact(quakeTarget);
+        LaunchSlamWalls();
+        if (hitsPlayer) QueueAttackDamage(player, attackDamage, 0f);
+    }
 
-        // ② 벽은 도착 칸을 예약하고, 플레이어에게 닿는 시점에 피해를 적용한다.
+    private void LaunchSlamWalls()
+    {
         var walls = WallManager.Instance;
         if (walls == null) return;
         foreach (var wp in GetLaunchWalls(walls))

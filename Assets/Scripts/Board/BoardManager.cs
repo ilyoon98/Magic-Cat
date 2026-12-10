@@ -13,6 +13,7 @@ public class BoardManager : MonoBehaviour
 
     public int Width  => width;
     public int Height => height;
+    internal float WorldWidth => width * tileSize;
     internal int LayoutVersion { get; private set; }
     internal int ThreatLayoutVersion { get; private set; }
 
@@ -173,5 +174,6 @@ public class BoardManager : MonoBehaviour
         if (camera == null) return;
         float margin = Mathf.Lerp(1.48f, 1.78f, Mathf.InverseLerp(1f, 1.25f, scale));
         camera.orthographicSize = Mathf.Max(width, height) * tileSize / 2f + margin;
+        PortraitPanel.Instance?.RefreshPortraitLayout();
     }
 }

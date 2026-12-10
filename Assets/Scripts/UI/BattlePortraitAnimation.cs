@@ -1,10 +1,14 @@
 using System;
 using UnityEngine;
 
-/// <summary>Loads a stage's battle portrait atlas and samples its authored frame timings.</summary>
+/// <summary>Loads the HP and hit frames from a stage's battle portrait atlas.</summary>
 internal sealed class BattlePortraitAnimation : IDisposable
 {
     private readonly Sequence[] sequences = new Sequence[4];
+    private Sequence hitSequence;
+
+    internal float HitDurationSeconds => (hitSequence?.DurationMs ?? 0) / 1000f;
+    internal (Vector2 FrameSize, Rect Content, float StandingHeight) Framing { get; private set; }
 
     internal static BattlePortraitAnimation Load(int stage)
     {
@@ -16,77 +20,109 @@ internal sealed class BattlePortraitAnimation : IDisposable
         AtlasData data = JsonUtility.FromJson<AtlasData>(manifest.text);
         if (data?.animations == null || data.animations.Length != 4) return null;
 
-        var idle = new BattlePortraitAnimation();
+        var portrait = new BattlePortraitAnimation();
         foreach (AnimationData animation in data.animations)
         {
-            if (animation.hp < 0 || animation.hp >= idle.sequences.Length ||
-                idle.sequences[animation.hp] != null || animation.frames == null || animation.frames.Length == 0)
+            if (animation == null || animation.hp < 0 || animation.hp >= portrait.sequences.Length ||
+                portrait.sequences[animation.hp] != null)
             {
-                idle.Dispose();
+                portrait.Dispose();
                 return null;
             }
 
-            var sequence = new Sequence(animation.frames.Length);
-            idle.sequences[animation.hp] = sequence;
-            int elapsedMs = 0;
-            for (int i = 0; i < animation.frames.Length; i++)
+            Sequence sequence = LoadSequence(texture, data.pivotNormalized, animation.frames);
+            if (sequence == null)
             {
-                FrameData frame = animation.frames[i];
-                if (frame.x < 0 || frame.y < 0 || frame.width <= 0 || frame.height <= 0 ||
-                    frame.x + frame.width > texture.width || frame.y + frame.height > texture.height ||
-                    frame.durationMs <= 0)
-                {
-                    idle.Dispose();
-                    return null;
-                }
-
-                // The manifest uses top-left coordinates. Unity sprite rects use bottom-left.
-                var rect = new Rect(frame.x, texture.height - frame.y - frame.height, frame.width, frame.height);
-                Sprite sprite = Sprite.Create(texture, rect, data.pivotNormalized, frame.height, 0, SpriteMeshType.FullRect);
-                sprite.name = frame.name;
-                sequence.Frames[i] = sprite;
-                elapsedMs += frame.durationMs;
-                sequence.EndTimesMs[i] = elapsedMs;
+                portrait.Dispose();
+                return null;
             }
+            portrait.sequences[animation.hp] = sequence;
         }
-        return idle;
+
+        portrait.hitSequence = LoadSequence(texture, data.pivotNormalized, data.hit);
+        var framing = data.framing;
+        Vector2 frameSize = portrait.sequences[3].Frames[0].rect.size;
+        if (framing != null && framing.standingHeight > 0 && framing.standingHeight <= framing.height
+            && framing.x >= 0 && framing.x + framing.width <= frameSize.x && framing.width > 0
+            && framing.y >= 0 && framing.y + framing.height <= frameSize.y)
+        {
+            portrait.Framing = (frameSize, new Rect(framing.x, framing.y, framing.width, framing.height), framing.standingHeight);
+        }
+        return portrait;
     }
 
-    internal float GetDurationSeconds(int hp) => sequences[hp].EndTimesMs[^1] / 1000f;
+    private static Sequence LoadSequence(Texture2D texture, Vector2 pivot, FrameData[] frames)
+    {
+        if (frames == null || frames.Length == 0) return null;
+
+        var sequence = new Sequence(frames.Length);
+        int elapsedMs = 0;
+        for (int i = 0; i < frames.Length; i++)
+        {
+            FrameData frame = frames[i];
+            if (frame == null || frame.x < 0 || frame.y < 0 || frame.width <= 0 || frame.height <= 0 ||
+                frame.width > texture.width - frame.x || frame.height > texture.height - frame.y ||
+                frame.durationMs <= 0 || frame.durationMs > int.MaxValue - elapsedMs)
+            {
+                sequence.Dispose();
+                return null;
+            }
+
+            // The manifest uses top-left coordinates. Unity sprite rects use bottom-left.
+            var rect = new Rect(frame.x, texture.height - frame.y - frame.height, frame.width, frame.height);
+            Sprite sprite = Sprite.Create(texture, rect, pivot, frame.height, 0, SpriteMeshType.FullRect);
+            sprite.name = frame.name;
+            sequence.Frames[i] = sprite;
+            elapsedMs += frame.durationMs;
+            sequence.EndTimesMs[i] = elapsedMs;
+        }
+        return sequence;
+    }
+
+    internal float GetDurationSeconds(int hp) => sequences[hp].DurationMs / 1000f;
+
+    internal Sprite SampleHit(float elapsedSeconds) => hitSequence?.Sample(Mathf.Max(0f, elapsedSeconds) * 1000f);
 
     internal Sprite Sample(int hp, float elapsedSeconds)
     {
         Sequence sequence = sequences[hp];
         float timeMs = Mathf.Max(0f, elapsedSeconds) * 1000f;
         // The defeat pose holds on its last frame until the result screen opens.
-        if (hp != 0) timeMs %= sequence.EndTimesMs[^1];
-
-        int index = 0;
-        while (index < sequence.Frames.Length - 1 && timeMs >= sequence.EndTimesMs[index])
-            index++;
-
-        return sequence.Frames[index];
+        if (hp != 0) timeMs %= sequence.DurationMs;
+        return sequence.Sample(timeMs);
     }
 
     public void Dispose()
     {
         foreach (Sequence sequence in sequences)
-        {
-            if (sequence == null) continue;
-            foreach (Sprite sprite in sequence.Frames)
-                if (sprite != null) UnityEngine.Object.Destroy(sprite);
-        }
+            sequence?.Dispose();
+        hitSequence?.Dispose();
     }
 
-    private sealed class Sequence
+    private sealed class Sequence : IDisposable
     {
         public readonly Sprite[] Frames;
         public readonly int[] EndTimesMs;
+        public int DurationMs => EndTimesMs[^1];
 
         public Sequence(int count)
         {
             Frames = new Sprite[count];
             EndTimesMs = new int[count];
+        }
+
+        public Sprite Sample(float timeMs)
+        {
+            int index = 0;
+            while (index < Frames.Length - 1 && timeMs >= EndTimesMs[index])
+                index++;
+            return Frames[index];
+        }
+
+        public void Dispose()
+        {
+            foreach (Sprite sprite in Frames)
+                if (sprite != null) UnityEngine.Object.Destroy(sprite);
         }
     }
 
@@ -94,7 +130,15 @@ internal sealed class BattlePortraitAnimation : IDisposable
     private sealed class AtlasData
     {
         public Vector2 pivotNormalized = default;
+        public FramingData framing = null;
         public AnimationData[] animations = null;
+        public FrameData[] hit = null;
+    }
+
+    [Serializable]
+    private sealed class FramingData
+    {
+        public int x = 0, y = 0, width = 0, height = 0, standingHeight = 0;
     }
 
     [Serializable]

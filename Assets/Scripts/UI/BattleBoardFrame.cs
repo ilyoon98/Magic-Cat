@@ -4,6 +4,7 @@ internal static class BattleBoardFrame
 {
     private const int Step = 32;
     private const int Left = 17, Bottom = 9, Padding = 28;
+    internal const float RightOverhang = (Padding - Left) / (float)Step;
     private static readonly string[] Digits =
     {
         "111101101101111","010110010010111","111001111100111","111001111001111","101101111001001",

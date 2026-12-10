@@ -13,6 +13,7 @@ public class EnemyManager : MonoBehaviour
     /// 여러 적이 동시에 사망해도 체크는 1회만 실행.
     /// </summary>
     private bool _mapClearCheckPending = false;
+    private float enemyDefeatPresentationEndAt;
     public bool IsAwaitingMapClear => _mapClearCheckPending && activeEnemies.Count == 0;
 
     private void Awake()
@@ -34,6 +35,7 @@ public class EnemyManager : MonoBehaviour
     public void OnEnemyDefeated(EnemyUnit enemy)
     {
         activeEnemies.Remove(enemy);
+        enemyDefeatPresentationEndAt = Mathf.Max(enemyDefeatPresentationEndAt, enemy.EnemyDefeatPresentationEndAt);
         Debug.Log($"[EnemyManager] 적 처치. 남은: {activeEnemies.Count}");
         // 1프레임 지연 후 체크 — 슬라임 분열 등 사망 직후 스폰이 완료된 뒤 판정
         if (activeEnemies.Count == 0 && !_mapClearCheckPending)
@@ -51,7 +53,7 @@ public class EnemyManager : MonoBehaviour
         yield return null; // 이번 프레임의 분열 스폰 등 완료 대기
         // 마지막 적의 사망 페이드가 보인 뒤 클리어 화면으로 전환한다.
         yield return new WaitForSeconds(0.32f);
-        while (activeEnemies.Count == 0 && SkillProjectile.HasActiveProjectiles)
+        while (activeEnemies.Count == 0 && (SkillProjectile.HasActiveProjectiles || Time.time < enemyDefeatPresentationEndAt))
             yield return null;
         _mapClearCheckPending = false;
 
@@ -132,6 +134,7 @@ public class EnemyManager : MonoBehaviour
         // 뒤늦게 실행되지 않도록 보류 중인 코루틴까지 함께 정리한다.
         StopAllCoroutines();
         _mapClearCheckPending = false;
+        enemyDefeatPresentationEndAt = 0f;
 
         foreach (var enemy in activeEnemies)
         {

@@ -107,8 +107,17 @@ public class EnemyUnit : Unit
     private IEnemyPresentationEffects presentationEffects;
     private EnemyOutline outline;
     private EnemyHitMotion hitMotion;
+    private Sprite[] attackFrames;
+    private Sprite[] reactionFrames;
+    private Sprite[] defeatFrames;
 
     private protected override UnitMotionProfile MotionProfile => archetype.Motion;
+    private protected override bool HasPendingAttackImpact => EnemyAttackQueue.HasPendingFor(this);
+    private protected override Sprite[] AttackPoseFrames => attackFrames;
+    private protected override Sprite[] EnemyReactionFrames => reactionFrames;
+    private protected override Sprite[] EnemyDefeatFrames => defeatFrames;
+    private protected override bool BoardArtworkFacesLeft => archetype.ArtworkFacesLeft;
+    internal string ImpactFramesPath => archetype.Sprites.Impact;
 
     [HideInInspector] public int moveSpeed  = 1;
     [HideInInspector] public EnemyDataTable.AttackType attackType = EnemyDataTable.AttackType.Strike;
@@ -128,6 +137,13 @@ public class EnemyUnit : Unit
         moveSpeed = data.MoveSpeed;
         attackType = data.AttackType;
         archetype = definition;
+        if (BoardArtworkFacesLeft && TryGetComponent<SpriteRenderer>(out var renderer))
+            renderer.flipX = ShouldFlipBoardSprite(_facingDir < 0);
+        attackFrames = UnitSpriteCache.LoadBoardFrames(definition.Sprites.Attack, 3);
+        reactionFrames = UnitSpriteCache.LoadBoardFrames(definition.Sprites.Reaction,
+            definition.Defeat.Path == null ? 2 : 1);
+        defeatFrames = UnitSpriteCache.LoadBoardFrames(definition.Defeat.Path, definition.Defeat.Frames,
+            pixelsPerUnit: 64);
         presentationEffects = effects;
         outline = GetComponent<EnemyOutline>() ?? gameObject.AddComponent<EnemyOutline>();
         outline.Initialize(data.IsBoss, definition.Accent);
@@ -143,7 +159,14 @@ public class EnemyUnit : Unit
     protected override void OnAttackPresented(Vector3 target, bool heavy)
     {
         AccentAttackOutline(heavy);
-        presentationEffects?.PlayEnemyAttackVisual(archetype.Visual, transform.position, target);
+        if (!IsSpriteAttackWindingUp)
+            presentationEffects?.PlayEnemyAttackVisual(archetype.Visual, transform.position, target);
+    }
+
+    internal void PresentQueuedAttackImpact(Vector3 target)
+    {
+        if (ShowAttackImpactFrame())
+            presentationEffects?.PlayEnemyAttackVisual(archetype.Visual, transform.position, target);
     }
 
     protected void AccentAttackOutline(bool heavy) =>
@@ -189,7 +212,12 @@ public class EnemyUnit : Unit
         GetComponent<EnemyHPDisplay>()?.UpdateDisplay();
     }
 
-    protected override void OnDamagePresented(bool critical) => hitMotion?.Play(critical);
+    protected override void OnDamagePresented(bool critical)
+    {
+        Sprite[] frames = EnemyReactionFrames;
+        if (IsAlive || frames == null)
+            hitMotion?.Play(critical, frames?[0]);
+    }
 
     public virtual void ExecuteTurn(PlayerUnit player)
     {
@@ -367,7 +395,7 @@ public class EnemyUnit : Unit
         if (dx == 0) return;                    // 상하 이동 → 마지막 방향 유지
         _facingDir = dx > 0 ? 1 : -1;
         var sr = GetComponent<SpriteRenderer>();
-        if (sr != null) sr.flipX = (_facingDir < 0);
+        if (sr != null) sr.flipX = ShouldFlipBoardSprite(_facingDir < 0);
     }
 
     /// <summary>PlaceOnBoard 오버라이드 — 이동 후 방향 갱신</summary>
@@ -377,6 +405,13 @@ public class EnemyUnit : Unit
         base.PlaceOnBoard(pos);
         if (_initialPlaced) UpdateFacing(oldPos, pos);
         else                _initialPlaced = true;
+    }
+
+    internal void PlaceSpawnedFrom(Vector2Int pos, Vector2Int origin)
+    {
+        UpdateFacing(origin, pos);
+        base.PlaceOnBoard(pos, BoardManager.Instance.GridToWorld(origin));
+        _initialPlaced = true;
     }
 
     // ── BFS 경로탐색 ──────────────────────────────────────────────────────
@@ -470,6 +505,11 @@ public class EnemyUnit : Unit
 
     protected override void OnDeath()
     {
+        if (EnemyReactionFrames != null || EnemyDefeatFrames != null)
+        {
+            EnemyAttackQueue.Cancel(this);
+            hitMotion?.StopMotion();
+        }
         ClearWarning();
         base.OnDeath();
         EnemyManager.Instance?.OnEnemyDefeated(this);

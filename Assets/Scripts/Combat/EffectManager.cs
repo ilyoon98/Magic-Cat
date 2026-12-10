@@ -132,8 +132,12 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             PlayTrap(source.Origin ?? position);
         else if (key != "Archmage")
         {
-            if (!PlayPrefab(prefab, position, size, 1.52f)) SpawnFallback(position, style);
-            if (slash) StartCoroutine(AnimateImpactAccent(position, color, heavy ? 1.32f : 0.92f, true));
+            bool flipX = source.Origin.HasValue && source.Origin.Value.x > position.x;
+            if (!TryPlayEnemyPixelHit(source.Attacker?.ImpactFramesPath, position, heavy, flipX))
+            {
+                if (!PlayPrefab(prefab, position, size, 1.52f)) SpawnFallback(position, style);
+                if (slash) StartCoroutine(AnimateImpactAccent(position, color, heavy ? 1.32f : 0.92f, true));
+            }
         }
         Vector2 direction = source.Origin.HasValue ? (Vector2)(position - source.Origin.Value) : Vector2.down;
         StartCameraShake(heavy ? 0.20f : 0.125f, heavy ? 0.11f : 0.056f, direction);
@@ -152,7 +156,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         "Orc" => new Color(0.98f, 0.34f, 0.19f),
         "Centaur" => new Color(1f, 0.74f, 0.25f),
         "BriarHound" => new Color(0.67f, 0.88f, 0.37f),
-        "Slime" => new Color(0.38f, 0.84f, 0.55f),
+        "Slime" => new Color(0.72f, 0.44f, 0.95f),
         "Eyeball" => new Color(0.95f, 0.45f, 0.58f),
         "ShadowHand" => new Color(0.75f, 0.44f, 0.98f),
         "Golem" or "WallLaunch" => new Color(0.86f, 0.63f, 0.43f),
@@ -174,11 +178,44 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         if (critical) PlayCritical(position);
         else PlayBlood(position);
     }
+
+    internal bool TryPlayEnemyPixelHit(string path, Vector3 position, bool heavy, bool flipX = false)
+    {
+        Sprite[] frames = UnitSpriteCache.LoadBoardFrames(path, 3);
+        if (frames == null) return false;
+        StartCoroutine(AnimateEnemyPixelHit(position, heavy, flipX, frames));
+        return true;
+    }
+
+    private IEnumerator AnimateEnemyPixelHit(Vector3 position, bool heavy, bool flipX, Sprite[] frames)
+    {
+        var effect = new GameObject("EnemyPixelHit").AddComponent<SpriteRenderer>();
+        effect.transform.SetParent(transform, false);
+        effect.transform.position = position + Vector3.up * 0.08f;
+        effect.transform.localScale = Vector3.one * (heavy ? 1.02f : 0.76f);
+        effect.sortingOrder = 13;
+        effect.flipX = flipX;
+        effect.color = new Color(1f, 1f, 1f, CombatPresentationSettings.FlashEnabled ? 1f : 0.67f);
+
+        for (int i = 0; i < frames.Length; i++)
+        {
+            effect.sprite = frames[i];
+            yield return new WaitForSecondsRealtime(i == 0 ? 0.045f : 0.055f);
+        }
+        Destroy(effect.gameObject);
+    }
+
     public void PlayEnemyDefeat(Vector3 pos, bool boss) =>
         StartCoroutine(AnimateEnemyDefeat(pos, boss));
     public void PlayTrap(Vector3 pos)
     {
+        var board = BoardManager.Instance;
+        var trap = board != null ? FloorObjectManager.Instance?.GetAt(board.WorldToGrid(pos)) : null;
+        if (trap?.HasTrapAttackEffect == true) return;
+
         Spawn(palette?.trap, pos, FallbackFxStyle.Trap, 1.38f, 1.5f);
+        if (trap?.IsPlayingTrapTrigger == true) return;
+
         StartCoroutine(AnimateTrapTileFlash(pos));
         foreach (Vector3 direction in new[] { Vector3.up, Vector3.left, Vector3.right })
             StartCoroutine(AnimateAttackStreak(pos, pos + direction * 0.66f, new Color(1f, 0.29f, 0.37f), true));
@@ -274,8 +311,7 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 break;
             case EnemyAttackVisual.SmallSlimePounce:
                 StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0f, 0.07f),
-                    new Color(0.60f, 0.95f, 1f, 0.82f), false, 0f));
-                StartCoroutine(AnimateImpactAccent(to, new Color(0.38f, 0.82f, 1f), 0.68f, false));
+                    new Color(0.83f, 0.60f, 1f, 0.82f), false, 0f));
                 break;
             case EnemyAttackVisual.EyeballRay:
                 StartCoroutine(AnimateAttackStreak(from, to, GetImpactColor("Eyeball"), false));
@@ -339,6 +375,9 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     {
         switch (visual)
         {
+            case EnemyAttackVisual.SmallSlimePounce:
+                TryPlayEnemyPixelHit(EnemyArchetype.SlimeSplashFrames, pos + Vector3.down * 0.32f, false);
+                break;
             case EnemyAttackVisual.StarMothPrism:
                 SpawnFallback(pos, FallbackFxStyle.SkillQ);
                 StartCoroutine(AnimateImpactAccent(pos, new Color(0.38f, 1f, 0.88f), 0.96f, false));
@@ -516,7 +555,8 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
 
     private IEnumerator AnimateGroundQuake(Vector3 from, Vector3 to)
     {
-        Vector3 center = Vector3.Lerp(from, to, 0.62f);
+        float fistOffset = Mathf.Clamp(to.x - from.x, -1f, 1f) * 0.12f;
+        Vector3 center = from + new Vector3(fistOffset, -0.33f, 0f);
         StartCoroutine(AnimateImpactAccent(center, new Color(0.86f, 0.56f, 0.22f), 1.42f, false));
         yield return new WaitForSeconds(0.045f);
         StartCoroutine(AnimateImpactAccent(to, new Color(1f, 0.78f, 0.32f), 1.08f, false));

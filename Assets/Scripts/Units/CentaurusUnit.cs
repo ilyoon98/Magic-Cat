@@ -24,12 +24,17 @@ public class CentaurusUnit : EnemyUnit
     protected override string AttackIntentName => "돌진";
     private int        centaurusTurn = 0;
     private Vector2Int chargeDir     = Vector2Int.zero;
+    private Sprite[] chargeFrames;
 
     // 예고 하이라이트 타일 목록 (warningTiles와 별도 관리)
     private readonly List<Vector2Int> chargeDangerTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> projectedChargeTiles = new List<Vector2Int>();
 
-    protected override void Awake() { base.Awake(); }
+    protected override void Awake()
+    {
+        base.Awake();
+        chargeFrames = UnitSpriteCache.LoadBoardFrames("Units/Stage1/Centaurus_Stage1_Charge", 3, pixelsPerUnit: 64);
+    }
 
     // ── 턴 진입점 ────────────────────────────────────────────────────────
     public override void ExecuteTurn(PlayerUnit player)
@@ -103,16 +108,7 @@ public class CentaurusUnit : EnemyUnit
         if (target != null) chargeEnd = target.transform.position;
         OnAttackPresented(chargeEnd, true);
 
-        Vector2Int targetedTile = target != null ? target.GridPos : default;
-        StartCoroutine(ChargeCoroutine(BeginBoardMotion(), chargePath, () =>
-        {
-            if (target != null && target.IsAlive && target.GridPos == targetedTile)
-            {
-                target.TakeImpact(attackDamage, new CombatHitSource(this));
-            }
-            if (water != null && FloorObjectManager.Instance?.GetAt(GridPos) == water)
-                ActivateLandingTile(water.GridPos);
-        }));
+        StartCoroutine(ChargeCoroutine(BeginBoardMotion(), direction, chargePath, target, water));
     }
 
     private void TraceCharge(Vector2Int direction, bool forecast, List<Vector2Int> path,
@@ -145,10 +141,18 @@ public class CentaurusUnit : EnemyUnit
         }
     }
 
-    private IEnumerator ChargeCoroutine(int motion, List<Vector2Int> path, System.Action onComplete)
+    private IEnumerator ChargeCoroutine(int motion, Vector2Int direction, List<Vector2Int> path, PlayerUnit target, FloorObject water)
     {
         const float stepDuration = 0.065f;
         Vector2Int prevPos = GridPos;
+        Vector2Int targetedTile = target != null ? target.GridPos : default;
+        var renderer = chargeFrames != null ? GetComponent<SpriteRenderer>() : null;
+        if (renderer != null)
+        {
+            UpdateFacing(GridPos, GridPos + direction);
+            SetBoardMotionSprite(motion, renderer, chargeFrames[0]);
+        }
+        bool showedGallop = false;
         foreach (var pos in path)
         {
             if (!OwnsBoardMotion(motion)) yield break;
@@ -164,6 +168,11 @@ public class CentaurusUnit : EnemyUnit
             while (elapsed < stepDuration)
             {
                 if (!OwnsBoardMotion(motion)) yield break;
+                if (!showedGallop && renderer != null && elapsed >= 0.025f)
+                {
+                    SetBoardMotionSprite(motion, renderer, chargeFrames[1]);
+                    showedGallop = true;
+                }
                 transform.position = Vector3.Lerp(startPos, targetPos, elapsed / stepDuration);
                 elapsed += Time.deltaTime;
                 yield return null;
@@ -172,7 +181,25 @@ public class CentaurusUnit : EnemyUnit
             transform.position = targetPos;
             prevPos = pos;
         }
-        if (CompleteBoardMotion(motion)) onComplete?.Invoke();
+        if (!OwnsBoardMotion(motion)) yield break;
+        if (target != null && target.IsAlive && target.GridPos == targetedTile)
+        {
+            if (renderer != null)
+                SetBoardMotionSprite(motion, renderer, chargeFrames[2]);
+            else if (!CompleteBoardMotion(motion))
+                yield break;
+
+            target.TakeImpact(attackDamage, new CombatHitSource(this));
+            if (renderer != null)
+            {
+                yield return new WaitForSeconds(0.09f);
+                CompleteBoardMotion(motion);
+            }
+            yield break;
+        }
+
+        if (CompleteBoardMotion(motion) && water != null && FloorObjectManager.Instance?.GetAt(GridPos) == water)
+            ActivateLandingTile(water.GridPos);
     }
 
     // ── 예고 하이라이트 관리 ─────────────────────────────────────────────

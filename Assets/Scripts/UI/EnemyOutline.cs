@@ -13,6 +13,7 @@ internal sealed class EnemyOutline : MonoBehaviour
     private SpriteRenderer source;
     private SpriteRenderer outline;
     private Sprite lastSprite;
+    private Sprite impactSprite;
     private MaterialPropertyBlock properties;
     private Color restColor;
     private Color attackColor;
@@ -28,9 +29,18 @@ internal sealed class EnemyOutline : MonoBehaviour
 
     internal void Accent(float seconds) => accentUntil = Time.unscaledTime + seconds;
 
-    internal void SetImpactOffset(Vector2 offset)
+    internal void HideForDefeat()
+    {
+        if (outline != null) outline.enabled = false;
+        enabled = false;
+    }
+
+    internal void SetImpactPose(Vector2 offset, Sprite sprite)
     {
         if (outline != null) outline.transform.localPosition = offset;
+        if (impactSprite == sprite) return;
+        impactSprite = sprite;
+        Refresh();
     }
 
     private void Awake()
@@ -53,12 +63,13 @@ internal sealed class EnemyOutline : MonoBehaviour
     private void Refresh()
     {
         if (outline == null || source == null) return;
-        outline.enabled = source.enabled && source.sprite != null;
+        Sprite visibleSprite = impactSprite != null ? impactSprite : source.sprite;
+        outline.enabled = source.enabled && visibleSprite != null;
         if (!outline.enabled) return;
 
-        if (source.sprite != lastSprite)
+        if (visibleSprite != lastSprite)
         {
-            lastSprite = source.sprite;
+            lastSprite = visibleSprite;
             outline.sprite = GetFullSprite(lastSprite);
             Vector2 min = Vector2.one;
             Vector2 max = Vector2.zero;

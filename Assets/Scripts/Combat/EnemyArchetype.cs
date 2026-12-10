@@ -54,6 +54,7 @@ internal sealed class UnitMotionProfile
 /// <summary>몬스터가 생성될 때 AI 유형과 전투 표현을 한 번 연결한다.</summary>
 internal sealed class EnemyArchetype
 {
+    internal const string SlimeSplashFrames = "Effects/Slime_PixelSplash";
     private static readonly EnemyArchetype Default = new(Use<EnemyUnit>, EnemyAttackVisual.Generic,
         UnitMotionProfile.Default, new Color(1f, 0.58f, 0.33f));
 
@@ -61,19 +62,35 @@ internal sealed class EnemyArchetype
     {
         [1] = Make<GoblinUnit>(EnemyAttackVisual.GoblinSlash, new Color(1f, 0.61f, 0.22f),
             new AttackMotion(0.18f, -0.14f, 20f, 0.19f, 0.18f),
-            move: (0.12f, 0.13f, false), spawn: (0.42f, 0.24f, 0.18f, -8f, 0f)),
+            move: (0.12f, 0.13f, false), spawn: (0.42f, 0.24f, 0.18f, -8f, 0f),
+            sprites: ("Units/Stage1/Goblin_Stage1_Slash", "Units/Stage1/Goblin_Stage1_Reactions", "Effects/Goblin_PixelHit"),
+            artworkFacesLeft: true),
         [2] = Make<EnemyUnit>(EnemyAttackVisual.OrcCleave, new Color(1f, 0.40f, 0.21f),
-            new AttackMotion(0.25f, -0.13f, 32f, 0.29f, 0.28f)),
+            new AttackMotion(0.25f, -0.13f, 32f, 0.29f, 0.28f),
+            sprites: ("Units/Stage1/Orc_Stage1_Cleave", "Units/Stage1/Orc_Stage1_Reactions", "Effects/Orc_PixelHit"),
+            artworkFacesLeft: true),
         [3] = Make<CentaurusUnit>(EnemyAttackVisual.CentaurusCharge, new Color(1f, 0.70f, 0.21f),
             new AttackMotion(0.28f, -0.10f, 14f, 0.26f, 0.22f),
-            spawn: (0.50f, 0.34f, 0.18f, -6f, 0f)),
-        [4] = Make<SlimeUnit>(EnemyAttackVisual.SlimeLunge, new Color(0.30f, 0.84f, 1f),
-            new AttackMotion(0.35f, -0.26f, 5f, 0.24f, 0.26f)),
-        [5] = Make<SmallSlimeUnit>(EnemyAttackVisual.SmallSlimePounce, new Color(0.55f, 0.95f, 1f),
-            new AttackMotion(-0.16f, 0.36f, 8f, 0.18f, 0.24f)),
+            spawn: (0.50f, 0.34f, 0.18f, -6f, 0f),
+            sprites: (null, "Units/Stage1/Centaurus_Stage1_Reactions", "Effects/Centaurus_PixelHit"),
+            artworkFacesLeft: true),
+        [4] = Make<SlimeUnit>(EnemyAttackVisual.SlimeLunge, new Color(0.71f, 0.41f, 0.93f),
+            new AttackMotion(0.35f, -0.26f, 5f, 0.24f, 0.26f),
+            sprites: ("Units/Stage2/Slime_Stage2_Lunge", "Units/Stage2/Slime_Stage2_Hurt", SlimeSplashFrames),
+            artworkFacesLeft: true,
+            defeat: ("Units/Stage2/Slime_Stage2_Split", 13)),
+        [5] = Make<SmallSlimeUnit>(EnemyAttackVisual.SmallSlimePounce, new Color(0.80f, 0.58f, 0.97f),
+            new AttackMotion(-0.16f, 0.36f, 8f, 0.18f, 0.24f),
+            spawn: (0.38f, 0.26f, 0.23f, -7f, 0.20f),
+            sprites: ("Units/Stage2/SmallSlime_Stage2_Pounce", "Units/Stage2/SmallSlime_Stage2_Hurt", SlimeSplashFrames),
+            artworkFacesLeft: true,
+            defeat: ("Units/Stage2/SmallSlime_Stage2_Pop", 10)),
         [6] = Make<GolemUnit>(EnemyAttackVisual.GolemQuake, new Color(1f, 0.66f, 0.28f),
             new AttackMotion(0.32f, -0.31f, 9f, 0.32f, 0.34f),
-            move: (0.22f, 0.025f, true), spawn: (1.18f, 0.38f, 0.30f, 0f, 0f)),
+            move: (0.22f, 0.025f, true), spawn: (1.18f, 0.38f, 0.30f, 0f, 0f),
+            sprites: ("Units/Stage2/Golem_Stage2_Slam", "Units/Stage2/Golem_Stage2_Hurt", null),
+            artworkFacesLeft: true,
+            defeat: ("Units/Stage2/Golem_Stage2_Crumble", 18)),
         [7] = Make<EyeballUnit>(EnemyAttackVisual.EyeballRay, new Color(1f, 0.74f, 0.32f),
             new AttackMotion(-0.15f, 0.21f, 3f, 0.24f, 0.25f)),
         [8] = Make<ShadowHandUnit>(EnemyAttackVisual.ShadowClaw, new Color(0.80f, 0.40f, 1f),
@@ -91,7 +108,10 @@ internal sealed class EnemyArchetype
         [12] = Make<EnemyUnit>(EnemyAttackVisual.MartenArc, new Color(0.90f, 0.63f, 1f),
             new AttackMotion(0.22f, -0.06f, 25f, 0.21f, 0.17f)),
         [13] = Make<EnemyUnit>(EnemyAttackVisual.BriarLash, new Color(0.68f, 0.92f, 0.36f),
-            new AttackMotion(-0.14f, 0.23f, 25f, 0.25f, 0.29f)),
+            new AttackMotion(-0.14f, 0.23f, 25f, 0.25f, 0.29f),
+            sprites: ("Units/Stage1/BriarHound_Stage1_Lash", "Units/Stage1/BriarHound_Stage1_Reactions", "Effects/BriarHound_PixelHit"),
+            artworkFacesLeft: true,
+            defeat: ("Units/Stage1/BriarHound_Stage1_LeafDissolve", 16)),
         [14] = Make<EnemyUnit>(EnemyAttackVisual.OwlPulse, new Color(0.53f, 0.87f, 1f),
             new AttackMotion(0.30f, 0.12f, 5f, 0.29f, 0.20f)),
     };
@@ -100,14 +120,21 @@ internal sealed class EnemyArchetype
     internal readonly EnemyAttackVisual Visual;
     internal readonly UnitMotionProfile Motion;
     internal readonly Color Accent;
+    internal readonly (string Attack, string Reaction, string Impact) Sprites;
+    internal readonly bool ArtworkFacesLeft;
+    internal readonly (string Path, int Frames) Defeat;
 
     private EnemyArchetype(Func<GameObject, EnemyUnit> create, EnemyAttackVisual visual,
-        UnitMotionProfile motion, Color accent)
+        UnitMotionProfile motion, Color accent, (string Attack, string Reaction, string Impact) sprites = default,
+        bool artworkFacesLeft = false, (string Path, int Frames) defeat = default)
     {
         Create = create;
         Visual = visual;
         Motion = motion;
         Accent = accent;
+        Sprites = sprites;
+        ArtworkFacesLeft = artworkFacesLeft;
+        Defeat = defeat;
     }
 
     internal static EnemyArchetype Find(int index) => ByIndex.TryGetValue(index, out var archetype) ? archetype : Default;
@@ -117,6 +144,8 @@ internal sealed class EnemyArchetype
 
     private static EnemyArchetype Make<T>(EnemyAttackVisual visual, Color accent, AttackMotion attack,
         (float Time, float Arc, bool EffectOnLanding)? move = null,
-        (float Scale, float Time, float Lift, float Tilt, float Wobble)? spawn = null) where T : EnemyUnit =>
-        new(Use<T>, visual, new UnitMotionProfile(attack, move, spawn), accent);
+        (float Scale, float Time, float Lift, float Tilt, float Wobble)? spawn = null,
+        (string Attack, string Reaction, string Impact) sprites = default, bool artworkFacesLeft = false,
+        (string Path, int Frames) defeat = default) where T : EnemyUnit =>
+        new(Use<T>, visual, new UnitMotionProfile(attack, move, spawn), accent, sprites, artworkFacesLeft, defeat);
 }

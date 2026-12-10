@@ -4,7 +4,7 @@ using UnityEngine;
 /// 타일 위에 배치되는 바닥 오브젝트
 ///
 /// [Heart]   — 플레이어가 밟으면 HP +1 회복 후 사라짐
-/// [Trap]    — 밟으면 1 데미지, 발동 후 1턴 쿨다운
+/// [Trap]    — 밟으면 1 데미지, 발동 후 쿨다운
 /// [Element] — 원소포설 스킬로 생성. 원소별 효과:
 ///   불  → 화상 (DoT 1데미지 × 1턴), 밟는 순간 1회 발동 후 사라짐
 ///         전도 상태면 2데미지 × 1턴
@@ -26,6 +26,22 @@ public class FloorObject : MonoBehaviour
     // Trap 쿨다운
     private int  cooldownTurns = 0;
     public  bool IsActive => cooldownTurns == 0;
+    private const int TrapCooldownTurns = 2;
+    private const int TrapTriggerFrame = 1;
+    private const int TrapCooldownFrame = 6;
+    private const int TrapRearmFrame = 7;
+    private const int TrapFrameCount = 10;
+    private const int TrapCellPixels = 72;
+    private const int TrapLastTurnOverlayFrame = TrapFrameCount;
+    private const float TrapFramesPerSecond = 20f;
+    private enum TrapMotion { None, Trigger, Rearm }
+    private TrapMotion trapMotion;
+    private Sprite[] trapFrames;
+    private Sprite[] trapOverlayFrames;
+    private SpriteRenderer trapOverlay;
+    private float trapMotionStarted;
+    internal bool IsPlayingTrapTrigger => trapFrames != null && trapMotion == TrapMotion.Trigger;
+    internal bool HasTrapAttackEffect => trapOverlay != null && IsPlayingTrapTrigger;
 
     public string InfoTitle => Type switch
     {
@@ -82,6 +98,13 @@ public class FloorObject : MonoBehaviour
     private void LateUpdate()
     {
         if (sr == null || sr.sprite == null) return;
+
+        if (Type == ObjectType.Trap && trapFrames != null)
+        {
+            transform.localScale = visualBaseScale;
+            if (trapMotion != TrapMotion.None) UpdateTrapFrame();
+            return;
+        }
 
         float speed = Type == ObjectType.Heart ? 3.2f : 2.1f;
         float amount = Type == ObjectType.Heart ? 0.055f : (Type == ObjectType.Trap && IsActive ? 0.025f : 0f);
@@ -154,14 +177,15 @@ public class FloorObject : MonoBehaviour
     private bool ActivateTrap(Unit unit)
     {
         if (!IsActive) return false;
+        StartCooldown();
         if (unit is PlayerUnit)
             unit.TakeImpact(1, new CombatHitSource(null, "Trap", transform.position));
         else
         {
             unit.TakeDamage(1);
             EffectManager.Instance?.PlayTrap(transform.position);
+            AudioManager.Instance?.PlaySFX("SFX_Impact_Trap");
         }
-        StartCooldown();
         return true;
     }
 
@@ -327,8 +351,9 @@ public class FloorObject : MonoBehaviour
             if (cooldownTurns > 0)
             {
                 cooldownTurns--;
+                if (IsActive) StartTrapMotion(TrapMotion.Rearm);
                 UpdateVisual();
-                if (cooldownTurns == 0)
+                if (IsActive)
                 {
                     var tile = BoardManager.Instance.GetTile(GridPos);
                     if (tile != null && tile.IsOccupied && tile.OccupiedUnit != null)
@@ -360,8 +385,52 @@ public class FloorObject : MonoBehaviour
 
     private void StartCooldown()
     {
-        cooldownTurns = 2;
+        cooldownTurns = TrapCooldownTurns;
+        StartTrapMotion(TrapMotion.Trigger);
         UpdateVisual();
+    }
+
+    private void StartTrapMotion(TrapMotion motion)
+    {
+        trapMotion = motion;
+        trapMotionStarted = Time.time;
+    }
+
+    private void UpdateTrapFrame()
+    {
+        int frame = IsActive ? 0 : TrapCooldownFrame;
+        if (trapMotion != TrapMotion.None)
+        {
+            int start = trapMotion == TrapMotion.Trigger ? TrapTriggerFrame : TrapRearmFrame;
+            int end = trapMotion == TrapMotion.Trigger ? TrapCooldownFrame : TrapFrameCount;
+            int current = start + Mathf.FloorToInt((Time.time - trapMotionStarted) * TrapFramesPerSecond);
+            if (current < end) frame = current;
+            else trapMotion = TrapMotion.None;
+        }
+        if (sr.sprite != trapFrames[frame]) sr.sprite = trapFrames[frame];
+
+        if (trapOverlay == null) return;
+        int foregroundFrame = frame == TrapCooldownFrame && cooldownTurns == 1 ? TrapLastTurnOverlayFrame : frame;
+        if (trapOverlay.sprite != trapOverlayFrames[foregroundFrame])
+            trapOverlay.sprite = trapOverlayFrames[foregroundFrame];
+        trapOverlay.enabled = frame != 0;
+        float opacity = frame >= TrapTriggerFrame && frame < TrapCooldownFrame && !CombatPresentationSettings.FlashEnabled
+            ? CombatPresentationSettings.FlashScale : 1f;
+        trapOverlay.color = new Color(1f, 1f, 1f, opacity);
+    }
+
+    private void BuildTrapOverlay(string trapPath)
+    {
+        if (trapOverlay != null) return;
+        trapOverlayFrames = UnitSpriteCache.LoadBoardFrames(trapPath + "_Foreground", TrapFrameCount + 1,
+            pixelsPerUnit: TrapCellPixels);
+        if (trapOverlayFrames == null) return;
+
+        trapOverlay = new GameObject("TrapForeground").AddComponent<SpriteRenderer>();
+        trapOverlay.transform.SetParent(transform, false);
+        trapOverlay.sortingLayerID = sr.sortingLayerID;
+        trapOverlay.sortingOrder = sr.sortingOrder + 5;
+        trapOverlay.enabled = false;
     }
 
     // ── 비주얼 ───────────────────────────────────────────────────────────
@@ -381,7 +450,18 @@ public class FloorObject : MonoBehaviour
             {
                 // 새 바닥 오브젝트 전용 이미지 우선, 예전 Units 이미지는 호환 폴백으로 유지한다.
                 int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
-                Sprite trapSp = UnitSpriteCache.LoadSprite($"FloorObjects/Stage{stage}/Trap_Stage{stage}")
+                string trapPath = $"FloorObjects/Stage{stage}/Trap_Stage{stage}";
+                trapFrames ??= UnitSpriteCache.LoadBoardFrames(trapPath + "_Cycle", TrapFrameCount);
+                if (trapFrames != null)
+                {
+                    BuildTrapOverlay(trapPath);
+                    sr.color = Color.white;
+                    SetVisualScale(0.94f);
+                    UpdateTrapFrame();
+                    break;
+                }
+
+                Sprite trapSp = UnitSpriteCache.LoadSprite(trapPath)
                     ?? UnitSpriteCache.LoadSprite($"Units/Stage{stage}/Stage{stage}_Trap");
                 if (trapSp != null)
                 {

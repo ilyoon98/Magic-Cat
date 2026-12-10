@@ -1,7 +1,14 @@
 {
   "image": "Stage2_HP_Idle_Atlas.png",
+  "framing": {
+    "x": 9,
+    "y": 11,
+    "width": 93,
+    "height": 139,
+    "standingHeight": 137
+  },
   "atlasWidth": 672,
-  "atlasHeight": 640,
+  "atlasHeight": 800,
   "frameWidth": 112,
   "frameHeight": 160,
   "pivotNormalized": {
@@ -19,7 +26,7 @@
           "y": 0,
           "width": 112,
           "height": 160,
-          "durationMs": 650
+          "durationMs": 640
         },
         {
           "name": "Stage2_HP3_Idle_01",
@@ -35,7 +42,7 @@
           "y": 0,
           "width": 112,
           "height": 160,
-          "durationMs": 290
+          "durationMs": 380
         },
         {
           "name": "Stage2_HP3_Idle_03",
@@ -51,7 +58,7 @@
           "y": 0,
           "width": 112,
           "height": 160,
-          "durationMs": 330
+          "durationMs": 390
         },
         {
           "name": "Stage2_HP3_Idle_05",
@@ -59,7 +66,7 @@
           "y": 0,
           "width": 112,
           "height": 160,
-          "durationMs": 680
+          "durationMs": 540
         }
       ]
     },
@@ -73,7 +80,7 @@
           "y": 160,
           "width": 112,
           "height": 160,
-          "durationMs": 520
+          "durationMs": 530
         },
         {
           "name": "Stage2_HP2_Idle_01",
@@ -81,7 +88,7 @@
           "y": 160,
           "width": 112,
           "height": 160,
-          "durationMs": 420
+          "durationMs": 370
         },
         {
           "name": "Stage2_HP2_Idle_02",
@@ -89,7 +96,7 @@
           "y": 160,
           "width": 112,
           "height": 160,
-          "durationMs": 330
+          "durationMs": 390
         },
         {
           "name": "Stage2_HP2_Idle_03",
@@ -97,7 +104,7 @@
           "y": 160,
           "width": 112,
           "height": 160,
-          "durationMs": 130
+          "durationMs": 140
         },
         {
           "name": "Stage2_HP2_Idle_04",
@@ -105,7 +112,7 @@
           "y": 160,
           "width": 112,
           "height": 160,
-          "durationMs": 350
+          "durationMs": 420
         },
         {
           "name": "Stage2_HP2_Idle_05",
@@ -113,7 +120,7 @@
           "y": 160,
           "width": 112,
           "height": 160,
-          "durationMs": 650
+          "durationMs": 550
         }
       ]
     },
@@ -127,7 +134,7 @@
           "y": 320,
           "width": 112,
           "height": 160,
-          "durationMs": 440
+          "durationMs": 410
         },
         {
           "name": "Stage2_HP1_Idle_01",
@@ -135,7 +142,7 @@
           "y": 320,
           "width": 112,
           "height": 160,
-          "durationMs": 330
+          "durationMs": 300
         },
         {
           "name": "Stage2_HP1_Idle_02",
@@ -143,7 +150,7 @@
           "y": 320,
           "width": 112,
           "height": 160,
-          "durationMs": 320
+          "durationMs": 470
         },
         {
           "name": "Stage2_HP1_Idle_03",
@@ -151,7 +158,7 @@
           "y": 320,
           "width": 112,
           "height": 160,
-          "durationMs": 190
+          "durationMs": 180
         },
         {
           "name": "Stage2_HP1_Idle_04",
@@ -159,7 +166,7 @@
           "y": 320,
           "width": 112,
           "height": 160,
-          "durationMs": 420
+          "durationMs": 390
         },
         {
           "name": "Stage2_HP1_Idle_05",
@@ -167,7 +174,7 @@
           "y": 320,
           "width": 112,
           "height": 160,
-          "durationMs": 700
+          "durationMs": 650
         }
       ]
     },
@@ -181,7 +188,7 @@
           "y": 480,
           "width": 112,
           "height": 160,
-          "durationMs": 340
+          "durationMs": 120
         },
         {
           "name": "Stage2_HP0_Idle_01",
@@ -189,7 +196,7 @@
           "y": 480,
           "width": 112,
           "height": 160,
-          "durationMs": 340
+          "durationMs": 120
         },
         {
           "name": "Stage2_HP0_Idle_02",
@@ -197,7 +204,7 @@
           "y": 480,
           "width": 112,
           "height": 160,
-          "durationMs": 380
+          "durationMs": 165
         },
         {
           "name": "Stage2_HP0_Idle_03",
@@ -205,7 +212,7 @@
           "y": 480,
           "width": 112,
           "height": 160,
-          "durationMs": 360
+          "durationMs": 225
         },
         {
           "name": "Stage2_HP0_Idle_04",
@@ -213,7 +220,7 @@
           "y": 480,
           "width": 112,
           "height": 160,
-          "durationMs": 390
+          "durationMs": 300
         },
         {
           "name": "Stage2_HP0_Idle_05",
@@ -221,9 +228,35 @@
           "y": 480,
           "width": 112,
           "height": 160,
-          "durationMs": 590
+          "durationMs": 1470
         }
       ]
+    }
+  ],
+  "hit": [
+    {
+      "name": "Stage2_Hit_00",
+      "x": 0,
+      "y": 640,
+      "width": 112,
+      "height": 160,
+      "durationMs": 75
+    },
+    {
+      "name": "Stage2_Hit_01",
+      "x": 112,
+      "y": 640,
+      "width": 112,
+      "height": 160,
+      "durationMs": 85
+    },
+    {
+      "name": "Stage2_Hit_02",
+      "x": 224,
+      "y": 640,
+      "width": 112,
+      "height": 160,
+      "durationMs": 70
     }
   ]
 }

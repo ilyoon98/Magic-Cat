@@ -18,6 +18,7 @@ public static class UnitSpriteCache
     private static Sprite _bottomShadeSprite;
     private static Sprite _playerTokenSprite;
     private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
+    private static readonly Dictionary<string, Sprite[]> BoardFrameCache = new();
 
     // Enter Play Mode Options에서 Domain Reload를 꺼 둔 경우에도 이전 플레이 세션의
     // 초상화 fallback이 남지 않도록 매 플레이 시작 전에 런타임 캐시를 비운다.
@@ -29,6 +30,7 @@ public static class UnitSpriteCache
         _bottomShadeSprite = null;
         _playerTokenSprite = null;
         SpriteCache.Clear();
+        BoardFrameCache.Clear();
     }
 
     public static Sprite CircleSprite
@@ -111,6 +113,31 @@ public static class UnitSpriteCache
         return textureSprite;
     }
 
+    internal static Sprite[] LoadBoardFrames(string path, int frameCount, int pixelsPerUnit = 0)
+    {
+        if (string.IsNullOrEmpty(path) || frameCount <= 0) return null;
+        if (BoardFrameCache.TryGetValue(path, out Sprite[] cached))
+        {
+            float expected = pixelsPerUnit > 0 ? pixelsPerUnit : cached[0].rect.height;
+            return cached.Length == frameCount && cached[0].pixelsPerUnit == expected ? cached : null;
+        }
+
+        Texture2D texture = Resources.Load<Texture2D>(path);
+        if (texture == null || texture.width != texture.height * frameCount)
+            return null;
+
+        int size = texture.height;
+        int ppu = pixelsPerUnit > 0 ? pixelsPerUnit : size;
+        var frames = new Sprite[frameCount];
+        for (int i = 0; i < frames.Length; i++)
+        {
+            var rect = new Rect(i * size, 0, size, size);
+            frames[i] = Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+        }
+        BoardFrameCache[path] = frames;
+        return frames;
+    }
+
     /// <summary>
     /// 플레이어 전용 보드 스프라이트를 찾는다.
     /// 전용 Units 이미지가 없으면 사용자가 보관한 HP별 Characters/Portraits 이미지를 사용한다.
@@ -153,11 +180,12 @@ public static class UnitSpriteCache
 
         if (stage is 2 or 3)
         {
-            Sprite pixelPortrait = LoadSprite($"Units/Stage{stage}/Player_Stage{stage}_Pixel");
-            if (pixelPortrait != null)
+            string boardPath = $"Units/Stage{stage}/Player_Stage{stage}";
+            Sprite boardPortrait = LoadSprite(boardPath + "_Board") ?? LoadSprite(boardPath + "_Pixel");
+            if (boardPortrait != null)
             {
-                SpriteCache[cacheKey] = pixelPortrait;
-                return pixelPortrait;
+                SpriteCache[cacheKey] = boardPortrait;
+                return boardPortrait;
             }
         }
 

@@ -1,8 +1,15 @@
 {
   "image": "Stage1_HP_Idle_Atlas.png",
+  "framing": {
+    "x": 11,
+    "y": 9,
+    "width": 92,
+    "height": 141,
+    "standingHeight": 138
+  },
   "size": {
     "width": 672,
-    "height": 640
+    "height": 800
   },
   "frameSize": {
     "width": 112,
@@ -244,6 +251,32 @@
           "durationMs": 610
         }
       ]
+    }
+  ],
+  "hit": [
+    {
+      "name": "Stage1_Hit_00",
+      "x": 0,
+      "y": 640,
+      "width": 112,
+      "height": 160,
+      "durationMs": 75
+    },
+    {
+      "name": "Stage1_Hit_01",
+      "x": 112,
+      "y": 640,
+      "width": 112,
+      "height": 160,
+      "durationMs": 85
+    },
+    {
+      "name": "Stage1_Hit_02",
+      "x": 224,
+      "y": 640,
+      "width": 112,
+      "height": 160,
+      "durationMs": 70
     }
   ]
 }
