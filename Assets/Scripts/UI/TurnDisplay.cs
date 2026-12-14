@@ -18,7 +18,7 @@ internal sealed class TurnDisplay : MonoBehaviour
     internal void Build(Transform header, RectTransform canvasRoot)
     {
         canvas = canvasRoot;
-        badge = CreatePlate(header, "TurnBadge", new Vector2(0.68f, 0.5f),
+        badge = CreatePlate(header, "TurnBadge", new Vector2(0.5f, 0.5f),
             new Vector2(490f, 75f), Vector2.zero);
         badge.color = Color.clear;
         phase = CreateLabel(badge.transform, "TurnPhase", Vector2.zero, Vector2.one, 41, true);
@@ -44,8 +44,8 @@ internal sealed class TurnDisplay : MonoBehaviour
     internal void ShowPhase(bool playerTurn, bool enemyTurn, bool clearing, int turn)
     {
         badge.gameObject.SetActive(playerTurn || enemyTurn || clearing);
-        phase.text = clearing ? "[ 전장 정리 중 ]" : enemyTurn ? $"[ 적 턴 {turn} ]" : $"[ 플레이어 턴 {turn} ]";
-        phase.color = enemyTurn ? BattlePixelStyle.Warning : BattlePixelStyle.Paper;
+        phase.text = clearing ? "전장 정리 중" : enemyTurn ? $"적 턴 {turn:00}" : $"내 턴 {turn:00}";
+        phase.color = enemyTurn ? BattlePixelStyle.Warning : StarLayout.Gold;
         if (!playerTurn || clearing) HideBanner();
     }
 

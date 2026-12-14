@@ -38,14 +38,8 @@ public class PortraitPanel : MonoBehaviour
     private readonly SkillSlotMotion[] skillMotion = new SkillSlotMotion[2];
 
     // ── 우측 대형 초상화 ──────────────────────────────────────────────────
-    private const float PortraitSideInset = 24f;
-    private const float PortraitBoardGap = 18f;
-    private const float PortraitMaxWidth = 456f;
-    private const float PortraitTopInset = 126f;
-    private const float PortraitBottomReserve = 123f; // 2스테이지 마력 게이지와 간격 포함
     private const float PortraitArtPadding = 16f;
     private const float StandingPortraitFill = 0.86f;
-    private const float PortraitWidthPerStandingHeight = 0.70f;
     private RectTransform portraitCanvasRect;
     private GameObject bigPortraitFrame;
     private RectTransform bigPortraitRect;
@@ -72,10 +66,10 @@ public class PortraitPanel : MonoBehaviour
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
     private GameObject gaugeRoot;
-    private Image whiteFill;          // 백마법 채움 (왼쪽 ← 중앙)
-    private Image blackFill;          // 흑마법 채움 (오른쪽 → 중앙)
-    private Image whiteEndGlow;       // 바 왼쪽 끝 강화 이펙트 (백 Gauge>=100)
-    private Image blackEndGlow;       // 바 오른쪽 끝 강화 이펙트 (흑 Gauge<=0)
+    private Image whiteFill;          // 백마법 채움 (오른쪽 ← 중앙)
+    private Image blackFill;          // 흑마법 채움 (왼쪽 → 중앙)
+    private Image whiteEndGlow;       // 바 오른쪽 끝 강화 이펙트 (백 Gauge>=100)
+    private Image blackEndGlow;       // 바 왼쪽 끝 강화 이펙트 (흑 Gauge<=0)
     private Text gaugeStateText;      // 현재 기울기와 강화까지 남은 행동을 설명
     private RectTransform gaugeCursor; // 실제 게이지 값과 함께 좌우로 이동하는 마력 마커
     private Image gaugeCursorImage;
@@ -120,6 +114,7 @@ public class PortraitPanel : MonoBehaviour
 
     private void Update()
     {
+        RefreshSelection();
         UpdateHealthFeedback();
         UpdateBattlePortrait();
         if (attuneSpinAt >= 0f && skillIconImgs[1] != null)
@@ -155,70 +150,65 @@ public class PortraitPanel : MonoBehaviour
     }
 
     // topBar = GameUI가 미리 생성해서 넘겨주는 TopPanel의 Transform
-    public void Build(Transform canvasRoot, Transform topBar)
+    private Text heroName, hpValue, resourceLabel;
+    private readonly Image[] slots = new Image[2];
+    private readonly float[] selection = new float[2];
+    private void RefreshSelection()
+    {
+        int selected = PlayerInputController.SelectedSkill;
+        for (int i=0;i<2;i++)
+        {
+            if (slots[i] == null) continue;
+            float target = selected == i+1 ? 1 : 0;
+            if (selection[i] == target) continue;
+            if (target > 0 && selection[i] == 0)
+                GameUI.Instance?.particles?.Accent(skillIconImgs[i].rectTransform,StarLayout.Mint,22,72);
+            float f = selection[i] = Mathf.MoveTowards(selection[i],target,Time.unscaledDeltaTime*8);
+            slots[i].color = Color.Lerp(Color.clear,new Color(.13f,.27f,.34f,1),f);
+            slots[i].rectTransform.anchoredPosition = new Vector2(6*f,-218-115*i);
+        }
+    }
+
+    public void Build(Transform canvasRoot, Transform topBar, Transform actions)
     {
         portraitCanvasRect = canvasRoot as RectTransform;
-        BuildBigPortrait(canvasRoot);
-        BuildLeftSkillBar(canvasRoot);
-        BuildGaugeBar(canvasRoot);   // 흑/백 게이지 (2스테이지 전용, 초기 비표시)
-        if (topBar != null) BuildTopBarInfo(topBar);
+        var side = BattlePixelStyle.Plate(canvasRoot,"HeroPanel",new Vector2(1,.5f),new Vector2(-247,-38),
+            new Vector2(422,816),new Color(.04f,.08f,.15f,.72f)).rectTransform;
+        StarLayout.Icon(side,AtlasUI.Shape.Ring,0,55,388,new Color(.42f,.78f,.93f,.24f));
+        BuildBigPortrait(side);
+        BuildLeftSkillBar(actions);
+        BuildGaugeBar(side);
+        BuildTopBarInfo(topBar,side);
         RefreshPortraitLayout();
     }
 
     private void OnRectTransformDimensionsChange() => RefreshPortraitLayout();
 
-    // ── 상단 바 좌측 정보 영역 ───────────────────────────────────────────
-    private void BuildTopBarInfo(Transform topBar)
+    private void BuildTopBarInfo(Transform topBar,RectTransform side)
     {
-        // 상단 바의 0% ~ 42% 범위를 사용
-        var root = new GameObject("TopBarInfo");
-        root.transform.SetParent(topBar, false);
-        var rrt = root.AddComponent<RectTransform>();
-        rrt.anchorMin = new Vector2(0f, 0f);
-        rrt.anchorMax = new Vector2(0.52f, 1f);
-        rrt.offsetMin = new Vector2(14f, 0f);
-        rrt.offsetMax = Vector2.zero;
-
-        // STAGE X (왼쪽 15%)
-        stageText = MakeTopText(root.transform, "Stage",
-            new Vector2(0.025f, 0f), new Vector2(0.27f, 1f),
-            "STAGE 1", 40, BattlePixelStyle.Blue);
-
-        // 구분선
-        MakeDivider(root.transform, 0.275f);
-        BattlePixelStyle.Plate(root.transform, "StageAccent", Vector2.zero,
-            new Vector2(145f, 13f), new Vector2(200f, 6f), BattlePixelStyle.Blue);
-
-        // 캐릭터 이름 (15~35%)
-        charNameText = MakeTopText(root.transform, "CharName",
-            new Vector2(0.295f, 0f), new Vector2(0.54f, 1f),
-            "원소마법사", 39, BattlePixelStyle.Paper);
-
-        // 구분선
-        MakeDivider(root.transform, 0.55f);
-
-        // HP는 텍스트 문자열 대신 한눈에 읽히는 아이콘 플레이트로 표시한다.
-        MakeTopText(root.transform, "HealthLabel", new Vector2(0.56f, 0f), new Vector2(0.62f, 1f),
-            "HP", 33, BattlePixelStyle.Muted);
-        BuildHpDisplay(root.transform);
-
-        MakeDivider(root.transform, 0.829f);
-        elementHalo = MakeIcon(root.transform, "ElementHalo", new Vector2(0.87f, 0.5f), 44f);
+        stageText = BattlePixelStyle.Label(topBar,"Stage",Vector2.up,new Vector2(290,-50),
+            new Vector2(476,64),"",36,BattlePixelStyle.Paper,TextAnchor.MiddleLeft);
+        charNameText = StarLayout.TextAt(side,"Class",0,373,382,46,"",25,StarLayout.Mint);
+        heroName = StarLayout.TextAt(side,"Hero",0,313,382,74,"",52,BattlePixelStyle.Paper);
+        StarLayout.TextAt(side,"HealthLabel",-130,-221,65,52,"HP",28,BattlePixelStyle.Muted);
+        hpValue = StarLayout.TextAt(side,"Health",128,-221,100,55,"",31,BattlePixelStyle.Paper);
+        var hp = StarLayout.Box(side,"HealthRow",0,-221,167,51,Color.clear);
+        BuildHpDisplay(hp.transform);
+        BattlePixelStyle.Rule(side,682,20);
+        var strip = StarLayout.Box(side,"Resource",0,-338,374,88,Color.clear).rectTransform;
+        resourceLabel = StarLayout.TextAt(strip,"ResourceLabel",-33,0,304,60,"",26,BattlePixelStyle.Paper,TextAnchor.MiddleLeft);
+        elementHalo = MakeIcon(strip,"ElementHalo",new Vector2(.76f,.5f),52);
         elementHalo.sprite = AtlasUI.Get(AtlasUI.Shape.Seal);
-        currentElementImage = MakeIcon(root.transform, "CurrentElement", new Vector2(0.87f, 0.5f), 48f);
-        elementNameText = MakeTopText(root.transform, "ElementName", new Vector2(0.9f, 0f), Vector2.one,
-            "", 37, BattlePixelStyle.Brass);
-        const float statusIconX = 0.87f;
-        const float statusIconSpacing = 0.065f;
-        sunIcon = MakeAtlasIcon(root.transform, "WhiteMagicSun", statusIconX, 43f, AtlasUI.Shape.Sun);
-        moonIcon = MakeAtlasIcon(root.transform, "BlackMagicMoon", statusIconX + statusIconSpacing, 43f, AtlasUI.Shape.Moon);
-        for (int i = 0; i < chargeIcons.Length; i++)
-            chargeIcons[i] = MakeAtlasIcon(root.transform, $"TeleportCharge{i + 1}",
-                statusIconX + i * statusIconSpacing, 42f, AtlasUI.Shape.Portal);
-        echoIcon = MakeAtlasIcon(root.transform, "EchoRune", statusIconX + 2f * statusIconSpacing, 30f, AtlasUI.Shape.Spell);
-        echoIcon.color = new Color(0.65f, 0.83f, 1f);
+        currentElementImage = MakeIcon(strip,"CurrentElement",new Vector2(.76f,.5f),49);
+        elementNameText = StarLayout.TextAt(strip,"ElementName",153,0,57,54,"",31,StarLayout.Gold);
+        sunIcon = MakeAtlasIcon(side,"WhiteMagicSun",.89f,38,AtlasUI.Shape.Sun);
+        moonIcon = MakeAtlasIcon(side,"BlackMagicMoon",.11f,38,AtlasUI.Shape.Moon);
+        sunIcon.rectTransform.anchoredPosition = moonIcon.rectTransform.anchoredPosition = new Vector2(0,310);
+        for(int i=0;i<chargeIcons.Length;i++)
+            chargeIcons[i] = MakeAtlasIcon(strip,"Charge"+i,.76f+i*.15f,43,AtlasUI.Shape.Portal);
+        echoIcon = MakeAtlasIcon(strip,"EchoRune",.61f,35,AtlasUI.Shape.Spell);
+        echoIcon.color = StarLayout.Mint;
     }
-
     private static Image MakeAtlasIcon(Transform parent, string name, float x, float size, AtlasUI.Shape shape)
     {
         Image icon = MakeIcon(parent, name, new Vector2(x, 0.5f), size);
@@ -257,10 +247,9 @@ public class PortraitPanel : MonoBehaviour
         var plate = new GameObject("HpStrip");
         plate.transform.SetParent(parent, false);
         var plateRt = plate.AddComponent<RectTransform>();
-        plateRt.anchorMin = new Vector2(0.620f, 0.13f);
-        plateRt.anchorMax = new Vector2(0.82f, 0.87f);
-        plateRt.offsetMin = new Vector2(7f, 0f);
-        plateRt.offsetMax = new Vector2(-7f, 0f);
+        plateRt.anchorMin = Vector2.zero;
+        plateRt.anchorMax = Vector2.one;
+        plateRt.offsetMin = plateRt.offsetMax = Vector2.zero;
         Sprite heartSprite = BattlePixelStyle.LoadSprite("Heart") ?? MakeHealthHeart();
         for (int i = 0; i < hpHearts.Length; i++)
         {
@@ -332,23 +321,25 @@ public class PortraitPanel : MonoBehaviour
     }
 
     // ── 좌하단 스킬 바 ────────────────────────────────────────────────────
-    private void BuildLeftSkillBar(Transform canvasRoot)
+    private void BuildLeftSkillBar(Transform actions)
     {
-        var bar = BattlePixelStyle.Plate(canvasRoot, "SkillBar", Vector2.zero,
-            new Vector2(268.5f, 205f), new Vector2(405f, 348f), BattlePixelStyle.Panel);
-        BattlePixelStyle.NormalizePanel(bar.rectTransform);
-        BattlePixelStyle.Rule(bar.rectTransform, 0f);
-        BattlePixelStyle.Label(bar.transform, "Skills", Vector2.up, new Vector2(112f, -43f),
-            new Vector2(152f, 50f), "스킬", 39, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
-        BuildSkillIconSlot(bar.transform, 0, "Q", 77f);
-        BuildSkillIconSlot(bar.transform, 1, "E", 203f);
+        BuildSkillIconSlot(actions,0,"Q",162);
+        BuildSkillIconSlot(actions,1,"E",277);
     }
 
     private void BuildSkillIconSlot(Transform parent, int idx, string key, float top)
     {
         var slot = BattlePixelStyle.Plate(parent, $"Skill{key}Slot", new Vector2(0.5f, 1f),
             new Vector2(0f, -top - 56f), new Vector2(375f, 112f), Color.clear);
-        BattlePixelStyle.Rule(slot.rectTransform, 0f, 0f);
+        slots[idx] = slot;
+        var button = slot.gameObject.AddComponent<Button>();
+        slot.raycastTarget = true;
+        button.targetGraphic = slot;
+        button.transition = Selectable.Transition.None;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(() => PlayerInputController.SelectFromHud(idx+1));
+        slot.gameObject.AddComponent<UIButtonFeedback>();
+        BattlePixelStyle.Rule(slot.rectTransform,0,0);
         var keyPlate = BattlePixelStyle.Plate(slot.transform, "KeyOutline", Vector2.up,
             new Vector2(42f, -65f), new Vector2(61f, 61f), BattlePixelStyle.Line);
         BattlePixelStyle.Plate(keyPlate.transform, "KeyFill", Vector2.one * 0.5f,
@@ -376,7 +367,7 @@ public class PortraitPanel : MonoBehaviour
         skillMotion[idx].Build(root, ring);
 
         skillNameTxts[idx] = BattlePixelStyle.Label(slot.transform, "SkillName", Vector2.up,
-            new Vector2(277f, -62f), new Vector2(206f, 106f), "---", 36, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
+            new Vector2(277f, -62f), new Vector2(206f, 106f), "---", 28, BattlePixelStyle.Paper, TextAnchor.MiddleLeft);
         skillNameTxts[idx].supportRichText = true;
     }
 
@@ -385,8 +376,8 @@ public class PortraitPanel : MonoBehaviour
     //  [⬜ 백 | ← whiteFill | CENTER | blackFill → | 흑 ⬛]
     //
     //  Gauge=50  : 양쪽 fill=0 (중앙만 보임)
-    //  Gauge<50  : blackFill  grows right from center  (50-Gauge)/50
-    //  Gauge>50  : whiteFill  grows left  from center  (Gauge-50)/50
+    //  Gauge<50  : blackFill  grows left from center  (50-Gauge)/50
+    //  Gauge>50  : whiteFill  grows right  from center  (Gauge-50)/50
     //  Gauge=0   : blackFill full  → 흑 강화 준비
     //  Gauge=100 : whiteFill full  → 백 강화 준비
     private void BuildGaugeBar(Transform canvasRoot)
@@ -395,10 +386,10 @@ public class PortraitPanel : MonoBehaviour
         gaugeRoot = new GameObject("MagicBalanceGauge");
         gaugeRoot.transform.SetParent(canvasRoot, false);
         var grt = gaugeRoot.AddComponent<RectTransform>();
-        grt.anchorMin = grt.anchorMax = new Vector2(1f, 0f);
-        grt.pivot = new Vector2(1f, 0f);
-        grt.anchoredPosition = new Vector2(-24f, 25f);
-        grt.sizeDelta = new Vector2(350f, 84f);
+        grt.anchorMin = grt.anchorMax = new Vector2(.5f,0);
+        grt.pivot = new Vector2(.5f,0);
+        grt.anchoredPosition = new Vector2(0,17);
+        grt.sizeDelta = new Vector2(398,101);
         var gaugeBackground = gaugeRoot.AddComponent<Image>();
         UITheme.ApplyPanel(gaugeBackground, new Color(0.025f, 0.04f, 0.075f, 0.96f));
         gaugeBackground.raycastTarget = false;
@@ -411,7 +402,7 @@ public class PortraitPanel : MonoBehaviour
         titleRt.offsetMin = titleRt.offsetMax = Vector2.zero;
         var title = titleGo.AddComponent<Text>();
         title.text = "마력 균형";
-        title.fontSize = 19;
+        title.fontSize = 22;
         title.color = UITheme.FrostText;
         title.alignment = TextAnchor.MiddleLeft;
         title.font = UITheme.StrongFont;
@@ -426,7 +417,7 @@ public class PortraitPanel : MonoBehaviour
         stateRt.offsetMin = stateRt.offsetMax = Vector2.zero;
         gaugeStateText = stateGo.AddComponent<Text>();
         gaugeStateText.text = "중립 · 강화까지 2회";
-        gaugeStateText.fontSize = 17;
+        gaugeStateText.fontSize = 22;
         gaugeStateText.color = UITheme.MutedText;
         gaugeStateText.alignment = TextAnchor.MiddleRight;
         gaugeStateText.font = UITheme.BodyFont;
@@ -435,22 +426,22 @@ public class PortraitPanel : MonoBehaviour
 
         // ── 레이블: 백(왼쪽) + 강화 글로우 ─────────────────────────────────
         MakeGaugeLabel(gaugeRoot.transform, "LabelWhite", "백",
-            new Vector2(0.01f, 0f), new Vector2(0.09f, 0.52f),
+            new Vector2(0.91f, 0f), new Vector2(0.99f, 0.52f),
             new Color(0.70f, 0.85f, 1.00f));
 
         // 백 강화 이펙트 — 레이블과 같은 영역에 겹쳐서 표시
         whiteEndGlow = MakeEndGlow(gaugeRoot.transform, "WhiteEndGlow",
-            new Vector2(0.01f, 0.04f), new Vector2(0.09f, 0.48f),
+            new Vector2(0.91f, 0.04f), new Vector2(0.99f, 0.48f),
             new Color(0.55f, 0.88f, 1.00f, 0f));   // 초기 투명
 
-        // ── 레이블: 흑(오른쪽) + 강화 글로우 ───────────────────────────────
+        // ── 레이블: 흑(왼쪽) + 강화 글로우 ───────────────────────────────
         MakeGaugeLabel(gaugeRoot.transform, "LabelBlack", "흑",
-            new Vector2(0.91f, 0f), new Vector2(0.99f, 0.52f),
+            new Vector2(0.01f, 0f), new Vector2(0.09f, 0.52f),
             new Color(0.78f, 0.48f, 1.00f));
 
         // 흑 강화 이펙트
         blackEndGlow = MakeEndGlow(gaugeRoot.transform, "BlackEndGlow",
-            new Vector2(0.91f, 0.04f), new Vector2(0.99f, 0.48f),
+            new Vector2(0.01f, 0.04f), new Vector2(0.09f, 0.48f),
             new Color(0.80f, 0.30f, 1.00f, 0f));   // 초기 투명
 
         // ── 바 본체 영역 (10% ~ 90%) ────────────────────────────────────────
@@ -460,25 +451,25 @@ public class PortraitPanel : MonoBehaviour
         art.anchorMin = new Vector2(0.09f, 0.10f); art.anchorMax = new Vector2(0.91f, 0.42f);
         art.offsetMin = new Vector2(0f, 0f);       art.offsetMax = new Vector2(0f, 0f);
 
-        // ── 왼쪽 절반 배경 (백마법 영역) ────────────────────────────────────
+        // ── 오른쪽 절반 배경 (백마법 영역) ────────────────────────────────────
         var whiteBg = MakeBarHalf(barArea.transform, "WhiteBG",
-            new Vector2(0f, 0f), new Vector2(0.5f, 1f),
+            new Vector2(.5f, 0f), new Vector2(1f, 1f),
             new Color(0.12f, 0.18f, 0.35f)); // 어두운 파랑
 
-        // 백 채움: 중앙에서 왼쪽으로 채움 (Origin=Right)
+        // 백 채움: 중앙에서 오른쪽으로 채움 (Origin=Left)
         whiteFill = MakeBarFill(whiteBg.transform, "WhiteFill",
             new Color(0.40f, 0.70f, 1.00f),          // 밝은 파랑
-            Image.OriginHorizontal.Right);
+            Image.OriginHorizontal.Left);
 
-        // ── 오른쪽 절반 배경 (흑마법 영역) ──────────────────────────────────
+        // ── 왼쪽 절반 배경 (흑마법 영역) ──────────────────────────────────
         var blackBg = MakeBarHalf(barArea.transform, "BlackBG",
-            new Vector2(0.5f, 0f), new Vector2(1f, 1f),
+            new Vector2(0f, 0f), new Vector2(.5f, 1f),
             new Color(0.15f, 0.05f, 0.25f)); // 어두운 보라
 
-        // 흑 채움: 중앙에서 오른쪽으로 채움 (Origin=Left)
+        // 흑 채움: 중앙에서 왼쪽으로 채움 (Origin=Right)
         blackFill = MakeBarFill(blackBg.transform, "BlackFill",
             new Color(0.60f, 0.15f, 0.90f),          // 밝은 보라
-            Image.OriginHorizontal.Left);
+            Image.OriginHorizontal.Right);
 
         // ── 중앙 마커 ────────────────────────────────────────────────────────
         // 두 번의 마법 사용으로 끝에 닿는 규칙을 눈금만으로 이해할 수 있게 한다.
@@ -533,7 +524,7 @@ public class PortraitPanel : MonoBehaviour
 
         if (gaugeCursor != null)
         {
-            float cursorX = Mathf.Lerp(0.015f, 0.985f, 1f - clamped / 100f);
+            float cursorX = Mathf.Lerp(0.015f, 0.985f, clamped / 100f);
             gaugeCursor.anchorMin = gaugeCursor.anchorMax = new Vector2(cursorX, 0.5f);
             gaugeCursor.anchoredPosition = Vector2.zero;
 
@@ -647,11 +638,8 @@ public class PortraitPanel : MonoBehaviour
         frame.transform.SetParent(canvasRoot, false);
         var frt = frame.AddComponent<RectTransform>();
         bigPortraitRect = frt;
-        frt.anchorMin = frt.anchorMax = frt.pivot = Vector2.one;
-        frt.anchoredPosition = new Vector2(-PortraitSideInset, -PortraitTopInset);
-        var frameImage = frame.AddComponent<Image>();
-        UITheme.ApplyPanel(frameImage, new Color(0.04f, 0.05f, 0.08f, 0.92f));
-        frameImage.raycastTarget = false;
+        frt.anchorMin = frt.anchorMax = frt.pivot = Vector2.one * .5f;
+        frt.anchoredPosition = new Vector2(0,47);
         frame.AddComponent<RectMask2D>();
 
         bigPortraitBacklight = new GameObject("BigPortraitBacklight").AddComponent<Image>();
@@ -671,16 +659,7 @@ public class PortraitPanel : MonoBehaviour
     {
         if (portraitCanvasRect == null || bigPortraitImage == null) return;
 
-        Vector2 canvasSize = portraitCanvasRect.rect.size;
-        var board = BoardManager.Instance;
-        var camera = Camera.main;
-        float boardRightExtent = 0f;
-        if (board != null && camera != null && camera.orthographic)
-        {
-            float worldExtent = Mathf.Max(board.WorldWidth * 0.5f, board.Width * 0.5f + BattleBoardFrame.RightOverhang);
-            boardRightExtent = worldExtent * canvasSize.y / (2f * camera.orthographicSize);
-        }
-        Vector2 size = GetPortraitPanelSize(canvasSize, boardRightExtent);
+        Vector2 size = new Vector2(410,492);
         bigPortraitRect.sizeDelta = size;
         bigPortraitBacklight.rectTransform.sizeDelta = new Vector2(size.x, size.y * 0.68f);
 
@@ -689,14 +668,6 @@ public class PortraitPanel : MonoBehaviour
         LayoutPortraitLayer(previousPortraitImage.rectTransform, size, framing);
     }
 
-    private static Vector2 GetPortraitPanelSize(Vector2 canvasSize, float boardRightExtent)
-    {
-        float sideWidth = canvasSize.x * 0.5f - boardRightExtent;
-        float width = Mathf.Clamp(sideWidth - PortraitSideInset - PortraitBoardGap, 0f, PortraitMaxWidth);
-        float heightByWidth = (width - 2f * PortraitArtPadding) / (StandingPortraitFill * PortraitWidthPerStandingHeight);
-        float heightByScreen = canvasSize.y - PortraitTopInset - PortraitBottomReserve;
-        return new Vector2(width, Mathf.Max(0f, Mathf.Min(heightByScreen, heightByWidth)));
-    }
 
     private static void LayoutPortraitLayer(RectTransform layer, Vector2 panelSize,
         (Vector2 FrameSize, Rect Content, float StandingHeight) framing)
@@ -1084,12 +1055,20 @@ public class PortraitPanel : MonoBehaviour
     {
         if (player == null) return;
 
-        if (stageText != null)
-            stageText.text = $"STAGE {currentStage}";
+        int index = Mathf.Clamp(currentStage-1,0,2);
+        int map = StageManager.Instance?.CurrentMap ?? 1;
+        stageText.text = $"{index+1} - {map}    {StarLayout.Places[index]}";
+        heroName.text = StarLayout.Heroes[index];
+        charNameText.text = StarLayout.Roles[index];
+        charNameText.color = StarLayout.Tints[index];
+        hpValue.text = $"{player.currentHp}/{player.maxHp}";
+        resourceLabel.text = player is ElementalPlayerUnit ? "현재 원소"
+            : player.GetSkill(1) is Skill_Teleport blink ? $"충전   {blink.Charges} / {blink.maxCharges}" : "";
+
 
         displayedHp = player.currentHp;
         Color filledHeart = displayedHp <= 1 ? new Color(1f, 0.36f, 0.40f)
-            : displayedHp == 2 ? new Color(1f, 0.76f, 0.37f) : (Color)BattlePixelStyle.Ready;
+            : displayedHp == 2 ? new Color(1f, 0.58f, 0.45f) : new Color(1f,.54f,.54f);
         for (int i = 0; i < hpHearts.Length; i++)
         {
             if (hpHearts[i] == null) continue;
@@ -1195,6 +1174,7 @@ public class PortraitPanel : MonoBehaviour
         Sprite current = LoadSprite($"FloorObjects/Shared/Element_{player.CurrentElement}");
         if (currentElementImage.enabled && currentElementImage.sprite != current)
         {
+            GameUI.Instance?.particles?.Accent(currentElementImage.rectTransform, StarLayout.Gold,20);
             elementChangedAt = Time.unscaledTime;
             if (CombatPresentationSettings.Density > 0) attuneSpinAt = elementChangedAt;
         }
@@ -1281,7 +1261,7 @@ public class PortraitPanel : MonoBehaviour
             skillMotion[idx]?.SetProgress(fill, 0, true);
             if (skillNameTxts[idx] != null)
                 skillNameTxts[idx].text = tp.Charges > 0
-                    ? skill.skillName
+                    ? $"{skill.skillName}\n{(hasAction ? "이동 소모" : "이동 완료")}"
                     : $"{skill.skillName}\n충전 중";
             SetSkillAvailabilityVisual(idx,
                 inPlayerTurn && tp.Charges > 0 && hasAction);
@@ -1305,13 +1285,15 @@ public class PortraitPanel : MonoBehaviour
 
         if (skillNameTxts[idx] != null)
         {
-            string displayName = skill is Skill_ElementChange ? "원소변경"
-                : skill is Skill_ElementPlace ? "원소포설" : skill.skillName;
+            string displayName = skill is Skill_ElementChange ? "원소 선택"
+                : skill is Skill_ElementPlace ? "원소 설치" : skill.skillName;
             skillNameTxts[idx].text = inPlayerTurn && player.HasActedThisTurn && !skill.IsFree
                 ? $"{displayName}\n<color=#A1ABB1>행동 부족</color>"
                 : cd > 0 ? $"{displayName}\n<color=#F1BF7A>{cd}턴</color>"
-                : usable ? $"{displayName}\n<color=#B0DBAA>▪ 준비됨</color>"
-                : displayName;
+                : skill.IsFree ? $"{displayName}\n<color=#80EEDB>행동 소모 없음</color>"
+                : !hasAction ? $"{displayName}\n사용 완료"
+                : skill is Skill_ArcaneBlast ? $"{displayName}\n관통 2 · 잔상 1"
+                : maxCd>0 ? $"{displayName}\n쿨타임 {maxCd}턴" : displayName;
         }
         SetSkillAvailabilityVisual(idx, usable);
     }

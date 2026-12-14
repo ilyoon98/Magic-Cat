@@ -11,11 +11,11 @@ using UnityEngine.UI;
 ///   보드 위 패배 모션 → 패배 일러스트 교차 페이드 → 재도전 또는 타이틀 선택
 ///
 /// [스테이지 클리어]
-///   FadeToBlack → StageClear_{n} 이미지 → 페이드인 → "다음 맵" + "타이틀로" 버튼
-///   "다음 맵" 클릭 → Landscape_{n} 이미지 좌→우 패닝 → AdvanceMap()
+///   승리 일러스트에서 다음 전장이나 타이틀로 이동한다.
+///   다음 전장의 입구를 보여준 뒤 AdvanceMap()을 호출한다.
 ///
 /// [올 클리어]
-///   FadeToBlack → AllClear 이미지 → 페이드인 → "처음부터" + "타이틀로" 버튼
+///   아스터의 승리 일러스트에서 단체 엔딩으로 전환한다.
 /// </summary>
 public class SpecialSceneController : MonoBehaviour
 {
@@ -35,6 +35,9 @@ public class SpecialSceneController : MonoBehaviour
     private CanvasGroup resultGroup;
     private Image      sceneImage;   // 메인 일러스트
     private Image      sceneBottomShade;
+    private Image      finaleLead;
+    private float      finaleStarted;
+    private StarParticles victoryLights;
     private Button     btn1, btn2;   // 하단 버튼
     private Button     stageRestartButton;
     private bool       resultAcceptsInput;
@@ -88,6 +91,12 @@ public class SpecialSceneController : MonoBehaviour
 
     private void Update()
     {
+        if (finaleLead != null && finaleLead.isActiveAndEnabled)
+        {
+            float t = (Time.unscaledTime - finaleStarted - 1.6f) / .85f;
+            finaleLead.color = new Color(1, 1, 1, Mathf.SmoothStep(1, 0, t));
+            if (t >= 1f) finaleLead.gameObject.SetActive(false);
+        }
         if (!resultAcceptsInput) return;
 
         var current = MenuFocusOutline.Current;
@@ -104,6 +113,11 @@ public class SpecialSceneController : MonoBehaviour
         sceneImage = MakeImage(sceneRoot.transform, "SceneImage", Vector2.zero, Vector2.one);
         sceneImage.preserveAspect = true;
         sceneImage.raycastTarget = false;
+        finaleLead = MakeImage(sceneRoot.transform, "AsterVictory", Vector2.zero, Vector2.one);
+        finaleLead.preserveAspect = true;
+        finaleLead.raycastTarget = false;
+        finaleLead.gameObject.SetActive(false);
+        victoryLights = StarParticles.BuildAmbient(sceneRoot.transform);
 
         sceneBottomShade = MakeImage(sceneRoot.transform, "SceneBottomShade", Vector2.zero, new Vector2(1f, 0f));
         var shadeRect = sceneBottomShade.rectTransform;
@@ -146,6 +160,7 @@ public class SpecialSceneController : MonoBehaviour
         landscapeImg = limgGo.AddComponent<Image>();
         landscapeImg.raycastTarget = false;
 
+        StarParticles.BuildAmbient(landscapeRoot.transform);
         BuildIntroFallback(landscapeRoot.transform);
         scenicIntroCaption = new GameObject("BattlefieldCaption", typeof(RectTransform), typeof(Image));
         scenicIntroCaption.transform.SetParent(landscapeRoot.transform, false);
@@ -156,18 +171,20 @@ public class SpecialSceneController : MonoBehaviour
         captionRect.sizeDelta = new Vector2(700f, 164f);
         var captionPlate = scenicIntroCaption.GetComponent<Image>();
         captionPlate.raycastTarget = false;
-        AtlasUI.Surface(captionPlate, AtlasUI.Shape.Paper, new Color(0.12f, 0.10f, 0.08f, 0.91f));
+        captionPlate.color = new Color(.035f, .08f, .16f, .975f);
         scenicIntroName = MakeIntroText(scenicIntroCaption.transform, "Name",
             Vector2.zero, new Vector2(28f, 109f), new Vector2(635f, 60f), "", 46, TextAnchor.MiddleLeft, false);
         scenicIntroObjective = MakeIntroText(scenicIntroCaption.transform, "Objective",
             Vector2.zero, new Vector2(29f, 48f), new Vector2(630f, 42f), "", 27, TextAnchor.MiddleLeft, false);
-        scenicIntroObjective.color = AtlasUI.Paper;
+        scenicIntroName.color = StarLayout.Gold;
+        scenicIntroObjective.color = BattlePixelStyle.Paper;
         scenicIntroCaption.SetActive(false);
 
         skipLandscapeButton = MakeButton(landscapeRoot.transform, "SkipLandscape", Vector2.zero, new Vector2(270f, 64f));
         var skipRect = (RectTransform)skipLandscapeButton.transform;
         skipRect.anchorMin = skipRect.anchorMax = new Vector2(1f, 0f);
         skipRect.anchoredPosition = new Vector2(-165f, 55f);
+        AtlasUI.Surface(skipLandscapeButton.image, AtlasUI.Shape.Tab, BattlePixelStyle.Selected);
         skipLandscapeButton.GetComponentInChildren<Text>().text = "건너뛰기";
         skipLandscapeButton.onClick.AddListener(RequestLandscapeSkip);
         MenuFocusOutline.Connect(skipLandscapeButton, cancel: RequestLandscapeSkip);
@@ -412,14 +429,15 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(FadeToBlack(0.55f));
 
         // 캐릭터 포함 클리어 이미지를 우선 사용하고, 없는 스테이지는 기존 이미지로 폴백한다.
-        Sprite clearSp = (stage == 3
+        Sprite clearSp = StageArt.Victory(stage)
+                      ?? (stage == 3
                          ? LoadImage("Stage/Stage3", "StageClear_Character_3A")
                          : null)
                       ?? LoadImage($"Stage/Stage{stage}", $"StageClear_Character_{stage}")
                       ?? LoadImage($"Stage/Stage{stage}", $"StageClear_{stage}");
         SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f),
             $"STAGE {stage:00} COMPLETE", "새로운 전장이 열렸습니다", $"{stage:00}");
-        SetResultCaption($"스테이지 {stage} 완료");
+        SetResultCaption($"{StageManager.GetBattlefieldName(stage)} 돌파");
 
         SetBtn(btn1, $"스테이지 {stage + 1} 시작", null,
                () => StartCoroutine(LandscapeSeq(stage)));
@@ -434,8 +452,16 @@ public class SpecialSceneController : MonoBehaviour
         yield return StartCoroutine(PlayClearEffect("ALL  CLEAR !", record));
         yield return StartCoroutine(FadeToBlack(0.55f));
 
-        SetupScene(LoadImage("Stage/Shared", "AllClear"), new Color(0.05f, 0.02f, 0.12f),
+        Sprite finale = LoadImage("Stage/Shared", "Finale") ?? LoadImage("Stage/Shared", "AllClear");
+        SetupScene(finale, new Color(0.05f, 0.02f, 0.12f),
             "모든 전장 정복", "세 명의 고양이 마법사가 모든 시련을 돌파했습니다", "ALL CLEAR");
+        if (finale != null && CombatPresentationSettings.Density != 0)
+        {
+            finaleLead.sprite = StageArt.Victory(3);
+            finaleLead.color = Color.white;
+            finaleLead.gameObject.SetActive(finaleLead.sprite != null);
+            finaleStarted = Time.unscaledTime;
+        }
         SetResultCaption("전체 클리어");
 
         SetBtn(btn1, "스테이지 1 다시", null,
@@ -455,59 +481,15 @@ public class SpecialSceneController : MonoBehaviour
         fadeOverlay.color = new Color(0, 0, 0, 1f);
         yield return null; // 한 프레임 대기 (렌더링 반영)
 
-        // 스테이지 1 인트로는 픽셀 풍경을 먼저 사용한다.
-        bool showImg = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
-        Sprite pixelLandscape = stage == 1 ? LoadImage("Stage/Stage1", "Landscape_1_Pixel") : null;
-        Sprite landSp = pixelLandscape ?? (showImg
-            ? (stage == 3 ? LoadImage("Stage/Stage3", "Landscape_Character_3A") : null)
-              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_Character_{stage}")
-              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_{stage}")
-            : null);
         string objective = stage switch
         {
             1 => "적이 지날 길목에 원소를 설치하세요",
             2 => "흑마법과 백마법으로 길을 여세요",
             _ => "순간이동으로 적의 사각을 노리세요",
         };
-        float viewportWidth = 1920f;
-        scenicIntroCaption.SetActive(landSp != null);
-        if (landSp != null)
-        {
-            introFallbackRoot.SetActive(false);
-            scenicIntroName.text = StageManager.GetBattlefieldName(stage);
-            scenicIntroObjective.text = objective;
-            landscapeImg.sprite = landSp;
-            landscapeImg.color  = Color.white;
-            float ratio = (float)landSp.texture.width / landSp.texture.height;
-            Vector2 imageSize = new Vector2(1080f * ratio, 1080f);
-            if (pixelLandscape != null)
-            {
-                // Leave room to pan a screen-shaped image without stretching it.
-                const float panOverscan = 1.12f;
-                Rect viewport = ((RectTransform)landscapeRoot.transform).rect;
-                viewportWidth = viewport.width;
-                float width = Mathf.Max(viewport.width * panOverscan, viewport.height * ratio);
-                imageSize = new Vector2(width, width / ratio);
-            }
-            landscapeRt.sizeDelta = imageSize;
-        }
-        else
-        {
-            landscapeImg.sprite = null;
-            landscapeImg.color  = Color.clear;
-            landscapeRt.sizeDelta = new Vector2(1920f, 1080f);
-            ConfigureIntroFallback(stage, objective);
-        }
-        landscapeRt.anchoredPosition = Vector2.zero;
-
-        landscapeRoot.SetActive(true);
+        float maxPan = PrepareLandscape(stage, objective);
         yield return StartCoroutine(FadeIn(0.45f));
-
-        // 좌→우 패닝
-        float maxPan = Mathf.Max(0f, landscapeRt.sizeDelta.x - viewportWidth);
-        float duration = landSp != null ? Mathf.Clamp(maxPan / 800f, 1.8f, 2.5f) : 1.8f;
-
-        yield return StartCoroutine(PanLandscape(maxPan, duration));
+        yield return StartCoroutine(PanLandscape(maxPan, Mathf.Clamp(maxPan / 800f, 1.8f, 2.5f)));
 
         // 페이드 아웃 → 게임 초기화 → 페이드 인
         yield return StartCoroutine(FadeToBlack(0.45f));
@@ -524,46 +506,13 @@ public class SpecialSceneController : MonoBehaviour
     private IEnumerator LandscapeSeq(int stage)
     {
         BeginTransition();
-        scenicIntroCaption.SetActive(false);
         AudioManager.Instance?.PlaySFX("SFX_MapTransition");
         yield return StartCoroutine(FadeToBlack(0.4f));
         sceneRoot.SetActive(false);
 
-        // 풍경 이미지 설정 (ShowSensitiveImages=false 일 때 이미지 표시 안 함)
-        bool showImg2 = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
-        Sprite landSp = showImg2
-            ? (stage == 3 ? LoadImage("Stage/Stage3", "Landscape_Character_3A") : null)
-              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_Character_{stage}")
-              ?? LoadImage($"Stage/Stage{stage}", $"Landscape_{stage}")
-            : null;
-        if (landSp != null)
-        {
-            introFallbackRoot.SetActive(false);
-            landscapeImg.sprite = landSp;
-            landscapeImg.color  = Color.white;
-            // 높이를 1080에 맞추고 비율대로 너비 계산
-            float ratio = (float)landSp.texture.width / landSp.texture.height;
-            landscapeRt.sizeDelta = new Vector2(1080f * ratio, 1080f);
-        }
-        else
-        {
-            landscapeImg.sprite = null;
-            landscapeImg.color = Color.clear;
-            landscapeRt.sizeDelta = new Vector2(1920f, 1080f);
-            ConfigureIntroFallback(stage, "다음 전장이 열립니다");
-        }
-        landscapeRt.anchoredPosition = Vector2.zero;
-
-        landscapeRoot.SetActive(true);
+        float maxPan = PrepareLandscape(Mathf.Min(stage + 1, 3), "");
         yield return StartCoroutine(FadeIn(0.4f));
-
-        // 좌→우 패닝 (SmoothStep으로 부드럽게)
-        float imageW  = landscapeRt.sizeDelta.x;
-        float screenW = 1920f;
-        float maxPan  = Mathf.Max(0f, imageW - screenW);
-        float duration = Mathf.Clamp(maxPan / 400f, 3f, 6f); // 이미지 너비에 따라 자동 조절
-
-        yield return StartCoroutine(PanLandscape(maxPan, duration));
+        yield return StartCoroutine(PanLandscape(maxPan, 2.1f));
 
         // 페이드 아웃 → 다음 맵
         yield return StartCoroutine(FadeToBlack(0.5f));
@@ -574,6 +523,40 @@ public class SpecialSceneController : MonoBehaviour
         yield return new WaitForSeconds(0.1f);
         yield return StartCoroutine(FadeIn(0.4f));
         IsTransitioning = false;
+    }
+
+    private float PrepareLandscape(int stage, string objective)
+    {
+        Sprite art = StageArt.Entrance(stage);
+        if (art == null && stage == 1) art = LoadImage("Stage/Stage1", "Landscape_1_Pixel");
+        if (art == null && (CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages))
+        {
+            art = (stage == 3 ? LoadImage("Stage/Stage3", "Landscape_Character_3A") : null)
+                ?? LoadImage($"Stage/Stage{stage}", $"Landscape_Character_{stage}")
+                ?? LoadImage($"Stage/Stage{stage}", $"Landscape_{stage}");
+        }
+
+        landscapeRoot.SetActive(true);
+        landscapeImg.sprite = art;
+        landscapeImg.color = art != null ? Color.white : Color.clear;
+        landscapeRt.anchoredPosition = Vector2.zero;
+        scenicIntroCaption.SetActive(art != null && !string.IsNullOrEmpty(objective));
+        var viewport = ((RectTransform)landscapeRoot.transform).rect;
+        if (art == null)
+        {
+            landscapeRt.sizeDelta = viewport.size;
+            ConfigureIntroFallback(stage, string.IsNullOrEmpty(objective) ? "다음 전장이 열립니다" : objective);
+            return 0;
+        }
+
+        introFallbackRoot.SetActive(false);
+        scenicIntroName.text = StageManager.GetBattlefieldName(stage);
+        scenicIntroObjective.text = objective;
+        float ratio = art.rect.width / art.rect.height;
+        bool animate = CombatPresentationSettings.Density != 0;
+        float width = Mathf.Max(viewport.width * (animate ? 1.1f : 1f), viewport.height * ratio);
+        landscapeRt.sizeDelta = new Vector2(width, width / ratio);
+        return animate ? width - viewport.width : 0;
     }
 
     private IEnumerator PanLandscape(float distance, float duration)
@@ -668,7 +651,10 @@ public class SpecialSceneController : MonoBehaviour
         defeatCaption.SetActive(false);
         sceneRoot.GetComponent<Image>().color = bgColor;
         bool hasArt = sp != null;
-        sceneBottomShade.gameObject.SetActive(hasArt && isDefeat);
+        finaleLead.gameObject.SetActive(false);
+        victoryLights.gameObject.SetActive(hasArt && !isDefeat);
+        sceneBottomShade.gameObject.SetActive(hasArt);
+        sceneBottomShade.color = new Color(0f, 0f, 0f, isDefeat ? BottomShadeAlpha : .52f);
         if (hasArt)
         {
             sceneImage.sprite = sp;
@@ -954,7 +940,11 @@ public class SpecialSceneController : MonoBehaviour
     private void SetBtn(Button btn, string label, Color? accent, UnityEngine.Events.UnityAction action)
     {
         btn.onClick.RemoveAllListeners();
-        if (accent.HasValue) UITheme.SetButtonAccent(btn.image, accent.Value);
+        if (accent.HasValue)
+        {
+            UITheme.SetButtonAccent(btn.image, accent.Value);
+            AtlasUI.Surface(btn.image, AtlasUI.Shape.Tab, btn == btn2 ? BattlePixelStyle.Selected : accent.Value);
+        }
         else UITheme.ApplyPrimaryAction(btn);
         btn.GetComponentInChildren<Text>().text = label;
         btn.onClick.AddListener(() => ConfirmResultAction(action));

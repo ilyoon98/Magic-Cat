@@ -265,6 +265,12 @@ public abstract class Unit : MonoBehaviour
     {
         Vector3 start = transform.position;
         var (duration, arcHeight, effectOnLanding) = MotionProfile.Move;
+        var sparks = this is PlayerUnit ? GameUI.Instance?.particles : null;
+        if (sparks != null)
+        {
+            sparks.World(start + Vector3.down * .33f, StarLayout.Gold, 12);
+            if (CombatPresentationSettings.Density > 0) arcHeight = Mathf.Max(.16f, arcHeight);
+        }
         if (!effectOnLanding) OnMovePresented(start, target);
 
         float elapsed = 0f;
@@ -279,6 +285,7 @@ public abstract class Unit : MonoBehaviour
             yield return null;
         }
         if (!CompleteBoardMotion(motion)) yield break;
+        if (sparks != null) sparks.World(target + Vector3.down * .33f, StarLayout.Mint,18,true);
         if (effectOnLanding) OnMovePresented(start, target);
         // 이동 완료 후 바닥 오브젝트 발동
         ActivateLandingTile(gridPos);

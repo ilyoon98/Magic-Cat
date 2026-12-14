@@ -167,13 +167,21 @@ public class BoardManager : MonoBehaviour
         SetHudScale(hudScale);
     }
 
+    private float lastAspect;
+    private void LateUpdate()
+    {
+        var cam = Camera.main;
+        if (cam != null && !Mathf.Approximately(lastAspect,cam.aspect)) SetHudScale(hudScale);
+    }
+
     internal void SetHudScale(float scale)
     {
         hudScale = scale;
         var camera = Camera.main;
         if (camera == null) return;
-        float margin = Mathf.Lerp(1.48f, 1.78f, Mathf.InverseLerp(1f, 1.25f, scale));
-        camera.orthographicSize = Mathf.Max(width, height) * tileSize / 2f + margin;
+        lastAspect = camera.aspect;
+        float margin = Mathf.Lerp(1.21f, 1.49f, Mathf.InverseLerp(1f, 1.25f, scale));
+        camera.orthographicSize = (Mathf.Max(width, height) * tileSize / 2f + margin) * Mathf.Max(1f, (16f/9f)/camera.aspect);
         PortraitPanel.Instance?.RefreshPortraitLayout();
     }
 }

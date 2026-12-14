@@ -15,6 +15,7 @@ public class ResultScreen : MonoBehaviour
 
     private GameObject panel;
     private Image      bgImage;
+    private Image      scenery;
     private CanvasGroup resultPage;
     private Image resultGlyph;
     private GameObject route;
@@ -59,12 +60,14 @@ public class ResultScreen : MonoBehaviour
 
         bgImage = panel.AddComponent<Image>();
         UITheme.ApplyScreen(bgImage, new Color(0.05f, 0.045f, 0.028f, 0.73f));
+        scenery = AtlasUI.AddScenicBackdrop(panel.transform, 1);
+        scenery.color = new Color(.42f, .50f, .62f);
         var page = MakeMark(panel.transform, "ResultPage", Vector2.zero, new Vector2(814f, 554f),
-            AtlasUI.Shape.Paper, new Color(0.26f, 0.21f, 0.145f));
+            AtlasUI.Shape.Paper, new Color(.085f, .135f, .22f));
         var parent = page.transform;
         resultPage = page.gameObject.AddComponent<CanvasGroup>();
         var seal = MakeMark(parent, "ResultSeal", new Vector2(0f, 193f), new Vector2(102f, 102f),
-            AtlasUI.Shape.Seal, new Color(0.57f, 0.31f, 0.19f));
+            AtlasUI.Shape.Seal, new Color(.095f, .35f, .36f));
         resultGlyph = MakeMark(seal.transform, "ResultGlyph", Vector2.zero, new Vector2(64f, 64f),
             AtlasUI.Shape.Check, AtlasUI.Paper);
 
@@ -104,7 +107,7 @@ public class ResultScreen : MonoBehaviour
         secondaryBtn = MakeButton(parent, "SecondaryBtn", new Vector2( 165, -188));
 
         // 타이틀 버튼은 항상 고정
-        SetBtnStyle(secondaryBtn, "타이틀로", new Color(0.34f, 0.28f, 0.21f));
+        SetBtnStyle(secondaryBtn, "타이틀로", BattlePixelStyle.Selected);
         secondaryBtn.onClick.RemoveAllListeners();
         secondaryBtn.onClick.AddListener(() => ConfirmResultAction(GoTitle));
 
@@ -128,6 +131,8 @@ public class ResultScreen : MonoBehaviour
         int   stage  = sm != null ? sm.CurrentStage : 1;
         string map   = sm != null ? sm.MapLabel     : "";
         route.SetActive(type == ResultType.MapClear);
+        if (route.activeSelf) AtlasUI.SetScenicBackdrop(scenery, stage);
+        else scenery.enabled = false;
         int cleared = sm?.CurrentMap ?? 1;
         for (int i = 0; i < milestones.Length; i++)
             AtlasUI.Surface(milestones[i], i < cleared ? AtlasUI.Shape.Check : AtlasUI.Shape.Spell,

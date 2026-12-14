@@ -2,8 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 보드 뒤에 배치되는 배경 이미지
-/// Resources/Stage/Stage{stage}/Background_{stage} 를 로드해 보드 전체를 덮도록 크기 조정
-/// 이미지가 없으면 투명 (단색 카메라 배경이 보임)
+/// 전장별 Arena 이미지를 카메라 크기에 맞추고, 누락 시 기존 배경을 사용한다.
 /// </summary>
 public class BoardBackground : MonoBehaviour
 {
@@ -53,12 +52,12 @@ public class BoardBackground : MonoBehaviour
             frame.enabled = true;
         }
 
-        Sprite pixelForest = stage == 1 ? BattlePixelStyle.LoadSprite("Forest") : null;
-        fitCamera = pixelForest != null;
+        Sprite arena = StageArt.Battle(stage) ?? (stage == 1 ? BattlePixelStyle.LoadSprite("Forest") : null);
+        fitCamera = arena != null;
         if (fitCamera)
         {
-            sr.sprite = pixelForest;
-            sr.color = Color.white;
+            sr.sprite = arena;
+            sr.color = new Color(.48f, .56f, .67f);
             if (Camera.main != null) Camera.main.backgroundColor = BattlePixelStyle.Ink;
             FitToCamera();
             return;
@@ -91,9 +90,10 @@ public class BoardBackground : MonoBehaviour
         }
 
         sr.sprite = sp;
-        sr.color  = Color.white;
-        if (Camera.main != null) Camera.main.backgroundColor = DefaultCameraColor;
-        FitToBoard(sp);
+        sr.color = new Color(.56f,.65f,.81f,1);
+        if (Camera.main != null) Camera.main.backgroundColor = BattlePixelStyle.Ink;
+        fitCamera = true;
+        FitToCamera();
     }
 
     private void LateUpdate()

@@ -27,7 +27,6 @@ public class Tile : MonoBehaviour
     private static Sprite occupantShadowSprite;
     private static Sprite occupantRingSprite;
     private static Sprite aimBracketsSprite;
-    private static Sprite teleportLandingSprite;
     private static readonly Color waveThreatColor = new Color(0.70f, 0.55f, 1f, 0.88f);
     private static readonly Color waveShelterColor = new Color(0.19f, 0.78f, 0.60f, 0.25f);
     private static readonly Color wallColor   = new Color(0.38f, 0.28f, 0.16f); // 땅벽 갈색
@@ -155,11 +154,60 @@ public class Tile : MonoBehaviour
         if (dangerMarker != null)
         {
             dangerMarker.enabled = visible;
+            if (WaveThreatTurns == 1)
+            {
+                dangerMarker.sprite = Stripe;
+                dangerMarker.color = new Color(1,.55f,.58f,.20f);
+                return;
+            }
             var warning = IsDanger ? BattlePixelStyle.LoadSprite("DangerMark") : null;
             dangerMarker.sprite = warning != null ? warning : GetDangerMarkerSprite();
             dangerMarker.color = warning != null ? Color.white
                 : IsDanger ? dangerColor : waveThreatColor;
         }
+    }
+
+    private static Sprite stripe, beam, dots;
+    private SpriteRenderer primaryPath, echoPath;
+    private static Sprite Stripe => stripe != null ? stripe : stripe = Pattern(true,false);
+
+    private static Sprite Pattern(bool hatch, bool dotted)
+    {
+        const int n = 64;
+        var pixels = new Color32[n*n];
+        for (int y=0;y<n;y++)
+        for (int x=0;x<n;x++)
+        {
+            bool ink = hatch ? (x-y+n)%16 < 2 : y>=31 && y<=33 && (!dotted || x%16<10);
+            if (ink) pixels[y*n+x] = Color.white;
+        }
+        var tex = new Texture2D(n,n,TextureFormat.RGBA32,false) { filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp };
+        tex.SetPixels32(pixels);
+        tex.Apply(false,true);
+        return Sprite.Create(tex,new Rect(0,0,n,n),Vector2.one*.5f,n,0,SpriteMeshType.FullRect);
+    }
+
+    internal void ShowPath(bool echo,Vector2Int dir)
+    {
+        ref SpriteRenderer line = ref (echo ? ref echoPath : ref primaryPath);
+        if (line == null)
+        {
+            line = new GameObject(echo ? "EchoPath" : "CastPath").AddComponent<SpriteRenderer>();
+            line.transform.SetParent(transform,false);
+            if (dots == null) dots = Pattern(false,true);
+            if (beam == null) beam = Pattern(false,false);
+            line.sprite = echo ? dots : beam;
+            line.color = echo ? StarLayout.Mint : StarLayout.Gold;
+            line.sortingOrder = 4;
+        }
+        line.enabled = true;
+        line.transform.localRotation = Quaternion.Euler(0,0,dir.y==0 ? 0 : 90);
+        line.transform.localPosition = (dir.y==0 ? Vector3.up : Vector3.right)*(echo ? -.065f : .04f);
+    }
+    internal void HidePath()
+    {
+        if (echoPath != null) echoPath.enabled = false;
+        if (primaryPath != null) primaryPath.enabled = false;
     }
 
     internal static Sprite GetDangerMarkerSprite()
@@ -269,6 +317,7 @@ public class Tile : MonoBehaviour
 
     public void SetHighlight(HighlightType type)
     {
+        if (type == HighlightType.None) HidePath();
         CurrentHighlight = type;
         RefreshOccupantMarker();
         RefreshTeleportLandingMark();
@@ -334,7 +383,7 @@ public class Tile : MonoBehaviour
 
         return type switch
         {
-            HighlightType.Move     => WithAlpha(highlightColor, IsDanger ? 0.24f : 0.42f),
+            HighlightType.Move     => WithAlpha(StarLayout.Mint, IsDanger ? .10f : .21f),
             HighlightType.RecommendedMove => new Color(0.49f, 0.89f, 1f, 0.70f),
             HighlightType.Attack   => WithAlpha(selectedColor, 0.52f),
             HighlightType.InvalidTarget => WithAlpha(dangerColor, 0.40f),
@@ -360,13 +409,11 @@ public class Tile : MonoBehaviour
 
     private void RefreshTeleportLandingMark()
     {
-        bool visible = IsTeleportHighlight(CurrentHighlight) && !IsWall;
+        bool visible = (IsTeleportHighlight(CurrentHighlight) || CurrentHighlight == HighlightType.Move) && !IsWall;
         if (visible && teleportLandingMark == null)
         {
-            if (teleportLandingSprite == null)
-                teleportLandingSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f),
-                    new Vector2(0.5f, 0.5f), 1f);
-            teleportLandingMark = AddFootSprite("TeleportLandingMark", teleportLandingSprite, 5, 0.24f, 0.055f);
+            teleportLandingMark = AddFootSprite("StepCorners",GetDangerMarkerSprite(),5,1f,1f);
+            teleportLandingMark.transform.localPosition = Vector3.zero;
             if (highlightRenderer != null)
                 teleportLandingMark.sortingLayerID = highlightRenderer.sortingLayerID;
         }
@@ -375,9 +422,9 @@ public class Tile : MonoBehaviour
         teleportLandingMark.enabled = visible;
         if (!visible) return;
         bool selected = CurrentHighlight == HighlightType.TeleportTarget;
-        teleportLandingMark.color = selected ? new Color(0.80f, 0.97f, 1f) : new Color(0.56f, 0.85f, 1f, 0.82f);
+        teleportLandingMark.color = selected ? new Color(0.80f, 0.97f, 1f) : StarLayout.Mint;
         teleportLandingMark.transform.localScale = selected
-            ? new Vector3(0.32f, 0.075f, 1f) : new Vector3(0.24f, 0.055f, 1f);
+            ? Vector3.one * .86f : Vector3.one;
     }
 
     private static Color WithAlpha(Color color, float alpha)

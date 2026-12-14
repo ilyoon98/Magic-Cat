@@ -15,19 +15,11 @@ public class GalleryScreen : MonoBehaviour
     private const int ROWS = 2;
     private const int MAX_DEFEAT_CELLS = 6;
 
-    // ── UI 참조 ───────────────────────────────────────────────────────────
-    private GameObject stageSelectPanel;
-    private RectTransform stageCoverGroup;
-    private Vector2 stagePanelSize;
     private GameObject detailPanel;
     private readonly Button[] stageCards = new Button[3];
-
-    private readonly Text[]   cardCountTexts = new Text[3];
-    private readonly Image[]  cardProgressFills = new Image[3];
-    private readonly Text[]   cardStatusTexts = new Text[3];
-    private readonly Image[]  cardPortraitImgs = new Image[3];
-    private readonly bool[] safeCardPortraits = new bool[3];
-    private readonly GameObject[] cardImageBlockers = new GameObject[3];
+    private readonly Image[] heroes = new Image[3];
+    private Text collection, focusName, focusHint;
+    private readonly Image[] monsterArt = new Image[MAX_DEFEAT_CELLS];
 
     private Image[,]      cellImgs  = new Image[ROWS, COLS];
     private readonly Button[,] cellButtons = new Button[ROWS, COLS];
@@ -47,11 +39,8 @@ public class GalleryScreen : MonoBehaviour
     private GameObject defeatCategoryRoot;
     private readonly Button[] categoryButtons = new Button[3];
     private int currentCategory;
-    private int detailPage;
     private int defeatCount;
-    private Button pageBack, pageNext;
     private Button detailBack, fullClose;
-    private Text detailPageNumber;
     private CanvasGroup movingPage;
     private float pageMotionAt, pageMotionFrom;
     private Vector2 detailSize;
@@ -82,9 +71,7 @@ public class GalleryScreen : MonoBehaviour
 
     private void Update()
     {
-        if (stageSelectPanel != null && stageSelectPanel.activeInHierarchy
-            && ((RectTransform)stageSelectPanel.transform).rect.size != stagePanelSize)
-            LayoutStageCovers();
+
         if (detailPanel != null && detailPanel.activeInHierarchy)
         {
             Vector2 size = ((RectTransform)detailPanel.transform).rect.size;
@@ -113,11 +100,7 @@ public class GalleryScreen : MonoBehaviour
             if (keyboard?.leftArrowKey.wasPressedThisFrame == true || gamepad?.dpad.left.wasPressedThisFrame == true)  NavigateFullView(-1);
             else if (keyboard?.rightArrowKey.wasPressedThisFrame == true || gamepad?.dpad.right.wasPressedThisFrame == true) NavigateFullView(1);
         }
-        else if (detailPanel != null && detailPanel.activeSelf)
-        {
-            if (keyboard?.pageUpKey.wasPressedThisFrame == true) ShiftPage(-1);
-            else if (keyboard?.pageDownKey.wasPressedThisFrame == true) ShiftPage(1);
-        }
+
 
         if (keyboard?.escapeKey.wasPressedThisFrame != true && gamepad?.buttonEast.wasPressedThisFrame != true) return;
 
@@ -127,12 +110,9 @@ public class GalleryScreen : MonoBehaviour
         }
         else if (detailPanel != null && detailPanel.activeSelf)
         {
-            MenuFocusOutline.ClearWithin(detailPanel);
-            detailPanel.SetActive(false);
-            ShowStageCards();
+            Hide();
+            TitleScreen.Instance?.Show();
         }
-        else if (stageSelectPanel != null && stageSelectPanel.activeSelf)
-        { Hide(); TitleScreen.Instance?.Show(); }
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -140,249 +120,56 @@ public class GalleryScreen : MonoBehaviour
     // ═══════════════════════════════════════════════════════════════════════
     public void Build(Transform canvasRoot)
     {
-        BuildStageSelectPanel(canvasRoot);
         BuildDetailPanel(canvasRoot);
         BuildFullViewPanel(canvasRoot);
-        stageSelectPanel.SetActive(false);
         detailPanel.SetActive(false);
     }
 
-    // ── 갤러리 스테이지 선택 패널 ─────────────────────────────────────────
-    private void BuildStageSelectPanel(Transform canvasRoot)
-    {
-        stageSelectPanel = new GameObject("GalleryStageSelect");
-        stageSelectPanel.transform.SetParent(canvasRoot, false);
-        var rt = stageSelectPanel.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
-        UITheme.ApplyScreen(stageSelectPanel.AddComponent<Image>(), new Color(0.088f, 0.091f, 0.068f));
-        AtlasUI.AddScenicBackdrop(stageSelectPanel.transform, 1);
-
-        MakeText(stageSelectPanel.transform, "Title",
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -76), new Vector2(760, 80),
-            "그림 모음", 56, UITheme.StarlightGold, TextAnchor.MiddleCenter);
-
-        stageCoverGroup = (RectTransform)new GameObject("Covers", typeof(RectTransform)).transform;
-        stageCoverGroup.SetParent(stageSelectPanel.transform, false);
-        stageCoverGroup.anchorMin = stageCoverGroup.anchorMax = Vector2.one * 0.5f;
-        stageCoverGroup.anchoredPosition = Vector2.zero;
-
-        float[] xPos = { -510f, 0f, 510f };
-        Color[] colors = {
-            new Color(0.35f, 0.65f, 1.00f),
-            new Color(0.70f, 0.35f, 1.00f),
-            new Color(0.95f, 0.85f, 0.30f),
-        };
-
-        for (int i = 0; i < 3; i++)
-        {
-            int stage = i + 1;
-            var card = new GameObject($"StageCard{stage}");
-            card.transform.SetParent(stageCoverGroup, false);
-            var crt = card.AddComponent<RectTransform>();
-            crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
-            // 스테이지 선택 화면과 같은 세로 리듬을 사용해 부제와 카드가 겹치지 않게 한다.
-            crt.anchoredPosition = new Vector2(xPos[i], -50f);
-            crt.sizeDelta = new Vector2(480f, 600f);
-            AtlasUI.Surface(card.AddComponent<Image>(), AtlasUI.Shape.Paper,
-                new Color(0.22f, 0.18f, 0.13f, 0.99f));
-
-            var portraitFrame = new GameObject("PortraitFrame");
-            portraitFrame.transform.SetParent(card.transform, false);
-            var portraitFrameRt = portraitFrame.AddComponent<RectTransform>();
-            portraitFrameRt.anchorMin = portraitFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
-            portraitFrameRt.anchoredPosition = new Vector2(0f, 59f);
-            portraitFrameRt.sizeDelta = new Vector2(243f, 346f);
-            AtlasUI.Surface(portraitFrame.AddComponent<Image>(), AtlasUI.Shape.PhotoMask,
-                new Color(0.10f, 0.15f, 0.20f, 1f));
-            portraitFrame.AddComponent<Mask>();
-
-            Sprite portraitSprite = (stage == 3 ? LoadSprite("UI/StageSelect/StageSelect_Stage3A") : null)
-                                 ?? LoadSprite($"UI/StageSelect/StageSelect_Stage{stage}");
-            safeCardPortraits[i] = portraitSprite != null;
-            portraitSprite ??= LoadSprite($"Portraits/Stage{stage}/Stage{stage}_HP3");
-            if (portraitSprite != null)
-            {
-                var portraitGo = new GameObject("Portrait");
-                portraitGo.transform.SetParent(portraitFrame.transform, false);
-                var portraitRt = portraitGo.AddComponent<RectTransform>();
-                portraitRt.anchorMin = Vector2.zero;
-                portraitRt.anchorMax = Vector2.one;
-                Vector2 inset = Vector2.one * (stage == 3 ? -3f : 2f);
-                portraitRt.offsetMin = inset;
-                portraitRt.offsetMax = -inset;
-                var portrait = portraitGo.AddComponent<Image>();
-                portrait.sprite = portraitSprite;
-                portrait.preserveAspect = true;
-                portrait.color = Color.white;
-                cardPortraitImgs[i] = portrait;
-
-                var blocker = new GameObject("ImageBlocker");
-                blocker.transform.SetParent(portraitFrame.transform, false);
-                var blockerRt = blocker.AddComponent<RectTransform>();
-                blockerRt.anchorMin = Vector2.zero;
-                blockerRt.anchorMax = Vector2.one;
-                blockerRt.offsetMin = new Vector2(8f, 8f);
-                blockerRt.offsetMax = new Vector2(-8f, -8f);
-                blocker.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.065f, 0.96f);
-                MakeText(blocker.transform, "BlockerLabel",
-                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-                    "◈  기록 이미지 숨김\n<size=18><color=#8294A8>F1 · 이미지 보기</color></size>",
-                    25, UITheme.MutedText, TextAnchor.MiddleCenter);
-                cardImageBlockers[i] = blocker;
-            }
-            else
-            {
-                MakeText(portraitFrame.transform, "PortraitPlaceholder",
-                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-                    $"0{stage}\n<size=22>기록 준비 중</size>", 82,
-                    new Color(colors[i].r, colors[i].g, colors[i].b, 0.32f),
-                    TextAnchor.MiddleCenter);
-            }
-
-            // 상단 컬러 바
-            var bar = new GameObject("Bar"); bar.transform.SetParent(card.transform, false);
-            var brt = bar.AddComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0,1); brt.anchorMax = new Vector2(1,1);
-            brt.pivot = new Vector2(0.5f,1f); brt.anchoredPosition = Vector2.zero; brt.sizeDelta = new Vector2(0,8);
-            bar.AddComponent<Image>().color = colors[i];
-
-            MakeText(card.transform, "StageLbl",
-                new Vector2(0.5f,1f), new Vector2(0.5f,1f),
-                new Vector2(0,-52), new Vector2(440,48),
-                $"STAGE 0{stage}", 31, colors[i], TextAnchor.MiddleCenter);
-
-            MakeText(card.transform, "CharLbl",
-                new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(0,-132), new Vector2(440,48),
-                StageManager.GetCharacterName(stage), 34, UITheme.FrostText, TextAnchor.MiddleCenter);
-
-            cardCountTexts[i] = MakeText(card.transform, "CountLbl",
-                new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(0,-180), new Vector2(380,34),
-                "수집 기록  0 / 0", 23, UITheme.MutedText, TextAnchor.MiddleCenter);
-
-            var progressTrack = new GameObject("ProgressTrack");
-            progressTrack.transform.SetParent(card.transform, false);
-            var progressTrackRt = progressTrack.AddComponent<RectTransform>();
-            progressTrackRt.anchorMin = progressTrackRt.anchorMax = new Vector2(0.5f, 0.5f);
-            progressTrackRt.anchoredPosition = new Vector2(0f, -216f);
-            progressTrackRt.sizeDelta = new Vector2(360f, 10f);
-            progressTrack.AddComponent<Image>().color = new Color(0.08f, 0.12f, 0.18f, 1f);
-
-            var progressFill = new GameObject("ProgressFill");
-            progressFill.transform.SetParent(progressTrack.transform, false);
-            var progressFillRt = progressFill.AddComponent<RectTransform>();
-            progressFillRt.anchorMin = Vector2.zero;
-            progressFillRt.anchorMax = new Vector2(0f, 1f);
-            progressFillRt.pivot = new Vector2(0f, 0.5f);
-            progressFillRt.offsetMin = Vector2.zero;
-            progressFillRt.offsetMax = Vector2.zero;
-            cardProgressFills[i] = progressFill.AddComponent<Image>();
-            cardProgressFills[i].color = colors[i];
-
-            cardStatusTexts[i] = MakeText(card.transform, "StatusLbl",
-                new Vector2(0.5f,0.5f), new Vector2(0.5f,0.5f),
-                new Vector2(0,-252), new Vector2(400,30),
-                "", 20, colors[i], TextAnchor.MiddleCenter);
-
-            var btn = card.AddComponent<Button>();
-            card.AddComponent<UIButtonFeedback>();
-            btn.transition = Selectable.Transition.ColorTint;
-            var colors2 = btn.colors;
-            colors2.highlightedColor = new Color(1.2f,1.2f,1.2f,1f);
-            btn.colors = colors2;
-            btn.onClick.AddListener(() => AudioManager.Instance?.PlaySFX("SFX_UI_Click"));
-            btn.onClick.AddListener(() => OpenDetail(stage));
-            stageCards[i] = btn;
-        }
-
-        var closeBtn = MakeButton(stageSelectPanel.transform, "CloseBtn",
-            new Vector2(0.5f, 0f), new Vector2(0, 38), new Vector2(230, 78));
-        SetBtnStyle(closeBtn, "닫기", new Color(0.28f, 0.28f, 0.33f));
-        closeBtn.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
-        for (int i = 0; i < stageCards.Length; i++)
-            MenuFocusOutline.Connect(stageCards[i], down: closeBtn,
-                left: i > 0 ? stageCards[i - 1] : null,
-                right: i + 1 < stageCards.Length ? stageCards[i + 1] : null);
-        MenuFocusOutline.Connect(closeBtn, up: stageCards[0]);
-    }
-
-    // ── 상세 패널 ─────────────────────────────────────────────────────────
     private void BuildDetailPanel(Transform canvasRoot)
     {
         detailPanel = new GameObject("GalleryDetail");
         detailPanel.transform.SetParent(canvasRoot, false);
         var rt = detailPanel.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
-        UITheme.ApplyScreen(detailPanel.AddComponent<Image>(), new Color(0.088f, 0.091f, 0.068f));
-        detailBackdrop = AtlasUI.AddScenicBackdrop(detailPanel.transform, 1);
-
-        detailTitle = MakeText(detailPanel.transform, "DetailTitle",
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -65), new Vector2(800, 64),
-            "", 48, UITheme.StarlightGold, TextAnchor.MiddleCenter);
-
-        // 상세 화면 탐색은 하단의 작은 뒤로 버튼 대신 좌측 상단에 고정한다.
-        var backBtn = MakeButton(detailPanel.transform, "BackBtn",
-            new Vector2(0f, 1f), new Vector2(128f, -62f), new Vector2(210f, 68f));
-        detailBack = backBtn;
-        SetBtnStyle(backBtn, "← 그림 모음", new Color(0.20f, 0.27f, 0.36f));
-        backBtn.onClick.AddListener(() =>
+        detailPanel.AddComponent<Image>().color = BattlePixelStyle.Ink;
+        detailBackdrop = AtlasUI.AddScenicBackdrop(detailPanel.transform,1);
+        detailBackdrop.color = new Color(.32f,.40f,.55f,.38f);
+        var page = StarLayout.Page(detailPanel.transform);
+        StarLayout.Box(page,"Header",0,490,2100,103,BattlePixelStyle.Ink);
+        StarLayout.TextAt(page,"GalleryTitle",-670,488,430,64,"그림 모음",40,BattlePixelStyle.Paper,TextAnchor.MiddleLeft);
+        detailBack = StarLayout.Action(page,"BackBtn","닫기",787,489,183,64,29);
+        detailBack.onClick.AddListener(() => { Hide(); TitleScreen.Instance?.Show(); });
+        StarLayout.Box(page,"Frame",0,-84,1694,686,BattlePixelStyle.Line);
+        StarLayout.Box(page,"Inset",0,-84,1686,678,BattlePixelStyle.Panel);
+        StarLayout.Box(page,"Line",-360,-84,3,550,BattlePixelStyle.Line);
+        StarLayout.Icon(page,AtlasUI.Shape.Ring,-602,12,326,new Color(.45f,.86f,.84f,.30f));
+        detailTitle = StarLayout.TextAt(page,"Hero",-602,-288,408,62,"",42,BattlePixelStyle.Paper);
+        collection = StarLayout.TextAt(page,"Collected",-602,-355,420,49,"",29,StarLayout.Gold);
+        for(int i=0;i<3;i++)
         {
-            MenuFocusOutline.ClearWithin(detailPanel);
-            detailPanel.SetActive(false);
-            ShowStageCards();
-        });
-
-        string[] tabLabels = { "캐릭터 그림", "전장 그림", "패배 그림" };
-        for (int i = 0; i < categoryButtons.Length; i++)
-        {
-            int category = i;
-            categoryButtons[i] = MakeButton(detailPanel.transform, $"CategoryTab{i}",
-                new Vector2(0.5f, 1f), new Vector2((i - 1) * 338f, -139f), new Vector2(310f, 70f));
-            var label = categoryButtons[i].GetComponentInChildren<Text>();
-            label.text = tabLabels[i];
-            UITheme.FitButtonLabel(label, 22, 34, 22f, 9f);
-            categoryButtons[i].onClick.AddListener(() =>
-            {
-                SetDetailCategory(category);
-                MenuFocusOutline.Select(categoryButtons[category]);
-            });
+            int stage = i+1;
+            var tab = stageCards[i] = StarLayout.Action(page,"StageTab"+stage,
+                $"0{stage}   {StarLayout.Places[i]}",-657+i*398,342,376,76,32);
+            heroes[i] = StarLayout.Hero(page,stage,-602,-33,2.75f);
+            tab.onClick.AddListener(() => OpenDetail(stage));
+            var category = categoryButtons[i] = StarLayout.Action(page,"CategoryTab"+i,
+                "",-108+i*363,158,336,68,27);
+            int index = i;
+            category.onClick.AddListener(() => { SetDetailCategory(index); MenuFocusOutline.Select(category); });
         }
-
-        portraitCategoryRoot = MakeCategoryRoot(detailPanel.transform, "PortraitCategory");
-        battlefieldCategoryRoot = MakeCategoryRoot(detailPanel.transform, "BattlefieldCategory");
-        defeatCategoryRoot = MakeCategoryRoot(detailPanel.transform, "DefeatCategory");
-
-        for (int c = 0; c < 4; c++)
-            BuildCell(portraitCategoryRoot.transform, 0, c, 450f, 570f);
-        for (int c = 0; c < 3; c++)
-            BuildCell(battlefieldCategoryRoot.transform, 1, c, 1070f, 574f);
-        for (int k = 0; k < MAX_DEFEAT_CELLS; k++)
-            BuildCell(defeatCategoryRoot.transform, 1, 3 + k, 640f, 448f);
-
-        var bottom = new Vector2(0.5f, 0f);
-        pageBack = MakeButton(detailPanel.transform, "PrevPage", bottom, new Vector2(-162f, 57f), new Vector2(115f, 58f));
-        pageNext = MakeButton(detailPanel.transform, "NextPage", bottom, new Vector2(162f, 57f), new Vector2(115f, 58f));
-        AtlasUI.Surface(backBtn.image, AtlasUI.Shape.Tab, AtlasUI.Charcoal);
-        foreach (var button in new[] { pageBack, pageNext })
-            AtlasUI.Surface(button.image, AtlasUI.Shape.Tab, new Color(0.49f, 0.35f, 0.22f));
-        pageBack.GetComponentInChildren<Text>().text = "←";
-        pageNext.GetComponentInChildren<Text>().text = "→";
-        pageBack.onClick.AddListener(() => ShiftPage(-1));
-        pageNext.onClick.AddListener(() => ShiftPage(1));
-        detailPageNumber = MakeText(detailPanel.transform, "DetailPage", bottom, bottom,
-            new Vector2(0f, 57f), new Vector2(140f, 53f), "", 28, AtlasUI.Paper, TextAnchor.MiddleCenter);
-
-        // 잠금 클릭 토스트
-        toastText = MakeText(detailPanel.transform, "ToastText",
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0, -204), new Vector2(770, 34),
-            "", 22, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleCenter);
-
-        SetDetailCategory(0);
+        portraitCategoryRoot = MakeCategoryRoot(page,"PortraitCategory");
+        battlefieldCategoryRoot = MakeCategoryRoot(page,"BattlefieldCategory");
+        defeatCategoryRoot = MakeCategoryRoot(page,"DefeatCategory");
+        for(int c=0;c<4;c++) BuildCell(portraitCategoryRoot.transform,0,c,240,300);
+        for(int c=0;c<3;c++) BuildCell(battlefieldCategoryRoot.transform,1,c,324,250);
+        for(int c=0;c<MAX_DEFEAT_CELLS;c++) BuildCell(defeatCategoryRoot.transform,1,3+c,164,233);
+        StarLayout.Box(page,"CaptionRule",245,-247,1068,2,BattlePixelStyle.Line);
+        focusName = StarLayout.TextAt(page,"FocusName",245,-290,1060,49,"",31,StarLayout.Gold,TextAnchor.MiddleLeft);
+        focusHint = StarLayout.TextAt(page,"FocusHint",245,-355,1060,54,"",26,BattlePixelStyle.Muted,TextAnchor.MiddleLeft);
+        toastText = StarLayout.TextAt(page,"Toast",0,-475,1300,53,"",27,StarLayout.Gold);
+        detailPanel.SetActive(false);
     }
+
 
     private static GameObject MakeCategoryRoot(Transform parent, string name)
     {
@@ -391,8 +178,8 @@ public class GalleryScreen : MonoBehaviour
         var rt = root.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
-        rt.offsetMin = new Vector2(22f, 90f);
-        rt.offsetMax = new Vector2(-22f, -184f);
+        rt.offsetMin = new Vector2(657,302);
+        rt.offsetMax = new Vector2(-167,-437);
         root.AddComponent<CanvasGroup>();
         return root;
     }
@@ -401,7 +188,6 @@ public class GalleryScreen : MonoBehaviour
     {
         bool changed = currentCategory != category;
         currentCategory = Mathf.Clamp(category, 0, 2);
-        detailPage = 0;
         detailBackdrop.enabled = currentCategory != 1 && detailBackdrop.sprite != null;
         if (portraitCategoryRoot != null) portraitCategoryRoot.SetActive(currentCategory == 0);
         if (battlefieldCategoryRoot != null) battlefieldCategoryRoot.SetActive(currentCategory == 1);
@@ -411,10 +197,10 @@ public class GalleryScreen : MonoBehaviour
         {
             if (categoryButtons[i] == null) continue;
             AtlasUI.Surface(categoryButtons[i].image, AtlasUI.Shape.Tab,
-                i == currentCategory ? UITheme.StarlightGold : new Color(0.35f, 0.29f, 0.19f));
+                i == currentCategory ? StarLayout.Gold : BattlePixelStyle.Selected);
             var text = categoryButtons[i].GetComponentInChildren<Text>();
-            text.color = i == currentCategory ? AtlasUI.Ink : new Color(1f, 0.87f, 0.63f);
-            text.GetComponent<Shadow>().enabled = i != currentCategory;
+            text.color = i == currentCategory ? BattlePixelStyle.Ink : BattlePixelStyle.Paper;
+
         }
 
         BuildFullViewOrder();
@@ -422,71 +208,41 @@ public class GalleryScreen : MonoBehaviour
         if (changed) AnimateDetailPage(16f);
     }
 
-    private void ShiftPage(int direction)
-    {
-        int page = Mathf.Clamp(detailPage + direction, 0, DetailPageCount - 1);
-        if (page == detailPage) return;
-        detailPage = page;
-        LayoutDetailPage();
-        AnimateDetailPage(direction * 38f);
-        Button arrow = direction > 0 ? pageNext : pageBack;
-        if (!arrow.interactable)
-            MenuFocusOutline.Select(direction > 0 ? pageBack : pageNext);
-        else if (!MenuFocusOutline.CanSelect(MenuFocusOutline.Current))
-            MenuFocusOutline.Select(arrow);
-    }
-
-    private int CardsPerPage => currentCategory == 1 ? 1 : 2;
-    private int DetailPageCount => Mathf.Max(1, (fullViewOrder.Count + CardsPerPage - 1) / CardsPerPage);
-
     private void LayoutDetailPage()
     {
         detailSize = ((RectTransform)detailPanel.transform).rect.size;
-        detailPage = Mathf.Clamp(detailPage, 0, DetailPageCount - 1);
-        int first = detailPage * CardsPerPage;
-        int count = Mathf.Min(CardsPerPage, fullViewOrder.Count - first);
-        for (int row = 0; row < ROWS; row++)
-        for (int col = 0; col < COLS; col++)
+        int count = fullViewOrder.Count;
+        for(int c=0;c<MAX_DEFEAT_CELLS;c++)
+            cellButtons[1,3+c].gameObject.SetActive(c<defeatCount);
+
+        Button first = count>0 ? GetCard(0) : null;
+        for(int i=0;i<3;i++)
         {
-            if (cellImgs[row, col] == null) continue;
-            int index = fullViewOrder.IndexOf((row, col));
-            var card = cellButtons[row, col].gameObject;
-            bool visible = index >= first && index < first + count;
-            if (card.activeSelf != visible) card.SetActive(visible);
+            MenuFocusOutline.Connect(stageCards[i], down: categoryButtons[i],left: i>0 ? stageCards[i-1] : null,
+                right: i<2 ? stageCards[i+1] : detailBack);
+            MenuFocusOutline.Connect(categoryButtons[i],up:stageCards[i],down:first,
+                left:i>0 ? categoryButtons[i-1] : null,right:i<2 ? categoryButtons[i+1] : null);
         }
-        Vector2 nominal = currentCategory switch
+        MenuFocusOutline.Connect(detailBack,left:stageCards[2],down:categoryButtons[2]);
+        float step = Mathf.Min(365f,1080f/Mathf.Max(1,count));
+        for(int i=0;i<count;i++)
         {
-            0 => new Vector2(450f, 570f),
-            1 => new Vector2(1070f, 574f),
-            _ => count == 1 ? new Vector2(1010f, 536f) : new Vector2(640f, 444f)
-        };
-        float spacing = currentCategory == 0 ? 500f : 686f;
-        var region = ActiveCategory.GetComponent<RectTransform>().rect;
-        float rowWidth = nominal.x + Mathf.Max(0, count - 1) * spacing;
-        float fit = Mathf.Clamp(Mathf.Min((region.width - 20f) / rowWidth, (region.height - 16f) / nominal.y), 0.1f, 1f);
-        for (int i = 0; i < count; i++)
-        {
-            var (row, col) = fullViewOrder[first + i];
-            var rect = (RectTransform)cellButtons[row, col].transform;
-            rect.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * spacing * fit, 0f);
-            rect.sizeDelta = nominal * fit;
+            var (row,col) = fullViewOrder[i];
+            var card = GetCard(i);
+            var r = (RectTransform)card.transform;
+            r.anchoredPosition = new Vector2((i-(count-1)*.5f)*step,0);
+            r.sizeDelta = new Vector2(step-18,currentCategory==0 ? 311 : 254);
+            MenuFocusOutline.Connect(card,up:categoryButtons[currentCategory],
+                left:i>0 ? GetCard(i-1) : null,right:i<count-1 ? GetCard(i+1) : null,
+                selected: () => Describe(row,col));
         }
-        pageBack.interactable = detailPage > 0;
-        pageNext.interactable = detailPage + 1 < DetailPageCount;
-        detailPageNumber.text = $"{detailPage + 1} / {DetailPageCount}";
-        Button firstCard = count > 0 ? GetCard(first) : null;
-        Button pager = pageNext.interactable ? pageNext : pageBack;
-        for (int i = 0; i < categoryButtons.Length; i++)
-            MenuFocusOutline.Connect(categoryButtons[i], down: firstCard,
-                left: i > 0 ? categoryButtons[i - 1] : detailBack,
-                right: i < categoryButtons.Length - 1 ? categoryButtons[i + 1] : null);
-        MenuFocusOutline.Connect(detailBack, down: categoryButtons[0], right: categoryButtons[0]);
-        for (int i = 0; i < count; i++)
-            MenuFocusOutline.Connect(GetCard(first + i), up: categoryButtons[currentCategory], down: pager,
-                left: i > 0 ? GetCard(first + i - 1) : null,
-                right: i < count - 1 ? GetCard(first + i + 1) : null);
-        MenuFocusOutline.Connect(pageBack, up: firstCard, right: pageNext);
-        MenuFocusOutline.Connect(pageNext, up: firstCard, left: pageBack);
+        if(count>0) Describe(fullViewOrder[0].row, fullViewOrder[0].col);
+    }
+
+    private void Describe(int row,int col)
+    {
+        focusName.text = cellTitles[row,col];
+        focusHint.text = cellUnlocked[row,col] ? "수집 완료" : cellUnlockHints[row,col];
     }
 
     private GameObject ActiveCategory => currentCategory == 0 ? portraitCategoryRoot
@@ -514,7 +270,7 @@ public class GalleryScreen : MonoBehaviour
     }
 
     private static void MovePageHorizontally(RectTransform page, float x) =>
-        page.anchoredPosition = new Vector2(x, page.anchoredPosition.y);
+        page.anchoredPosition = new Vector2(245+x, page.anchoredPosition.y);
 
     private GameObject BuildCell(Transform parent, int row, int col, float w, float h)
     {
@@ -555,7 +311,7 @@ public class GalleryScreen : MonoBehaviour
         var lrt = lockGo.AddComponent<RectTransform>();
         lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
         lrt.offsetMin = photoRect.offsetMin; lrt.offsetMax = photoRect.offsetMax;
-        AtlasUI.Surface(lockGo.AddComponent<Image>(), AtlasUI.Shape.PhotoMask, new Color(0.24f, 0.22f, 0.18f, 0.88f));
+        AtlasUI.Surface(lockGo.AddComponent<Image>(), AtlasUI.Shape.PhotoMask, BattlePixelStyle.Selected);
         var padlock = new GameObject("Padlock").AddComponent<Image>();
         padlock.transform.SetParent(lockGo.transform, false);
         padlock.rectTransform.anchorMin = padlock.rectTransform.anchorMax = new Vector2(0.5f, 0.54f);
@@ -565,9 +321,22 @@ public class GalleryScreen : MonoBehaviour
         cellStateTexts[row, col] = MakeText(lockGo.transform, "StateText",
             new Vector2(0.05f, 0.20f), new Vector2(0.95f, 0.49f), Vector2.zero, Vector2.zero,
             "", 23, AtlasUI.Paper, TextAnchor.MiddleCenter);
+        if (row == 1 && col>=3)
+        {
+            monsterArt[col-3] = StarLayout.Box(lockGo.transform,"Monster",0,-3,122,122,Color.white);
+            monsterArt[col-3].preserveAspect = true;
+            padlock.rectTransform.anchorMin = padlock.rectTransform.anchorMax = Vector2.one;
+            padlock.rectTransform.sizeDelta = new Vector2(34,34);
+            padlock.rectTransform.anchoredPosition = new Vector2(-25,-25);
+            padlock.transform.SetAsLastSibling();
+        }
         lockIcons[row, col] = lockGo;
         var caption = MakeText(cell.transform, "Caption", new Vector2(0.06f, 0f), new Vector2(0.94f, 0f),
             new Vector2(0f, 24f), new Vector2(0f, 42f), "", 30, AtlasUI.Paper, TextAnchor.MiddleCenter);
+        caption.resizeTextForBestFit = true;
+        caption.resizeTextMinSize = 16;
+        caption.resizeTextMaxSize = 24;
+        caption.color = BattlePixelStyle.Paper;
         cellCaptions[row, col] = caption;
         var marker = new GameObject("ExpandSeal").AddComponent<Image>();
         marker.transform.SetParent(mask.transform, false);
@@ -745,7 +514,6 @@ public class GalleryScreen : MonoBehaviour
     {
         MenuFocusOutline.ClearWithin(fullViewPanel);
         fullViewPanel.SetActive(false);
-        detailPage = fullViewIndex / CardsPerPage;
         LayoutDetailPage();
         MenuFocusOutline.Select(fullViewOrder.Count > 0 ? GetCard(fullViewIndex) : categoryButtons[currentCategory]);
     }
@@ -755,72 +523,41 @@ public class GalleryScreen : MonoBehaviour
     // ═══════════════════════════════════════════════════════════════════════
     public void Show()
     {
-        RefreshCoverPortraits();
-        detailPanel.SetActive(false);
         fullViewPanel.SetActive(false);
-        ShowStageCards();
+        OpenDetail(Mathf.Max(1,currentStage));
         AudioManager.Instance?.PlayBGM("BGM_Gallery");
-    }
-
-    private void RefreshCoverPortraits()
-    {
-        bool showImages = CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages;
-        for (int i = 0; i < 3; i++)
-        {
-            bool showPortrait = safeCardPortraits[i] || showImages;
-            if (cardPortraitImgs[i] != null)
-                cardPortraitImgs[i].enabled = showPortrait;
-            if (cardImageBlockers[i] != null)
-                cardImageBlockers[i].SetActive(!showPortrait);
-        }
     }
 
     public void Hide()
     {
         MenuFocusOutline.ClearWithin(fullViewPanel);
         MenuFocusOutline.ClearWithin(detailPanel);
-        MenuFocusOutline.ClearWithin(stageSelectPanel);
-        stageSelectPanel.SetActive(false);
         detailPanel.SetActive(false);
         fullViewPanel.SetActive(false);
-    }
-
-    private void ShowStageCards()
-    {
-        stageSelectPanel.SetActive(true);
-        LayoutStageCovers();
-        RefreshStageCards();
-        MenuFocusOutline.Select(stageCards[Mathf.Clamp(currentStage - 1, 0, stageCards.Length - 1)]);
-    }
-
-    private void LayoutStageCovers()
-    {
-        stagePanelSize = ((RectTransform)stageSelectPanel.transform).rect.size;
-        if (stagePanelSize.x <= 0f || stagePanelSize.y <= 0f) return;
-        float widthScale = (stagePanelSize.x - 64f) / 1500f;
-        float heightScale = (stagePanelSize.y - 230f) / 600f;
-        float fit = Mathf.Clamp(Mathf.Min(widthScale, heightScale), 0.2f, 1f);
-        stageCoverGroup.localScale = Vector3.one * fit;
     }
 
     private void OpenDetail(int stage)
     {
         currentStage = stage;
-        AtlasUI.SetScenicBackdrop(detailBackdrop, stage);
-        detailTitle.text = $"스테이지 {stage}  ·  {StageManager.GetCharacterName(stage)}";
-        MenuFocusOutline.ClearWithin(stageSelectPanel);
-        stageSelectPanel.SetActive(false);
         detailPanel.SetActive(true);
-        SetDetailCategory(0);
+        AtlasUI.SetScenicBackdrop(detailBackdrop, stage);
+        for(int i=0;i<3;i++)
+        {
+            bool active = i == stage-1;
+            heroes[i].gameObject.SetActive(active && ProgressManager.IsStageUnlocked(stage));
+            stageCards[i].image.color = active ? StarLayout.Gold : BattlePixelStyle.Selected;
+            stageCards[i].GetComponentInChildren<Text>().color = active ? BattlePixelStyle.Ink : BattlePixelStyle.Paper;
+        }
+        detailTitle.text = StarLayout.Heroes[stage-1];
         RefreshDetail();
-        MenuFocusOutline.Select(categoryButtons[0]);
+        SetDetailCategory(currentCategory);
+        AnimateDetailPage(34);
+        MenuFocusOutline.Select(stageCards[stage-1]);
     }
-
     /// <summary>외부 (CheatPanel 등)에서 호출 — 이미지 표시 상태 즉시 갱신</summary>
     public void RefreshAll()
     {
-        RefreshCoverPortraits();
-        RefreshStageCards();
+
         if (currentStage > 0 && detailPanel != null && detailPanel.activeSelf)
             RefreshDetail();
         if (fullViewPanel != null && fullViewPanel.activeSelf)
@@ -829,53 +566,6 @@ public class GalleryScreen : MonoBehaviour
 
     public void RefreshImageBlocker() => RefreshAll();
 
-    private void RefreshStageCards()
-    {
-        for (int stage = 1; stage <= 3; stage++)
-        {
-            int index = stage - 1;
-            GetCollectionProgress(stage, out int collected, out int total);
-
-            if (cardCountTexts[index] != null)
-                cardCountTexts[index].text = $"수집 기록  {collected} / {total}";
-
-            if (cardProgressFills[index] != null)
-            {
-                float ratio = total > 0 ? collected / (float)total : 0f;
-                cardProgressFills[index].rectTransform.anchorMax = new Vector2(ratio, 1f);
-            }
-
-            if (cardStatusTexts[index] != null)
-            {
-                bool complete = total > 0 && collected >= total;
-                cardStatusTexts[index].text = complete ? "모든 그림 수집" : "";
-            }
-        }
-    }
-
-    private void GetCollectionProgress(int stage, out int collected, out int total)
-    {
-        collected = 0;
-        total = 0;
-
-        for (int hp = 3; hp >= 0; hp--)
-        {
-            total++;
-            if (ProgressManager.IsStageUnlocked(stage) && ProgressManager.IsGalleryUnlocked(stage, hp))
-                collected++;
-        }
-
-        total += 3;
-        if (ProgressManager.IsStageUnlocked(stage)) collected++;
-        if (ProgressManager.IsBackgroundUnlocked(stage)) collected++;
-        if (ProgressManager.IsClearUnlocked(stage)) collected++;
-
-        var killerKeys = GetStageKillerKeys(stage);
-        int defeatCount = Mathf.Min(killerKeys.Count, 5);
-        total += defeatCount;
-        for (int i = 0; i < defeatCount; i++)
-            if (ProgressManager.IsDefeatUnlocked(stage, killerKeys[i].key)) collected++;
-    }
 
     private void RefreshDetail()
     {
@@ -912,7 +602,8 @@ public class GalleryScreen : MonoBehaviour
             SetCellMetadata(1, 0, "스테이지 입장", "스테이지가 열리면 해금됩니다");
             SetCell(1, 0, unlocked,
                 unlocked
-                    ? (s == 3 ? LoadSprite("Stage/Stage3/Landscape_Character_3A") : null)
+                    ? StageArt.Entrance(s)
+                      ?? (s == 3 ? LoadSprite("Stage/Stage3/Landscape_Character_3A") : null)
                       ?? LoadSprite($"Stage/Stage{s}/Landscape_Character_{s}")
                       ?? LoadSprite($"Stage/Stage{s}/Landscape_{s}")
                     : null);
@@ -922,7 +613,7 @@ public class GalleryScreen : MonoBehaviour
             bool unlocked = ProgressManager.IsBackgroundUnlocked(s);
             SetCellMetadata(1, 1, "전장의 풍경", "해당 스테이지에 처음 진입하면 해금됩니다");
             SetCell(1, 1, unlocked,
-                unlocked ? LoadSprite($"Stage/Stage{s}/Background_{s}") : null);
+                unlocked ? StageArt.Battle(s) ?? LoadSprite($"Stage/Stage{s}/Background_{s}") : null);
         }
         // ── Row 1 col 2: 클리어 ──────────────────────────────────────────
         {
@@ -930,7 +621,8 @@ public class GalleryScreen : MonoBehaviour
             SetCellMetadata(1, 2, "승리의 기록", "보스를 처치하면 해금됩니다");
             SetCell(1, 2, unlocked,
                 unlocked
-                    ? (s == 3 ? LoadSprite("Stage/Stage3/StageClear_Character_3A") : null)
+                    ? StageArt.Victory(s)
+                      ?? (s == 3 ? LoadSprite("Stage/Stage3/StageClear_Character_3A") : null)
                       ?? LoadSprite($"Stage/Stage{s}/StageClear_Character_{s}")
                       ?? LoadSprite($"Stage/Stage{s}/StageClear_{s}")
                     : null);
@@ -951,8 +643,28 @@ public class GalleryScreen : MonoBehaviour
                                    : null)
                                 ?? LoadSprite($"Defeat/Stage{s}/GameOver_Stage{s}_{killerKeys[k].key}");
             SetCell(1, 3 + k, unlocked, unlocked ? defeatSprite : null);
+            var art = monsterArt[k];
+            string key = killerKeys[k].key;
+            string id = key == "Centaur" ? "Centaurus" : key;
+            art.sprite = key == "Trap"
+                ? UnitSpriteCache.LoadSprite($"FloorObjects/Stage{s}/Trap_Stage{s}")
+                : UnitSpriteCache.LoadSprite($"Units/Stage{s}/{id}_Stage{s}") ?? UnitSpriteCache.LoadSprite($"Units/Stage{s}/{id}");
+            art.enabled = !unlocked && art.sprite != null;
+            art.color = ProgressManager.IsStageUnlocked(s) ? new Color(.90f,.93f,1f,.95f) : new Color(.23f,.27f,.33f);
+            if (art.enabled) cellStateTexts[1,3+k].text = "";
         }
-
+        int[] totals = {4,3,defeatCount};
+        string[] labels = {"캐릭터 그림","전장 그림","패배 그림"};
+        int collected = 0;
+        for(int i=0;i<3;i++)
+        {
+            int n = 0;
+            for(int j=0;j<totals[i];j++)
+                if(cellUnlocked[i==0 ? 0 : 1,j+(i==2 ? 3 : 0)]) n++;
+            categoryButtons[i].GetComponentInChildren<Text>().text = $"{labels[i]}   {n}/{totals[i]}";
+            collected += n;
+        }
+        collection.text = $"수집한 그림   {collected} / {7+defeatCount}";
         BuildFullViewOrder();
         LayoutDetailPage();
     }
@@ -1055,8 +767,7 @@ public class GalleryScreen : MonoBehaviour
         {
             lockIcons[row, col].SetActive(true);
             if (cellStateTexts[row, col] != null)
-                cellStateTexts[row, col].text =
-                    cellUnlockHints[row, col];
+                cellStateTexts[row, col].text = "";
             cellImgs[row, col].sprite = null;
             cellImgs[row, col].color  = Color.clear;
         }

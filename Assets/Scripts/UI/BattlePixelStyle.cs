@@ -4,16 +4,16 @@ using UnityEngine.UI;
 
 internal static class BattlePixelStyle
 {
-    internal static readonly Color32 Ink = new(16, 29, 37, 255);
-    internal static readonly Color32 Panel = new(18, 35, 43, 255);
-    internal static readonly Color32 Line = new(72, 100, 96, 255);
-    internal static readonly Color32 Paper = new(241, 230, 203, 255);
-    internal static readonly Color32 Muted = new(164, 184, 183, 255);
+    internal static readonly Color32 Ink = new(12, 21, 38, 255);
+    internal static readonly Color32 Panel = new(17, 30, 50, 255);
+    internal static readonly Color32 Line = new(66, 86, 109, 255);
+    internal static readonly Color32 Paper = new(255, 243, 221, 255);
+    internal static readonly Color32 Muted = new(175, 197, 216, 255);
     internal static readonly Color32 Blue = new(148, 224, 231, 255);
     internal static readonly Color32 Warning = new(255, 170, 144, 255);
-    internal static readonly Color32 Ready = new(176, 219, 170, 255);
-    internal static readonly Color32 Selected = new(29, 52, 58, 255);
-    internal static readonly Color32 Brass = new(213, 174, 117, 255);
+    internal static readonly Color32 Ready = new(125, 232, 212, 255);
+    internal static readonly Color32 Selected = new(34, 51, 76, 255);
+    internal static readonly Color32 Brass = new(250, 208, 136, 255);
 
     private static readonly Dictionary<string, Sprite> Sprites = new();
 

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 적 머리 위의 작은 월드 체력바.
+/// 적 발밑의 작은 월드 체력바.
 /// 체력 변화 시에만 갱신하며, 전투 아트를 가리지 않도록 한 타일보다 좁게 표시한다.
 /// </summary>
 public class EnemyHPDisplay : MonoBehaviour
@@ -9,8 +9,6 @@ public class EnemyHPDisplay : MonoBehaviour
     private const float BarWidth = 0.76f;
     private const float BarHeight = 0.135f;
     private const float Edge = 0.018f;
-    private const float TopRowOffset = 0.31f;
-    private const float TopRowScale = 0.83f;
     private const float TrailHold = 0.075f;
     private const float TrailDuration = 0.44f;
 
@@ -38,7 +36,7 @@ public class EnemyHPDisplay : MonoBehaviour
 
         var root = new GameObject("HPDisplay");
         root.transform.SetParent(transform, false);
-        root.transform.localPosition = new Vector3(0f, 0.49f, 0f);
+        root.transform.localPosition = new Vector3(0f, -0.40f, 0f);
         displayRoot = root.transform;
 
         var border = MakeBar("Border", displayRoot, centered: true, sortingOrder: 9);
@@ -54,21 +52,29 @@ public class EnemyHPDisplay : MonoBehaviour
         trailRenderer.color = new Color(1f, 0.98f, 0.89f);
         fillRenderer = MakeBar("Fill", displayRoot, centered: false, sortingOrder: 12);
         fillRenderer.transform.localPosition = trailRenderer.transform.localPosition;
-        fillRenderer.color = new Color(0.25f, 0.81f, 0.46f);
+        fillRenderer.color = new Color(1f,.68f,.40f);
 
         valueShadow = MakeValueText("ValueShadow", new Vector3(0.008f, -0.003f, 0f), 13);
         valueText = MakeValueText("Value", new Vector3(0f, 0.008f, 0f), 14);
 
+        if (unit.maxHp <= 6)
+        {
+            for (int i=1;i<unit.maxHp;i++)
+            {
+                var tick = MakeBar("Divider",displayRoot,centered:true,sortingOrder:13);
+                tick.color = background.color;
+                tick.transform.localPosition = new Vector3(BarWidth*(i/(float)unit.maxHp-.5f),0,0);
+                tick.transform.localScale = new Vector3(.035f,BarHeight,1);
+            }
+        }
         UpdateDisplay();
     }
 
     public void UpdateAnchor(Vector2Int tile)
     {
         if (displayRoot == null || BoardManager.Instance == null) return;
-        bool topRow = tile.y == BoardManager.Instance.Height - 1;
-        // 첫 줄은 상단 HUD와 몬스터 머리 사이의 여백이 좁다.
-        displayRoot.localPosition = new Vector3(0f, topRow ? TopRowOffset : 0.49f, 0f);
-        displayRoot.localScale = Vector3.one * (topRow ? TopRowScale : 1f);
+        displayRoot.localPosition = new Vector3(0,-.395f,0);
+        displayRoot.localScale = Vector3.one;
     }
 
     public void UpdateDisplay()
@@ -91,6 +97,8 @@ public class EnemyHPDisplay : MonoBehaviour
             healthRatio = ratio;
             fillRenderer.transform.localScale = new Vector3(BarWidth * ratio, BarHeight, 1f);
         }
+        valueText.gameObject.SetActive(maxHp>6);
+        valueShadow.gameObject.SetActive(maxHp>6);
         valueText.text = valueShadow.text = $"{hp}/{maxHp}";
         RefreshValueContrast();
     }

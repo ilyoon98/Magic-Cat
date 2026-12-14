@@ -37,7 +37,8 @@ internal static class AtlasUI
 
     internal static void SetScenicBackdrop(Image image, int stage)
     {
-        image.sprite = UnitSpriteCache.LoadSprite($"Stage/Stage{stage}/Landscape_{stage}")
+        image.sprite = StageArt.Entrance(stage)
+            ?? UnitSpriteCache.LoadSprite($"Stage/Stage{stage}/Landscape_{stage}")
             ?? UnitSpriteCache.LoadSprite($"Stage/Stage{stage}/Background_{stage}");
         image.enabled = image.sprite != null;
         if (image.enabled)
@@ -137,4 +138,17 @@ internal static class AtlasUI
         float fraction = Mathf.Clamp01(Vector2.Dot(point - start, segment) / segment.sqrMagnitude);
         return (point - start - segment * fraction).magnitude;
     }
+}
+
+/// <summary>The menu, cutscenes and gallery use the same set of stage illustrations.</summary>
+internal static class StageArt
+{
+    internal const int Home = 0;
+    static readonly string[] Scenes = { "Home", "Forest", "Eclipse", "Citadel" };
+
+    internal static Sprite Entrance(int stage) => stage >= 0 && stage < Scenes.Length
+        ? UnitSpriteCache.LoadSprite("Stage/Shared/" + Scenes[stage]) : null;
+
+    internal static Sprite Battle(int stage) => UnitSpriteCache.LoadSprite($"Stage/Shared/Arena{stage}");
+    internal static Sprite Victory(int stage) => UnitSpriteCache.LoadSprite($"Stage/Shared/Victory{stage}");
 }

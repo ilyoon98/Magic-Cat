@@ -126,8 +126,7 @@ public class PlayerInputController : MonoBehaviour
     }
 
     private Tile.HighlightType GetMoveHighlight(Vector2Int pos) =>
-        GameUI.Instance?.OpeningPracticeCell == pos
-            ? Tile.HighlightType.RecommendedMove : Tile.HighlightType.Move;
+        Tile.HighlightType.Move;
 
     private void OnDestroy()
     {
@@ -210,8 +209,7 @@ public class PlayerInputController : MonoBehaviour
 
         if (gamepadAiming) ShowGamepadCursor();
         else if (state != InputState.Normal) HideTargetCursor();
-        bool inspectLanding = state == InputState.SkillPending && player.GetSkill(pendingSkillIndex) is Skill_Teleport;
-        if (state == InputState.Normal || inspectLanding) UpdateTileInspector(inspectLanding);
+        if (state == InputState.Normal) UpdateTileInspector();
         else ClearTileInspector();
 
         // ── SkillPending ─────────────────────────────────────────────────
@@ -536,6 +534,9 @@ public class PlayerInputController : MonoBehaviour
             lastAttackPreviewDir = Vector2Int.zero;
         }
 
+        if (hover != lastHover && (isMoveTile || canShowAtk) && !IsAimOverHud())
+            GameUI.Instance?.particles?.World(BoardManager.Instance.GridToWorld(hover) + Vector3.down*.31f,
+                canShowAtk ? StarLayout.Gold : StarLayout.Mint,8);
         var prevTile = hover != lastHover ? BoardManager.Instance.GetTile(lastHover) : null;
         if (prevTile != null)
         {
@@ -594,7 +595,6 @@ public class PlayerInputController : MonoBehaviour
                 player.PlaceOnBoard(targetPos);
                 CheatManager.Instance.DisableTeleportMode();
                 CheatPanel.Instance?.RefreshUI();
-                GameUI.Instance?.ShowNotify("✅ 이동 완료", 0.7f);
             }
             return true;
         }
@@ -878,6 +878,24 @@ public class PlayerInputController : MonoBehaviour
     // Skill 공통 진입
     // ═══════════════════════════════════════════════════════════════════════
 
+    internal static int SelectedSkill => ElementPicker.Instance != null && ElementPicker.Instance.IsOpen ? 2
+        : IsSkillPending ? _instance.pendingSkillIndex : 0;
+
+    internal static void SelectFromHud(int index)
+    {
+        var input = _instance;
+        if (input == null || input.player == null || input.turnManager == null || !input.CanUseBoardInput()
+            || ResultScreen.BlocksGameplayInput || SpecialSceneController.Instance?.IsTransitioning == true
+            || ElementPicker.Instance?.IsOpen == true) return;
+        bool cancel = IsSkillPending && input.pendingSkillIndex == index;
+        input.CancelPendingAction(true);
+        input.ClearTileInspector();
+        input.SetGamepadAiming(false);
+        if (cancel) return;
+        if (index == 2 && input.player is ElementalPlayerUnit caster) ElementPicker.Instance.Open(caster);
+        else input.TryEnterSkillMode(index);
+    }
+
     private void TryEnterSkillMode(int skillIndex)
     {
         if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
@@ -977,12 +995,19 @@ public class PlayerInputController : MonoBehaviour
         lastPreviewDir = dir;
         if (dir == Vector2Int.zero) return;
 
+        bossDamage = 0;
         ShowPiercingSkillLine(player.GridPos, dir, false);
         var arcane = pendingSkillIndex == 2 ? player as ArcanePlayerUnit : null;
         bool hasEcho = arcane != null && arcane.HasSpatialEcho;
         if (hasEcho)
         {
             ShowPiercingSkillLine(arcane.SpatialEchoPos, dir, true);
+        }
+        if (arcane != null)
+        {
+            string line = $"본체 {player.attackDamage*2}" + (hasEcho ? $"  ·  잔상 {player.attackDamage}" : "");
+            if (StageManager.Instance.IsBossMap) line += $"     보스 예상 피해 {bossDamage}";
+            GameUI.Instance?.Preview(line);
         }
         else if (player is BlackWhitePlayerUnit bw && bw.BlackEmpowered && pendingSkillIndex == 1)
         {
@@ -992,6 +1017,8 @@ public class PlayerInputController : MonoBehaviour
         }
 
     }
+
+    private int bossDamage;
 
     private void ShowPiercingSkillLine(Vector2Int start, Vector2Int dir, bool echo)
     {
@@ -1004,6 +1031,9 @@ public class PlayerInputController : MonoBehaviour
                 highlight = overlaps ? Tile.HighlightType.DoubleHit : Tile.HighlightType.Attack;
 
             tile.SetHighlight(highlight);
+            tile.ShowPath(echo,dir);
+            if (tile.OccupiedUnit is ArchmageUnit)
+                bossDamage += player.attackDamage * (echo ? 1 : 2);
             if (!overlaps) previewTiles.Add(tile.GridPos);
         }
     }
@@ -1040,9 +1070,22 @@ public class PlayerInputController : MonoBehaviour
         lastPreviewTarget = target;
 
         Tile tile = board.GetTile(target);
+        if (teleport) GameUI.Instance?.Preview("");
         if (tile == null) return;
 
         bool valid = skill.GetTargetError(player, tile) == null;
+        if (valid && teleport)
+        {
+            string info = $"{(char)('A'+target.x)}{board.Height-target.y}";
+            if (tile.IsWaveShelter) info += "  ·  파동 차단";
+            else if (tile.WaveThreatTurns > 0) info += $"  ·  {tile.WaveThreatTurns}턴 후 파동";
+            if (tile.IsDanger && tile.WaveThreatTurns != 1) info += "  ·  공격 위험";
+            var floor = FloorObjectManager.Instance?.GetAt(target);
+            if (floor != null) info += "  ·  "+floor.InfoTitle;
+            GameUI.Instance?.Preview(info);
+        }
+        if (valid) GameUI.Instance?.particles?.World(board.GridToWorld(target)+Vector3.down*.3f,
+            tile.WaveThreatTurns > 0 ? BattlePixelStyle.Warning : StarLayout.Mint,10);
         var selectedHighlight = teleport ? Tile.HighlightType.TeleportTarget : Tile.HighlightType.Selected;
         tile.SetHighlight(valid ? selectedHighlight : Tile.HighlightType.InvalidTarget);
         tile.ApplyHighlightImmediately();
@@ -1155,8 +1198,13 @@ public class PlayerInputController : MonoBehaviour
     {
         // BaseHighlight로 되돌린다 — 공격 예고(IsDanger)와 이동 범위가 함께 복구된다.
         // 예전엔 무조건 None으로 지워서 위험 표시가 영구히 사라졌다.
+        GameUI.Instance?.Preview("");
         foreach (var pos in previewTiles)
-            BoardManager.Instance.GetTile(pos)?.SetHighlight(BaseHighlight(pos));
+        {
+            var tile = BoardManager.Instance.GetTile(pos);
+            tile?.HidePath();
+            tile?.SetHighlight(BaseHighlight(pos));
+        }
         previewTiles.Clear();
 
         foreach (var pos in targetRangeTiles)
@@ -1247,7 +1295,7 @@ public class PlayerInputController : MonoBehaviour
         lastHover = new Vector2Int(-1, -1);
     }
 
-    private void UpdateTileInspector(bool landingOnly)
+    private void UpdateTileInspector()
     {
         var mouse = Mouse.current;
         var board = BoardManager.Instance;
@@ -1260,14 +1308,6 @@ public class PlayerInputController : MonoBehaviour
         Vector2Int pos = GetAimGridPos();
         Tile tile = board.GetTile(pos);
         if (tile == null)
-        {
-            ClearTileInspector();
-            return;
-        }
-
-        if (landingOnly && (player.GetSkill(pendingSkillIndex).GetTargetError(player, tile) != null
-            || !tile.IsDanger && !tile.IsWaveShelter && tile.WaveThreatTurns == 0
-                && FloorObjectManager.Instance?.GetAt(pos) == null))
         {
             ClearTileInspector();
             return;
@@ -1294,12 +1334,6 @@ public class PlayerInputController : MonoBehaviour
             {
                 title = floorObject.InfoTitle;
                 body = floorObject.InfoDescription;
-                if (floorObject.Type == FloorObject.ObjectType.Trap)
-                {
-                    int stage = StageManager.Instance?.CurrentStage ?? 1;
-                    if (!ProgressManager.IsDefeatUnlocked(stage, "Trap"))
-                        body += "\n아직 보지 못한 함정 패배 장면";
-                }
                 if (tile.IsWaveShelter) body += "\n방패 표시 · 파동을 피하는 칸";
             }
             else if (tile.IsWall)

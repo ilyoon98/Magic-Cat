@@ -32,7 +32,7 @@ internal sealed class ElementPicker : MonoBehaviour
         outer.anchorMin = Vector2.zero;
         outer.anchorMax = Vector2.one;
         outer.offsetMin = outer.offsetMax = Vector2.zero;
-        root.GetComponent<Image>().color = new Color(0.026f, 0.035f, 0.024f, 0.60f);
+        root.GetComponent<Image>().color = new Color(.02f,.05f,.11f,.53f);
         var picker = root.AddComponent<ElementPicker>();
         Instance = picker;
         var outside = root.AddComponent<Button>();
@@ -50,7 +50,7 @@ internal sealed class ElementPicker : MonoBehaviour
         for (int i = 0; i < choices.Length; i++)
         {
             bool selected = i == (int)caster.CurrentElement;
-            choices[i].image.color = selected ? Color.Lerp(Tints[i], AtlasUI.Paper, 0.33f) : Tints[i];
+            choices[i].image.color = selected ? Color.Lerp(Tints[i], StarLayout.Gold, .28f) : Color.Lerp(BattlePixelStyle.Selected, Tints[i], .52f);
             int cooldown = placement?.CooldownFor((Element)i) ?? 0;
             states[i].text = cooldown > 0 ? $"Q · {cooldown}턴" : selected ? "장착 중" : "";
         }
@@ -103,7 +103,7 @@ internal sealed class ElementPicker : MonoBehaviour
     private void BuildChoices(Transform outer)
     {
         Image card = MakeImage(outer, "PickerCard", Vector2.zero, new Vector2(1050f, 352f));
-        AtlasUI.Surface(card, AtlasUI.Shape.Paper, new Color(0.22f, 0.18f, 0.12f));
+        AtlasUI.Surface(card, AtlasUI.Shape.Paper, BattlePixelStyle.Panel);
         page = card.gameObject.AddComponent<CanvasGroup>();
         MakeLabel(card.transform, "Title", "원소 선택", new Vector2(0f, 131f), new Vector2(860f, 54f), 39)
             .color = UITheme.StarlightGold;
