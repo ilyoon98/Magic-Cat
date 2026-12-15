@@ -38,6 +38,7 @@ public class AudioManager : MonoBehaviour
     private float pressureGain;
     private float pressureTarget;
     private int sfxVoiceCursor;
+    private AudioSource warningHit, warningSiren;
     private readonly AudioSource[] sfxVoices = new AudioSource[SfxVoiceCount];
     private readonly float[] sfxVoiceGains = new float[SfxVoiceCount];
     private readonly System.Random sfxVariation = new System.Random();
@@ -291,9 +292,34 @@ public class AudioManager : MonoBehaviour
 
     // ── SFX ─────────────────────────────────────────────────────────────
     /// <summary>Resources/Audio/SFX/{name} 원샷 재생</summary>
-    public void PlaySFX(string name)
+    public void PlaySFX(string name) => PlayCue(name);
+
+    internal void StartBossWarningLoop()
     {
-        if (string.IsNullOrEmpty(name) || sfxVolume <= 0f) return;
+        StopBossWarningLoop();
+        // 두 음원의 길이가 달라도 0.8초마다 같은 박자에 돌아온다.
+        warningHit = PlayCue("SFX_BossWarning", .8f);
+        warningSiren = PlayCue("SFX_BossSiren", .8f);
+    }
+
+    internal void StopBossWarningLoop()
+    {
+        StopLoop(ref warningHit);
+        StopLoop(ref warningSiren);
+    }
+
+    private static void StopLoop(ref AudioSource voice)
+    {
+        if (voice == null) return;
+        voice.Stop();
+        voice.loop = false;
+        voice.clip = null;
+        voice = null;
+    }
+
+    private AudioSource PlayCue(string name, float loopPeriod = 0f)
+    {
+        if (string.IsNullOrEmpty(name) || sfxVolume <= 0f) return null;
         float cooldown = name switch
         {
             "SFX_UI_Click" or "SFX_Aim" or "SFX_Move" => 0.045f,
@@ -301,7 +327,7 @@ public class AudioManager : MonoBehaviour
             _ => 0.035f
         };
         float now = Time.unscaledTime;
-        if (lastCueTime.TryGetValue(name, out float last) && now - last < cooldown) return;
+        if (loopPeriod == 0f && lastCueTime.TryGetValue(name, out float last) && now - last < cooldown) return null;
 
         bool stinger = name is "SFX_MapClear" or "SFX_MapRecord" or "SFX_Result_Clear" or "SFX_Result_AllClear"
             or "SFX_Result_Defeat" or "SFX_BossWarning" or "SFX_Archmage_WaveUnleash";
@@ -310,19 +336,20 @@ public class AudioManager : MonoBehaviour
         if (impact || name is "SFX_Hit" or "SFX_HeavyAttack" or "SFX_Critical") priority = 96;
         else if (name.StartsWith("SFX_Cast_", System.StringComparison.Ordinal)) priority = 120;
         int voiceIndex = FindSfxVoice(priority);
-        if (voiceIndex < 0) return;
+        if (voiceIndex < 0) return null;
 
         var clip = Resources.Load<AudioClip>($"Audio/SFX/{name}");
         if (clip == null)
             clip = GetGeneratedSFX(name);
-        if (clip == null) return;
+        if (clip == null) return null;
 
         AudioSource voice = sfxVoices[voiceIndex];
         voice.Stop();
         voice.clip = clip;
         voice.priority = priority;
         bool vary = impact || name is "SFX_Move" or "SFX_Attack" or "SFX_Hit" or "SFX_UI_Click" or "SFX_Aim";
-        voice.pitch = vary ? NextVariation(0.95f, 1.06f) : 1f;
+        voice.loop = loopPeriod > 0f;
+        voice.pitch = voice.loop ? clip.length / loopPeriod : vary ? NextVariation(0.95f, 1.06f) : 1f;
         sfxVoiceGains[voiceIndex] = stinger ? 0.78f : vary ? NextVariation(0.53f, 0.66f) : 0.68f;
         voice.volume = sfxVolume * sfxVoiceGains[voiceIndex];
         voice.Play();
@@ -334,6 +361,7 @@ public class AudioManager : MonoBehaviour
             duckTarget = 0.62f;
             duckUntil = Mathf.Max(duckUntil, now + clip.length * 0.85f);
         }
+        return voice;
     }
 
     private int FindSfxVoice(int priority)
@@ -343,6 +371,7 @@ public class AudioManager : MonoBehaviour
         {
             int index = (sfxVoiceCursor + i) % sfxVoices.Length;
             AudioSource voice = sfxVoices[index];
+            if (voice.loop) continue;
             if (!voice.isPlaying) return index;
             if (voice.priority >= priority && (replaceable < 0 || voice.priority > sfxVoices[replaceable].priority))
                 replaceable = index;
@@ -364,6 +393,15 @@ public class AudioManager : MonoBehaviour
 
         var chime = name switch
         {
+            "SFX_BossSiren" => CreateBossSiren(name),
+            "SFX_Impact_Light" => CreateCombatHit(name, 0),
+            "SFX_Impact_Heavy" => CreateCombatHit(name, 1),
+            "SFX_Impact_Finish" => CreateCombatHit(name, 2),
+            "SFX_Floor_Fire" => CreateChime(name, new[] { 52, 59 }, .037f, .12f, .12f, MusicVoice.Pluck,
+                sweep: (240f, 85f, .32f, .19f, .78f)),
+            "SFX_Floor_Wood" => CreateChime(name, new[] { 67, 74, 79 }, .062f, .21f, .16f, MusicVoice.Pluck),
+            "SFX_Floor_Water" => CreateChime(name, new[] { 72, 79, 84 }, .037f, .11f, .12f, MusicVoice.Keys,
+                sweep: (170f, 680f, .28f, .17f, .67f)),
             "SFX_Turn_Player" => CreateChime(name, new[] { 69, 76 }, 0.085f, 0.13f, 0.18f),
             "SFX_Heal" => CreateChime(name, new[] { 72, 76, 81 }, 0.075f, 0.22f, 0.16f),
             "SFX_MapClear" => CreateChime(name, new[] { 72, 76, 79 }, 0.092f, 0.25f, 0.22f),
@@ -525,6 +563,58 @@ public class AudioManager : MonoBehaviour
         clip.SetData(samples, 0);
         generatedSfx[name] = clip;
         return clip;
+    }
+
+    // 보스의 일반 공격 예고와 분리한 진입 전용 사이렌. 한 번 부드럽게 올렸다 내린다.
+    // 전투 시안의 짧은 타격음과 저역 하강음을 한 보이스로 합성해 캐시한다.
+    private static AudioClip CreateCombatHit(string name, int tier)
+    {
+        bool heavy = tier > 0;
+        float duration = tier == 2 ? .72f : heavy ? .43f : .33f;
+        var samples = new float[Mathf.CeilToInt(duration * MusicSampleRate)];
+        var rng = new System.Random(2764);
+        float low = 0f;
+        const float tau = 2f * Mathf.PI;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float t = (float)i / MusicSampleRate;
+            float noise = (float)rng.NextDouble() * 2f - 1f;
+            low += .4f * (noise - low);
+            float pitch = (heavy ? 68f : 99f) - tier * 10f;
+            float body = Mathf.Sin(tau * (pitch * t + 5.4f * (1f - Mathf.Exp(-40f * t))));
+            float sound = (heavy ? .56f : .4f) * body * Mathf.Exp((heavy ? -12f : -19f) * t)
+                + (noise * .15f + low * .55f) * Mathf.Exp(-49f * t)
+                + .12f * Mathf.Sin(tau * (heavy ? 324f : 512f) * t) * Mathf.Exp(-41f * t)
+                + .05f * Mathf.Cos(tau * (heavy ? 644f : 1175f) * t) * Mathf.Exp(-13f * t);
+            if (tier == 2)
+            {
+                for (int n = 0; n < 3; n++)
+                {
+                    float age = t - .13f - .052f * n;
+                    if (age > 0f)
+                        sound += .055f * Mathf.Sin(tau * (658f + 330f * n) * age) * Mathf.Exp(-8f * age);
+                }
+            }
+            samples[i] = sound * (.65f + tier * .1f) * Mathf.Clamp01(t / .002f)
+                * Mathf.Clamp01((duration - t) / .012f);
+        }
+        return CreateMusicClip(name, samples);
+    }
+
+    private static AudioClip CreateBossSiren(string name)
+    {
+        var samples = new float[Mathf.RoundToInt(.78f * MusicSampleRate)];
+        double phase = 0;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            double t = i / (double)(samples.Length - 1);
+            double swell = System.Math.Sin(System.Math.PI * t);
+            double hz = 395 + 225 * swell * swell;
+            phase += 2 * System.Math.PI * hz / MusicSampleRate;
+            double tone = System.Math.Sin(phase) + .12 * System.Math.Sin(phase * 2);
+            samples[i] = (float)(.065 * swell * swell * tone);
+        }
+        return CreateMusicClip(name, samples);
     }
 
     private static AudioClip CreateChime(string name, int[] pitches, float spacing, float tail, float gain,

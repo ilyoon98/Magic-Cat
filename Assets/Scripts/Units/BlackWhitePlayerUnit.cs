@@ -99,7 +99,6 @@ public class BlackWhitePlayerUnit : PlayerUnit
         {
             self.IsProjectilePending = false;
             if (captured == null || !captured.IsAlive) return;
-            EffectManager.Instance?.PlayAttack(captured.transform.position);
             // Unit.Attack() 의 거리 체크(attackRange=1)를 우회, 직접 데미지
             captured.TakeDamage(self.attackDamage);
         });
@@ -124,8 +123,6 @@ public class BlackWhitePlayerUnit : PlayerUnit
         {
             self.IsProjectilePending = false;
             if (captured == null || !captured.IsAlive) return;
-
-            EffectManager.Instance?.PlayFireHit(captured.transform.position);
 
             // 체인 순서 보장: OnDeath의 즉시 분열을 억제하고 체인 이후 분열
             captured.PrepareForChainKill();
@@ -160,7 +157,6 @@ public class BlackWhitePlayerUnit : PlayerUnit
             if (tile.OccupiedUnit is EnemyUnit adj && adj.IsAlive)
             {
                 adj.TakeDamage(attackDamage); // 원본 평타 데미지와 동일, 추가 연쇄 없음
-                EffectManager.Instance?.PlayBlood(adj.transform.position);
                 splashed = true;
             }
         }
@@ -189,7 +185,6 @@ public class BlackWhitePlayerUnit : PlayerUnit
         {
             self.IsProjectilePending = false;
             if (captured == null || !captured.IsAlive) return;
-            EffectManager.Instance?.PlayWoodHit(captured.transform.position);
             // Unit.Attack() 의 거리 체크(attackRange=1)를 우회, 직접 데미지 (백마법은 거리 무제한)
             captured.TakeDamage(self.attackDamage);
         });

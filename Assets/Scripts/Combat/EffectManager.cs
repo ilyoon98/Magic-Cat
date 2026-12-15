@@ -62,6 +62,8 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
 
     private void RestoreCameraAndTime()
     {
+        nextImpactAt = 0f;
+        pendingSound = null;
         // 씬 전환 중 흔들림 코루틴이 끊겨도 카메라가 오프셋 위치에 남지 않게 한다.
         if (cameraShakeRoutine != null && shakeCamera != null)
             shakeCamera.transform.position = cameraRestPosition;
@@ -173,10 +175,143 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         Spawn(palette?.transformation, pos, FallbackFxStyle.PlayerDefeat);
     public void PlayBlood(Vector3 pos)      => Spawn(palette?.hit, pos, FallbackFxStyle.Blood, 1.52f, 1.85f);
 
-    public void PlayEnemyHit(Vector3 position, bool critical)
+    private EnemyImpact? pendingSound;
+    private EnemyImpact.Tier lastStrength;
+    private float nextImpactAt;
+    private static Sprite sparkSprite;
+    private static Sprite sigilSprite;
+
+    // 각 적에게는 즉시 반응을 보여 주고, 같은 순간의 카메라·소리는 가장 강한 한 번만 남긴다.
+    internal void PlayEnemyHit(Vector3 position, EnemyImpact hit, ElementalPlayerUnit.Element? floor = null)
     {
-        if (critical) PlayCritical(position);
-        else PlayBlood(position);
+        Color tint = hit.Tint;
+        if (floor.HasValue)
+        {
+            // 피해 시점에는 바닥의 시전 효과를 반복하지 않고 전경의 불티/물보라만 짧게 재생한다.
+            var element = (FloorObject.ElementType)floor.Value;
+            StartCoroutine(AnimateFloorPixels(element, position, hit.Heavy ? .93f : .78f, impactOnly: true));
+        }
+        else PlayHitAccent(position, hit);
+
+        if (Time.unscaledTime < nextImpactAt && hit.Strength <= lastStrength) return;
+        nextImpactAt = Time.unscaledTime + Mathf.Max(.075f, hit.Stop);
+        lastStrength = hit.Strength;
+        pendingSound = hit;
+        StartHitStop(hit.Stop, .035f);
+        var cam = Camera.main;
+        if (cam != null)
+            StartCameraShake(hit.Heavy ? .19f : .10f, hit.Shake * 2f * cam.orthographicSize, hit.Direction);
+        if (hit.Heavy)
+        {
+            tint.a = hit.Lethal ? .11f : .065f;
+            ShowImpactFlash(tint, .16f);
+        }
+    }
+
+    private void PlayHitAccent(Vector3 position, EnemyImpact hit)
+    {
+        Color tint = hit.Tint;
+        Color light = Color.Lerp(tint, Color.white, .72f);
+        float size = hit.Lethal ? 1.55f : hit.Heavy ? 1.28f : .92f;
+        Vector3 center = position + Vector3.up * .05f;
+        Vector3 slash = new Vector3(hit.Direction.x < 0f ? -.58f : .58f, .43f) * size;
+        StartCoroutine(AnimateAttackStreak(center - slash, center + slash, tint, hit.Heavy,
+            hit.Heavy ? .21f : .14f, hit.Heavy ? 1.2f : .72f));
+        StartCoroutine(AnimateAttackStreak(center - slash, center + slash, light, false, .13f, .32f));
+        if (hit.Heavy)
+        {
+            slash.y *= -1f;
+            StartCoroutine(AnimateAttackStreak(center - slash, center + slash, light, true, .18f, .76f));
+            StartCoroutine(AnimateImpactAccent(center, tint, size, false));
+            if (hit.Lethal) StartCoroutine(AnimateFinish(center, light));
+        }
+        StartCoroutine(AnimateSparks(center, tint, size, hit.Heavy ? 12 : 6, hit.Lethal));
+    }
+
+    private void LateUpdate()
+    {
+        if (!pendingSound.HasValue) return;
+        AudioManager.Instance?.PlaySFX(pendingSound.Value.Cue);
+        pendingSound = null;
+    }
+
+    internal void PlayProjectileFade(Vector3 position, Color color) =>
+        StartCoroutine(AnimateImpactAccent(position, color, .62f, false));
+
+    private IEnumerator AnimateFinish(Vector3 pos, Color color)
+    {
+        yield return new WaitForSecondsRealtime(.095f);
+        StartCoroutine(AnimateImpactAccent(pos, color, 1.22f, false));
+    }
+
+    private SpriteRenderer AcquireMark(Sprite sprite, int order)
+    {
+        GameObject go = attackStreakPool.Count > 0 ? attackStreakPool.Dequeue() : CreateAttackStreakObject();
+        go.SetActive(true);
+        var renderer = go.GetComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.sortingOrder = order;
+        return renderer;
+    }
+
+    private static Sprite GetSparkSprite()
+    {
+        if (sparkSprite == null)
+        {
+            sparkSprite = MakeMagicSprite("MagicSpark", 16, false);
+        }
+        return sparkSprite;
+    }
+
+    private static Sprite MakeMagicSprite(string name, int size, bool ring)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = name, filterMode = FilterMode.Point };
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float u = Mathf.Abs((x + .5f) * 2f / size - 1f);
+            float v = Mathf.Abs((y + .5f) * 2f / size - 1f);
+            float r = Mathf.Sqrt(u * u + v * v);
+            bool lit = ring ? Mathf.Abs(r - .92f) < .031f || (Mathf.Abs(r - .79f) < .018f && Mathf.Abs(u - v) < .26f)
+                : u + v + 3f * u * v <= 1.17f;
+            if (lit) pixels[y * size + x] = Color.white;
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+        return Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * .5f, size, 0, SpriteMeshType.FullRect);
+    }
+
+    private IEnumerator AnimateSparks(Vector3 center, Color tint, float size, int count, bool finishing)
+    {
+        count = Mathf.RoundToInt(count * CombatPresentationSettings.ParticleScale);
+        var sparks = new SpriteRenderer[count];
+        var rays = new Vector3[count];
+        for (int i = 0; i < count; i++)
+        {
+            var mark = sparks[i] = AcquireMark(GetSparkSprite(), 9);
+            float angle = (i + .18f + .27f * Mathf.Sin(5f * i)) * 360f / count;
+            mark.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            rays[i] = mark.transform.right * (size * (.42f + .08f * ((i * 3) % 5)));
+            mark.color = i % 3 == 0 ? Color.Lerp(tint, Color.white, .75f) : tint;
+        }
+
+        float life = finishing ? .44f : .23f;
+        for (float age = 0f; age < life; age += Time.unscaledDeltaTime)
+        {
+            float t = age / life;
+            float ease = 1f - (1f - t) * (1f - t);
+            for (int i = 0; i < count; i++)
+            {
+                Transform mark = sparks[i].transform;
+                mark.position = center + rays[i] * (.24f + .76f * ease)
+                    + Vector3.up * (finishing ? .45f * t : -.11f * t * t);
+                float width = size * (i % 3 == 0 ? .108f : .077f) * (1f - t * t);
+                mark.localScale = new Vector3(width * (i % 3 == 0 ? 1f : 3.8f - 2.7f * ease), width, 1f);
+            }
+            yield return null;
+        }
+        foreach (var spark in sparks) ReleasePooledObject(spark.gameObject, attackStreakPool, MaxSpritePoolSize);
     }
 
     internal bool TryPlayEnemyPixelHit(string path, Vector3 position, bool heavy, bool flipX = false)
@@ -205,8 +340,6 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         Destroy(effect.gameObject);
     }
 
-    public void PlayEnemyDefeat(Vector3 pos, bool boss) =>
-        StartCoroutine(AnimateEnemyDefeat(pos, boss));
     public void PlayTrap(Vector3 pos)
     {
         var board = BoardManager.Instance;
@@ -220,13 +353,20 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         foreach (Vector3 direction in new[] { Vector3.up, Vector3.left, Vector3.right })
             StartCoroutine(AnimateAttackStreak(pos, pos + direction * 0.66f, new Color(1f, 0.29f, 0.37f), true));
     }
-    public void PlaySkillCast(Vector3 pos, int skillIndex)
+    public void PlaySkillCast(Vector3 pos, SkillBase skill)
     {
-        Color color = skillIndex == 1 ? new Color(0.54f, 0.89f, 1f) : new Color(0.81f, 0.59f, 1f);
+        Color color = skill switch
+        {
+            Skill_BlackMagic => new Color(.74f, .40f, 1f),
+            Skill_WhiteMagic => new Color(1f, .96f, .75f),
+            Skill_ArcaneBlast => new Color(1f, .84f, .22f),
+            _ => new Color(.54f, .89f, 1f)
+        };
+        StartCoroutine(AnimateImpactAccent(pos, color, 1.02f, false, collapse: skill is Skill_BlackMagic));
         Vector3 source = pos + Vector3.up * 0.13f;
         for (int side = -1; side <= 1; side += 2)
             StartCoroutine(AnimateAttackStreak(source, source + new Vector3(side * 0.28f, 0.61f, 0f),
-                color, false, 0.20f));
+                color, false, .24f, .62f));
     }
     public void PlayBossCharge(Vector3 pos)    => Spawn(palette?.ritual, pos, FallbackFxStyle.BossCharge, 1.6f);
     public void PlayBossImminent(Vector3 pos)  => Spawn(palette?.ritual, pos, FallbackFxStyle.BossImminent, 2.1f);
@@ -440,27 +580,160 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         }
     }
 
-    public void PlayElementPlacement(Vector3 pos, ElementalPlayerUnit.Element element)
+    internal void PlayFloorTrigger(FloorObject.ElementType element, Unit unit, bool doubled = false,
+        Vector2Int direction = default, Vector2Int? destination = null)
     {
-        (GameObject prefab, FallbackFxStyle style) = GetElementEffect(element);
-        if (!PlayPrefab(prefab, pos, 1.32f, 1.4f)) SpawnFallback(pos, style);
-        StartCoroutine(AnimateElementSigil(pos, GetElementColor(element)));
+        AudioManager.Instance?.PlaySFX($"SFX_Floor_{element}");
+        Vector3 start = unit.transform.position;
+        Vector3 end = destination.HasValue ? BoardManager.Instance.GridToWorld(destination.Value) : start;
+        StartCoroutine(AnimateFloorPixels(element, start, doubled ? 1.12f : 1f,
+            unit.transform, end, direction));
     }
 
-    public void PlayElementShift(Vector3 pos, ElementalPlayerUnit.Element from,
-        ElementalPlayerUnit.Element to)
+    internal void PlayEarthCollision(Vector3 position, Vector2Int direction)
     {
-        StartCoroutine(AnimateElementShift(pos, from, to));
+        // 충돌한 면에서 파편이 솟는다. 땅벽 자체의 수명과 점유는 바꾸지 않는다.
+        Vector3 contact = position + (Vector3)(Vector2)direction * .49f;
+        StartCoroutine(AnimateFloorPixels(FloorObject.ElementType.Earth, contact, 1f));
     }
 
-    private (GameObject prefab, FallbackFxStyle style) GetElementEffect(ElementalPlayerUnit.Element element) =>
-        element switch
+    private IEnumerator AnimateFloorPixels(FloorObject.ElementType element, Vector3 origin, float size,
+        Transform follow = null, Vector3 destination = default, Vector2Int direction = default, bool impactOnly = false)
+    {
+        const int count = 16, ppu = 56;
+        string path = $"Effects/Floor{element}";
+        var front = UnitSpriteCache.LoadBoardFrames(path + "Front", count, ppu);
+        var back = impactOnly ? null : UnitSpriteCache.LoadBoardFrames(path + "Back", count, ppu);
+        if (front == null || (!impactOnly && back == null)) yield break;
+
+        var near = AcquireMark(front[0], 8);
+        var far = back != null ? AcquireMark(back[0], 4) : null;
+        bool reduced = CombatPresentationSettings.Density == 0;
+        Color tint = new Color(1f, 1f, 1f, reduced ? .68f : 1f);
+        float scale = size * (reduced ? .82f : 1f);
+        // 128px 프레임의 발 위치는 위에서 84px. 파도는 실제 이동한 구간만 따라간다.
+        Vector3 offset = Vector3.up * (20f / ppu * scale - .34f);
+        Vector3 pathDelta = destination - origin;
+        near.color = tint;
+        near.transform.localScale = Vector3.one * scale;
+        near.transform.rotation = Quaternion.identity;
+        if (far != null)
         {
-            ElementalPlayerUnit.Element.Fire => (palette?.fire, FallbackFxStyle.Fire),
-            ElementalPlayerUnit.Element.Earth => (palette?.earth, FallbackFxStyle.Earth),
-            ElementalPlayerUnit.Element.Wood => (palette?.wood, FallbackFxStyle.Wood),
-            _ => (palette?.water, FallbackFxStyle.Water)
-        };
+            far.color = tint;
+            far.transform.localScale = near.transform.localScale;
+            far.flipX = direction.x < 0;
+            // 밀리는 방향으로 파도만 돌리고 발밑 물보라는 항상 아래에 둔다.
+            far.transform.rotation = Quaternion.Euler(0f, 0f, direction.y * 90f);
+        }
+
+        float fps = impactOnly ? 48f : 24f;
+        Vector3 center = origin;
+        bool traveling = follow != null && pathDelta.sqrMagnitude > .001f;
+        float holdRemaining = .6f;
+        float elapsed = 0;
+        while (elapsed * fps < count)
+        {
+            if (traveling && follow != null)
+            {
+                float progress = Vector3.Dot(follow.position - origin, pathDelta) / pathDelta.sqrMagnitude;
+                center = Vector3.Lerp(origin, destination, progress);
+                // 긴 경로에서도 파도가 먼저 꺼지지 않게 마루를 유지한다.
+                if (progress >= .999f || !follow.gameObject.activeInHierarchy) traveling = false;
+                else if (elapsed > 6f / fps && holdRemaining > 0f)
+                {
+                    float hold = Mathf.Min(holdRemaining, elapsed - 6f / fps);
+                    elapsed -= hold;
+                    holdRemaining -= hold;
+                }
+            }
+            int index = (int)(elapsed * fps);
+            near.sprite = front[index];
+            near.transform.position = center + offset;
+            if (far != null)
+            {
+                far.sprite = back[index];
+                far.transform.position = direction.y == 0 ? center + offset : center;
+            }
+            yield return null;
+            if (Time.timeScale > 0f) elapsed += Time.unscaledDeltaTime;
+        }
+        if (far != null)
+        {
+            far.flipX = false;
+            ReleasePooledObject(far.gameObject, attackStreakPool, MaxSpritePoolSize);
+        }
+        ReleasePooledObject(near.gameObject, attackStreakPool, MaxSpritePoolSize);
+    }
+
+    public void PlayElementPlacement(Vector3 caster, Vector3 pos, ElementalPlayerUnit.Element element)
+    {
+        Color tint = ElementalPlayerUnit.ElementColor(element);
+        StartCoroutine(AnimateImpactAccent(caster, tint, .94f, false, collapse: true));
+        StartCoroutine(AnimateElementSigil(pos, element, false));
+    }
+
+    public void PlayElementShift(Vector3 pos, ElementalPlayerUnit.Element from, ElementalPlayerUnit.Element to)
+    {
+        StartCoroutine(AnimateImpactAccent(pos, ElementalPlayerUnit.ElementColor(from), .88f, false, collapse: true));
+        StartCoroutine(AnimateElementSigil(pos, to, true));
+    }
+
+    // Q는 배치한 칸을 따라 펼쳐지고 E는 새 원소 표식이 시전자 위로 떠오른다.
+    private IEnumerator AnimateElementSigil(Vector3 pos, ElementalPlayerUnit.Element element, bool shift)
+    {
+        Color color = ElementalPlayerUnit.ElementColor(element);
+        if (sigilSprite == null) sigilSprite = MakeMagicSprite("ElementSigil", 64, true);
+        var ring = AcquireMark(sigilSprite, 9);
+        ring.transform.rotation = Quaternion.identity;
+        var stars = new SpriteRenderer[4];
+        for (int i = 0; i < stars.Length; i++) stars[i] = AcquireMark(GetSparkSprite(), 11);
+        SpriteRenderer icon = null;
+        if (shift)
+        {
+            Sprite sprite = UnitSpriteCache.LoadSprite($"FloorObjects/Shared/Element_{element}");
+            if (sprite != null)
+            {
+                icon = AcquireMark(sprite, 14);
+                icon.transform.rotation = Quaternion.identity;
+            }
+        }
+        float life = shift ? .54f : .43f;
+        float motion = CombatPresentationSettings.MotionScale;
+        for (float age = 0f; age < life; age += Time.unscaledDeltaTime)
+        {
+            float t = age / life;
+            float open = 1f - Mathf.Pow(1f - t, 4f);
+            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.48f, 1f, t));
+            float radius = .23f + .31f * open;
+            float height = shift ? .46f : 1f;
+            Vector3 center = pos + Vector3.up * (shift ? -.29f + .64f * motion * t : 0f);
+            ring.transform.position = center;
+            ring.transform.localScale = new Vector3(1f, height, 1f) * (radius * 2.18f);
+            color.a = .88f * fade;
+            ring.color = color;
+            for (int i = 0; i < stars.Length; i++)
+            {
+                float angle = 90f * i + (shift ? 160f : 45f) * open * motion;
+                Vector3 orbit = Quaternion.Euler(0f, 0f, angle) * Vector3.right;
+                orbit.y *= height;
+                var star = stars[i];
+                star.transform.position = center + orbit * radius;
+                star.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+                star.transform.localScale = Vector3.one * (.19f * fade);
+                star.color = Color.Lerp(color, new Color(1f, 1f, 1f, fade), .65f);
+            }
+            if (icon != null)
+            {
+                icon.transform.position = pos + Vector3.up * (.48f + .32f * open * motion);
+                icon.transform.localScale = Vector3.one * ((.30f + .24f * open) / icon.sprite.bounds.size.y);
+                icon.color = new Color(1f, 1f, 1f, fade);
+            }
+            yield return null;
+        }
+        if (icon != null) ReleasePooledObject(icon.gameObject, attackStreakPool, MaxSpritePoolSize);
+        foreach (var star in stars) ReleasePooledObject(star.gameObject, attackStreakPool, MaxSpritePoolSize);
+        ReleasePooledObject(ring.gameObject, attackStreakPool, MaxSpritePoolSize);
+    }
 
     public void PlayBlackMagicLine(Vector3 from, Vector3 to, bool empowered, int lane)
     {
@@ -483,38 +756,6 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     public void PlayHolyGroundPlacement(Vector3 pos, int order, bool empowered)
     {
         StartCoroutine(AnimateDelayedHolySigil(pos, Mathf.Max(0, order) * 0.045f, empowered));
-    }
-
-    private static Color GetElementColor(ElementalPlayerUnit.Element element)
-    {
-        return element switch
-        {
-            ElementalPlayerUnit.Element.Fire => new Color(1f, 0.32f, 0.08f),
-            ElementalPlayerUnit.Element.Earth => new Color(0.88f, 0.66f, 0.22f),
-            ElementalPlayerUnit.Element.Wood => new Color(0.24f, 0.92f, 0.34f),
-            _ => new Color(0.20f, 0.68f, 1f)
-        };
-    }
-
-    private IEnumerator AnimateElementSigil(Vector3 pos, Color color)
-    {
-        Vector3[] directions = { Vector3.up, Vector3.right, Vector3.down, Vector3.left };
-        for (int i = 0; i < directions.Length; i++)
-        {
-            Vector3 edge = pos + directions[i] * 0.33f;
-            StartCoroutine(AnimateAttackStreak(edge, pos, new Color(color.r, color.g, color.b, 0.72f), false));
-        }
-        yield return null;
-    }
-
-    private IEnumerator AnimateElementShift(Vector3 pos, ElementalPlayerUnit.Element from, ElementalPlayerUnit.Element to)
-    {
-        Color fading = GetElementColor(from);
-        for (int side = -1; side <= 1; side += 2)
-            StartCoroutine(AnimateAttackStreak(pos + new Vector3(side * 0.40f, 0.17f, 0f), pos, fading, false));
-        yield return new WaitForSecondsRealtime(0.08f);
-        var next = GetElementEffect(to);
-        if (!PlayPrefab(next.prefab, pos, 0.78f, 1.65f)) SpawnFallback(pos, next.style);
     }
 
     private IEnumerator AnimateDelayedHolySigil(Vector3 pos, float delay, bool empowered)
@@ -561,14 +802,6 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         yield return new WaitForSeconds(0.045f);
         StartCoroutine(AnimateImpactAccent(to, new Color(1f, 0.78f, 0.32f), 1.08f, false));
         StartCoroutine(AnimateAttackStreak(from, to, new Color(0.42f, 0.22f, 0.08f, 0.78f), true));
-    }
-
-    private IEnumerator AnimateEnemyDefeat(Vector3 pos, bool boss)
-    {
-        StartCoroutine(AnimateImpactAccent(pos, new Color(1f, 0.93f, 0.64f), boss ? 1.10f : 0.72f, false));
-        yield return new WaitForSecondsRealtime(0.065f);
-        StartCoroutine(AnimateImpactAccent(pos, new Color(1f, 0.70f, 0.24f, 0.72f),
-            boss ? 1.48f : 0.98f, false));
     }
 
     private IEnumerator AnimateBossCancel(Vector3 pos)
@@ -801,7 +1034,8 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     private IEnumerator HitStop(float duration, float frozenScale)
     {
         Time.timeScale = frozenScale;
-        yield return new WaitForSecondsRealtime(duration);
+        float end = Time.unscaledTime + duration;
+        do { yield return null; } while (Time.unscaledTime < end);
         if (Time.timeScale > 0f && Time.timeScale < 0.2f)
             Time.timeScale = hitStopRestoreScale;
         hitStopRoutine = null;
@@ -832,13 +1066,13 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         Vector2 cross = new Vector2(-axis.y, axis.x);
         while (elapsed < duration && shakeCamera != null)
         {
-            elapsed += Time.unscaledDeltaTime;
             float falloff = 1f - Mathf.Clamp01(elapsed / duration);
             float oscillation = elapsed * 84f;
             Vector2 offset = (axis * Mathf.Cos(oscillation) + cross * (0.30f * Mathf.Sin(oscillation * 1.19f)))
                 * (strength * falloff * falloff);
             shakeCamera.transform.position = cameraRestPosition + new Vector3(offset.x, offset.y, 0f);
             yield return null;
+            elapsed += Time.unscaledDeltaTime;
         }
 
         if (shakeCamera != null) shakeCamera.transform.position = cameraRestPosition;
@@ -973,16 +1207,10 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     {
         Vector3 delta = to - from;
         float distance = Mathf.Max(0.25f, delta.magnitude);
-        GameObject go = attackStreakPool.Count > 0
-            ? attackStreakPool.Dequeue()
-            : CreateAttackStreakObject();
-        go.SetActive(true);
+        var renderer = AcquireMark(GetAttackStreakSprite(), 9);
+        GameObject go = renderer.gameObject;
         go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-
-        var renderer = go.GetComponent<SpriteRenderer>();
-        renderer.sprite = GetAttackStreakSprite();
         renderer.color = color;
-        renderer.sortingOrder = 9;
 
         float elapsed = 0f;
         while (elapsed < duration)

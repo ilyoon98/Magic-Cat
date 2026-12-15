@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>유닛 아래쪽에 상태별 고정 슬롯을 둬 체력바와 공격 예고 영역을 비워 둔다.</summary>
+/// <summary>상태별 고정 슬롯을 두어 체력바와 공격 예고 영역을 비워 둔다.</summary>
 public sealed class UnitStatusDisplay : MonoBehaviour
 {
     internal enum Kind { Burn, Conductive, Stagger }
@@ -64,7 +64,9 @@ public sealed class UnitStatusDisplay : MonoBehaviour
         int index = (int)kind;
         var background = new GameObject(kind.ToString());
         background.transform.SetParent(transform, false);
-        background.transform.localPosition = new Vector3((index - 1) * 0.235f, 0f, 0f);
+        background.transform.localPosition = GetComponentInParent<EnemyUnit>() != null
+            ? Vector3.up * ((1 - index) * .215f)
+            : Vector3.right * ((index - 1) * .235f);
         var back = background.AddComponent<SpriteRenderer>();
         back.sprite = UnitSpriteCache.CircleSprite;
         // 타일 하이라이트(최대 12)보다 위, 전투 피해 팝업(20)과는 겹치지 않게 한다.

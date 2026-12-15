@@ -233,14 +233,14 @@ public class FloorObject : MonoBehaviour
             case ElementType.Fire:
                 // 화상: 1데미지 × 1턴 (전도 시 2데미지 × 1턴)
                 seh.ApplyBurn(1 * mult, 1);
-                EffectManager.Instance?.PlayFireHit(unit.transform.position);
+                EffectManager.Instance?.PlayFloorTrigger(Element, unit, doubled);
                 Debug.Log($"[원소바닥] 불 — {unit.name} 화상 {1 * mult}×1턴" + (doubled ? " (전도!)" : ""));
                 break;
 
             case ElementType.Wood:
                 // 전도: 다음 원소 효과 2배 (전도 상태이면 갱신)
                 seh.ApplyConductive();
-                EffectManager.Instance?.PlayWoodHit(unit.transform.position);
+                EffectManager.Instance?.PlayFloorTrigger(Element, unit);
                 Debug.Log($"[원소바닥] 나무 — {unit.name} 전도 적용" + (doubled ? " (전도 갱신!)" : ""));
                 break;
 
@@ -248,7 +248,6 @@ public class FloorObject : MonoBehaviour
                 // 물: 적에게만 밀쳐내기 적용
                 if (unit is EnemyUnit)
                 {
-                    EffectManager.Instance?.PlayWaterHit(unit.transform.position);
                     ApplyKnockback(unit, doubled);
                     Debug.Log($"[원소바닥] 물 — {unit.name} 밀쳐내기" + (doubled ? " (전도! 충돌 데미지 2배)" : ""));
                 }
@@ -279,6 +278,7 @@ public class FloorObject : MonoBehaviour
         var    movePath   = new System.Collections.Generic.List<Vector2Int>();
         int    pendingDmg = 0;
         string wallTag    = "";
+        bool hitEarthWall = false;
 
         Vector2Int cur = unit.GridPos;
         const int  maxSearch = 32; // 맵 최대 크기보다 충분히 큰 값
@@ -300,6 +300,7 @@ public class FloorObject : MonoBehaviour
             if (nextTile.IsWall || nextTile.IsOccupied)
             {
                 bool isEarthWall = nextTile.IsWall && IsEarthWallAt(next);
+                hitEarthWall = isEarthWall;
                 pendingDmg = isEarthWall ? collisionDmg * 2 : collisionDmg;
                 wallTag    = isEarthWall ? "땅벽" : "벽";
                 break;
@@ -316,6 +317,7 @@ public class FloorObject : MonoBehaviour
         bool   willHit   = pendingDmg > 0;
         string unitName  = unit.name;
 
+        EffectManager.Instance?.PlayFloorTrigger(ElementType.Water, unit, doubled, pushDir, cur);
         unit.StartSmoothKnockback(movePath, () =>
         {
             if (!willHit) return;
@@ -323,7 +325,11 @@ public class FloorObject : MonoBehaviour
             if (unit is PlayerUnit)
                 unit.TakeImpact(finalDmg, new CombatHitSource(null, "WallLaunch", transform.position));
             else
-                unit.TakeDamage(finalDmg);
+            {
+                if (hitEarthWall)
+                    EffectManager.Instance?.PlayEarthCollision(unit.transform.position, pushDir);
+                unit.TakeDamage(finalDmg, element: ElementalPlayerUnit.Element.Water, fromFloor: true);
+            }
             string extraTag = doubled && finalTag == "땅벽" ? " (전도+땅벽!)" :
                               doubled                        ? " (전도!)"     :
                               finalTag == "땅벽"             ? " (땅벽 2배!)" : "";

@@ -11,6 +11,14 @@ public class BoardBackground : MonoBehaviour
     private SpriteRenderer sr;
     private SpriteRenderer frame;
     private bool fitCamera;
+    private Material defaultBackdrop;
+    private Material motionMaterial;
+    private string motionAtlas;
+    private bool motionRequested;
+    private float motionTime;
+    private const int MotionFps = 30;
+    private const float MotionDuration = 8f;
+    private static readonly int MotionFrame = Shader.PropertyToID("_MotionFrame");
     private static Sprite fallbackSprite;
     private static readonly Color DefaultCameraColor = new Color(0.06f, 0.07f, 0.10f);
 
@@ -21,6 +29,7 @@ public class BoardBackground : MonoBehaviour
 
         sr = new GameObject("BattleBackdrop").AddComponent<SpriteRenderer>();
         sr.transform.SetParent(transform, false);
+        defaultBackdrop = sr.sharedMaterial;
         frame = new GameObject("BattlePixelFrame").AddComponent<SpriteRenderer>();
         frame.transform.SetParent(transform, false);
         frame.sortingOrder = -1;
@@ -33,6 +42,19 @@ public class BoardBackground : MonoBehaviour
     /// <summary>스테이지 배경 이미지 적용. stage=0 이면 초기화(투명)</summary>
     public void SetStage(int stage)
     {
+        Sprite arena = stage > 0 ? StageArt.Battle(stage) : null;
+        // 맵 이동과 재도전은 기존 루프를 유지하고, 다른 전장에 들어갈 때만 교체한다.
+        string nextAtlas = arena == null ? null : stage switch
+        {
+            1 => "RuneForestMotion",
+            2 => "EclipseHallMotion",
+            _ => null
+        };
+        if (motionAtlas != nextAtlas)
+        {
+            StopMotion();
+            motionAtlas = nextAtlas;
+        }
         if (stage <= 0)
         {
             fitCamera = false;
@@ -52,12 +74,13 @@ public class BoardBackground : MonoBehaviour
             frame.enabled = true;
         }
 
-        Sprite arena = StageArt.Battle(stage) ?? (stage == 1 ? BattlePixelStyle.LoadSprite("Forest") : null);
+        if (stage == 1 && arena == null) arena = BattlePixelStyle.LoadSprite("Forest");
         fitCamera = arena != null;
         if (fitCamera)
         {
             sr.sprite = arena;
             sr.color = new Color(.48f, .56f, .67f);
+            if (motionAtlas != null) UpdateMotion(0f);
             if (Camera.main != null) Camera.main.backgroundColor = BattlePixelStyle.Ink;
             FitToCamera();
             return;
@@ -99,6 +122,52 @@ public class BoardBackground : MonoBehaviour
     private void LateUpdate()
     {
         if (fitCamera) FitToCamera();
+        if (motionAtlas != null) UpdateMotion(Time.deltaTime);
+    }
+
+    // 전장과 같은 UV를 사용해 해상도가 달라져도 폭포와 화로의 위치가 맞는다.
+    private void UpdateMotion(float deltaTime)
+    {
+        bool animate = CombatPresentationSettings.Density > 0;
+        if (animate != motionRequested)
+        {
+            motionRequested = animate;
+            if (animate && motionMaterial == null)
+            {
+                Shader shader = Resources.Load<Shader>("Rendering/BattleBackdropMotion");
+                Texture2D atlas = Resources.Load<Texture2D>("Stage/Shared/" + motionAtlas);
+                if (shader != null && shader.isSupported && atlas != null && atlas.width == 4096)
+                {
+                    motionMaterial = new Material(shader) { name = motionAtlas };
+                    motionMaterial.SetTexture("_MotionAtlas", atlas);
+                }
+                else Debug.LogWarning($"[BoardBackground] {motionAtlas} 로드 실패로 정적 배경을 사용합니다.");
+            }
+            sr.sharedMaterial = animate && motionMaterial != null ? motionMaterial : defaultBackdrop;
+        }
+        if (!animate || motionMaterial == null || deltaTime <= 0f) return;
+        int previous = (int)(motionTime * MotionFps);
+        motionTime = Mathf.Repeat(motionTime + deltaTime, MotionDuration);
+        int current = (int)(motionTime * MotionFps);
+        if (previous != current) motionMaterial.SetInt(MotionFrame, current);
+    }
+
+    private void StopMotion()
+    {
+        motionRequested = false;
+        motionTime = 0f;
+        if (motionMaterial == null) return;
+        if (sr != null) sr.sharedMaterial = defaultBackdrop;
+        // 전장 전용 아틀라스는 크기가 커서 다른 전장과 동시에 보관하지 않는다.
+        var atlas = motionMaterial.GetTexture("_MotionAtlas");
+        Destroy(motionMaterial);
+        motionMaterial = null;
+        if (atlas != null) Resources.UnloadAsset(atlas);
+    }
+
+    private void OnDestroy()
+    {
+        StopMotion();
     }
 
     private void FitToCamera()

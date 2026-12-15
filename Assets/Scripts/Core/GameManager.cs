@@ -68,6 +68,7 @@ public class GameManager : MonoBehaviour
         }
         TurnManager.Instance?.Reset();
         StageManager.Instance?.ForgetCurrentMap();
+        BoardBackground.Instance?.SetStage(0);
         EffectManager.Instance?.ClearBattleEffects();
         EnemyManager.Instance?.Reset();
         FloorObjectManager.Instance?.ClearAll();

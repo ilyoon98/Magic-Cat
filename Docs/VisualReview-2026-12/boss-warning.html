@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magic Cats · 보스 등장 경고</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090f1b;color:#fff3d9;font:15px/1.5 "Malgun Gothic",sans-serif}
+main{width:min(96%,1440px,max(760px,calc((100svh - 192px)*16/9)));margin:0 auto;padding:16px 0}
+header,section,nav,footer,label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;letter-spacing:-.6px;margin:0}
+small{color:#ffdb92;letter-spacing:2px;font:bold 13px Consolas,monospace;margin-right:14px}
+a{color:#7fe9d6;text-underline-offset:4px}
+button,select{font:inherit;border:1px solid #3b506a;color:#d8e5f4;background:#162338;padding:7px 14px;border-radius:5px;cursor:pointer}
+button:hover,select:hover{background:#233953}
+button[aria-pressed=true],#play{background:#ffdb92;color:#101b30;border-color:#ffdb92;font-weight:bold}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fe9d6;outline-offset:3px}
+figure{position:relative;aspect-ratio:16/9;margin:0;box-shadow:0 0 0 1px #35475e;background:#101b30}
+img,canvas{position:absolute;inset:0;width:100%;height:100%}
+canvas{image-rendering:pixelated}
+section{margin:14px 0 9px;gap:14px}
+#play{min-width:110px}
+input{accent-color:#ffdb92;cursor:pointer}
+input[type=range]{flex:1;min-width:72px;margin:0}
+input[type=checkbox]{width:17px;height:17px;margin:0}
+label{gap:6px;cursor:pointer}
+output{font:15px Consolas,monospace;color:#ffdb92}
+footer{gap:18px;color:#b3c6d8}
+#phase{margin-left:auto;color:#7fe9d6;font-size:14px}
+@media(max-width:680px){main{width:96%}h1{width:100%}nav{gap:6px}button,select{font-size:14px;padding:7px 9px}footer{gap:12px}#phase{width:100%}section{gap:8px}output{font-size:13px}#play{min-width:90px}}
+</style>
+<main>
+  <header>
+    <h1><small>MAGIC CATS</small>보스 등장 경고</h1>
+    <nav aria-label="전장 선택">
+      <a href="boss-warning.mp4">Unity 영상 보기</a>
+      <select id="scene" aria-label="배경 선택">
+        <option value="Unity/boss-entry.png">3-3 보스전 · Unity 캡처</option>
+        <option value="proposal-1.png">룬의 숲 · UI 시안</option>
+        <option value="proposal-2.png">월식 회랑 · UI 시안</option>
+        <option value="proposal-3.png">별빛 성채 · UI 시안</option>
+      </select>
+    </nav>
+  </header>
+  <figure>
+    <img id="board" alt="전장 배경" src="Unity/boss-entry.png">
+    <canvas id="fx" width="960" height="540" role="img" aria-label="중앙에 고정된 WARNING. 위쪽 빨간 느낌표는 왼쪽으로, 아래쪽은 오른쪽으로 흐릅니다."></canvas>
+  </figure>
+  <section aria-label="재생">
+    <button id="play">▶ 처음부터</button>
+    <input id="seek" type="range" min="0" max="1600" value="800" aria-label="경고 시점">
+    <output id="time" for="seek"></output>
+  </section>
+  <footer>
+    <select id="mode" aria-label="진입 방식"><option>첫 진입</option><option>재도전</option></select>
+    <select id="rate" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select>
+    <label><input type="checkbox" id="still">절약</label>
+    <label><input type="checkbox" id="sound" checked>효과음</label>
+    <label><input type="checkbox" id="loop">반복</label>
+    <span id="phase"></span>
+  </footer>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const ctx = el('fx').getContext('2d');
+const seek = el('seek'), play = el('play'), still = el('still');
+still.checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const timings = [{enter:260, hold:1080, exit:260}, {enter:160, hold:480, exit:160}];
+let timing = timings[0], duration = 1600;
+let frame = 0, wait = 0, last = 0, position = 800, audio, voice;
+const glyphs = {
+  W:['110000011','110000011','110000011','110010011','110111011','110111011','111101111','011101110','011000110'],
+  A:['0011100','0111110','1110111','1100011','1100011','1111111','1111111','1100011','1100011'],
+  R:['1111110','1111111','1100011','1100011','1111110','1111100','1101110','1100111','1100011'],
+  N:['1100011','1110011','1111011','1111011','1101111','1101111','1100111','1100111','1100011'],
+  I:['1111','1111','0110','0110','0110','0110','0110','1111','1111'],
+  G:['0111110','1111111','1100011','1100000','1101111','1100111','1100011','1111111','0111110']
+};
+// Pre-render on an integer grid so the word never moves with the two strips.
+function lettering() {
+  const word = document.createElement('canvas');
+  word.width = 540; word.height = 120;
+  const pen = word.getContext('2d'), cells = [], unit = 8;
+  const letters = [...'WARNING'].map(c => glyphs[c]);
+  const width = letters.reduce((w,g) => w + g[0].length + 2, -2);
+  let left = (word.width - width * unit)/2;
+  for (const glyph of letters) {
+    glyph.forEach((line,y) => [...line].forEach((bit,x) => {
+      if (bit === '1') cells.push([left+x*unit,21+y*unit,glyph[y-1]?.[x]!=='1',glyph[y+1]?.[x]!=='1']);
+    }));
+    left += (glyph[0].length+2)*unit;
+  }
+  function layer(color,pad,dy) {
+    pen.fillStyle = color;
+    for (const [x,y] of cells) pen.fillRect(x-pad,y-pad+dy,unit+2*pad,unit+2*pad);
+  }
+  layer('#080715',7,6); layer('#100817',7,0);
+  layer('#8b3824',4,5); layer('#bc542f',3,0);
+  const face = pen.createLinearGradient(0,21,0,93);
+  const colors = ['#fffbe0','#ffe9ab','#ffcd69','#ffa53e'];
+  [0,.45,.46,1].forEach((p,i) => face.addColorStop(p,colors[i]));
+  layer(face,0,0);
+  for (const [x,y,top,bottom] of cells) {
+    if (top) { pen.fillStyle='#fffdf3'; pen.fillRect(x,y,unit,3); }
+    if (bottom) { pen.fillStyle='#ed7831'; pen.fillRect(x,y+unit-3,unit,3); }
+  }
+  return word;
+}
+const title = lettering();
+function rect(x,y,w,h,color) { ctx.fillStyle=color; ctx.fillRect(x,y,w,h); }
+function bang(x,y) {
+  rect(x-5,y-14,10,15,'#ba1039'); rect(x-3,y+1,6,3,'#ba1039');
+  rect(x-4,y+8,8,8,'#af1132');
+  rect(x-5,y-15,10,13,'#ff3448'); rect(x-3,y-2,6,4,'#ff3448');
+  rect(x-4,y+7,8,7,'#ff3448');
+  rect(x-5,y-15,10,2,'#ff9986'); rect(x-4,y+7,8,2,'#ff887b');
+  rect(x-5,y-13,2,8,'#ff655c');
+}
+function band(y,offset) {
+  rect(0,y-27,960,54,'#090815'); rect(0,y-21,960,42,'#210e20');
+  for (const side of [-1,1]) {
+    rect(0,y+side*24-1,960,2,'#fc394c');
+    rect(0,y+side*21,960,1,'#8c2039');
+    rect(0,y+side*18,960,1,'#451329');
+  }
+  for (let x=offset-72;x<1032;x+=72) {
+    // Low-contrast woven lozenges stay part of the band.
+    for (let i=-7;i<=7;i++) {
+      const dx=(7-Math.abs(i))*2;
+      rect(x+35-dx,y+i*2,2,2,'#542033'); rect(x+35+dx,y+i*2,2,2,'#542033');
+    }
+    rect(x+34,y-1,4,4,'#a92c43');
+    bang(x,y);
+  }
+}
+// One opaque, stationary panel. Reveal its central rows as the strips separate.
+function makeBackdrop() {
+  const tile = document.createElement('canvas');
+  tile.width=480; tile.height=64;
+  const pen=tile.getContext('2d');
+  const shade=pen.createRadialGradient(240,32,0,240,32,256);
+  shade.addColorStop(0,'#59162b');
+  shade.addColorStop(.56,'#380f24');
+  shade.addColorStop(1,'#1c0b1d');
+  pen.fillStyle=shade; pen.fillRect(0,0,480,64);
+  for(let y=0;y<64;y++) {
+    for(let x=0;x<480;x++) {
+      const u=(x+y)%32, v=(x-y+64)%32;
+      if(u===0 || v===0) {
+        pen.fillStyle='#ff78650e'; pen.fillRect(x,y,1,1);
+      }
+      if(u===0 && v===0) {
+        pen.fillStyle='#f5645842'; pen.fillRect(x-1,y,3,1); pen.fillRect(x,y-1,1,3);
+      }
+    }
+    pen.fillStyle='rgba(12,3,18,'+(.55*(Math.abs(y-31.5)/31.5)**3)+')';
+    pen.fillRect(0,y,480,1);
+  }
+  return tile;
+}
+const backdrop=makeBackdrop();
+function draw(t) {
+  const {enter,hold,exit} = timing;
+  const a = Math.max(0, Math.min(1,t/enter,(duration-t)/exit));
+  const open = still.checked ? 1 : a*a*(3-2*a);
+  ctx.clearRect(0,0,960,540);
+  if (a>0) {
+    ctx.save();
+    ctx.globalAlpha = still.checked ? a : Math.min(1,t/70,(duration-t)/70);
+    const pulse = still.checked ? .35 : .5-.5*Math.cos(2*Math.PI*t/duration);
+    rect(0,0,960,540,'rgba(214,6,23,'+(.14+.29*pulse)+')');
+    const dx = still.checked ? 0 : Math.round(.15*t)%72;
+    const gap = 27+Math.round(64*open);
+    ctx.save();
+    ctx.globalAlpha=1;
+    ctx.imageSmoothingEnabled=false;
+    ctx.beginPath(); ctx.rect(0,270-gap+27,960,2*(gap-27)); ctx.clip();
+    ctx.drawImage(backdrop,0,206,960,128);
+    ctx.restore();
+    band(270-gap,12-dx); band(270+gap,12+dx);
+    ctx.beginPath(); ctx.rect(0,270-gap+27,960,2*(gap-27)); ctx.clip();
+    ctx.drawImage(title,210,210);
+    ctx.restore();
+  }
+  seek.value = Math.round(t);
+  el('time').textContent = (t/1000).toFixed(2)+' / '+(duration/1000).toFixed(2)+'초';
+  el('phase').textContent = t===0?'전장 배치':t>=duration?'전투 시작':t<enter?'등장':t<enter+hold?(still.checked?'정지':'양방향 이동'):'퇴장';
+}
+// AudioManager's warning hit and entrance-only siren, including the two voice gains.
+function mixWarning(samples) {
+  let phase=0, siren=0;
+  for(let i=0;i<samples.length;i++) {
+    const t=i/samples.length;
+    phase+=2*Math.PI*(150-98*t)*.82/.8/44100;
+    const tone=.78*Math.sin(phase)+.22*Math.sin(phase*2.01);
+    samples[i]=.78*(tone+(Math.random()*2-1)*.2*(1-t))*.3*Math.min(1,t/.055)*(1-t)**2.1;
+    const swell=Math.sin(Math.PI*t)**2;
+    siren+=2*Math.PI*(395+225*swell)*.78/.8/44100;
+    samples[i]+=.68*.065*swell*(Math.sin(siren)+.12*Math.sin(2*siren));
+  }
+}
+function warningSound() {
+  if (!el('sound').checked || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  audio.resume();
+  const buf = audio.createBuffer(1,Math.round(.8*44100),44100);
+  mixWarning(buf.getChannelData(0));
+  voice=audio.createBufferSource(); voice.buffer=buf; voice.loop=true;
+  voice.connect(audio.destination); voice.start(0,(position%800)/1000);
+}
+function stop() {
+  cancelAnimationFrame(frame); clearTimeout(wait); frame=wait=0;
+  voice?.stop(); voice=null;
+  play.textContent = position>0 && position<duration?'▶ 이어보기':'▶ 다시 보기';
+}
+function tick(now) {
+  position = Math.min(duration,position+Math.max(0,now-last)*Number(el('rate').value));
+  last=now; draw(position);
+  if(position<duration) { frame=requestAnimationFrame(tick); return; }
+  voice?.stop(); voice=null;
+  frame=0;
+  if(el('loop').checked) wait=setTimeout(replay,850);
+  else play.textContent='▶ 다시 보기';
+}
+function start() {
+  play.textContent='Ⅱ 일시정지';
+  warningSound();
+  last=performance.now(); frame=requestAnimationFrame(tick);
+}
+function replay() { stop(); position=0; draw(0); start(); }
+play.onclick=() => {
+  if(frame || wait) stop();
+  else if(play.textContent==='▶ 이어보기') start();
+  else replay();
+};
+seek.oninput=() => { position=Number(seek.value); stop(); draw(position); };
+el('scene').onchange=() => { el('board').src=el('scene').value; replay(); };
+el('mode').onchange=() => {
+  timing=timings[el('mode').selectedIndex];
+  duration=timing.enter+timing.hold+timing.exit;
+  seek.max=duration; replay();
+};
+still.onchange=replay;
+el('loop').onchange=() => { if(el('loop').checked) replay(); else if(wait) stop(); };
+el('sound').onchange=() => { voice?.stop(); voice=null; if(frame) warningSound(); };
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && (frame||wait)) stop(); });
+document.addEventListener('keydown',event=>{
+  if(event.code==='Space' && !event.repeat && !event.target.matches('button,select,input')) {
+    event.preventDefault(); replay();
+  }
+});
+draw(position);
+</script>
+</html>

@@ -13,14 +13,15 @@ public class DamagePopup : MonoBehaviour
     private float scale;
 
     public static void Create(Vector3 worldPos, int amount, bool isHeal = false, bool isCritical = false,
-        bool isPlayerDamage = false, bool instant = false)
+        bool isPlayerDamage = false, bool instant = false, Color? impactTint = null)
     {
         var go = new GameObject("DamagePopup");
-        go.transform.position = worldPos + Vector3.up * (isPlayerDamage ? 0.47f : 0.34f);
+        go.transform.position = worldPos + Vector3.up * (isPlayerDamage ? 0.47f : impactTint.HasValue ? .49f : .34f);
         string number = instant ? "즉사" : isHeal ? $"+{amount}" : amount > 0 ? $"-{amount}" : "막힘";
         Color color = isHeal ? new Color(0.59f, 1f, 0.75f) :
             isPlayerDamage ? new Color(1f, 0.62f, 0.52f) :
             isCritical ? new Color(1f, 0.78f, 0.40f) : new Color(1f, 0.94f, 0.80f);
+        if (impactTint.HasValue) color = Color.Lerp(impactTint.Value, Color.white, isCritical ? .38f : .68f);
         int size = isPlayerDamage || isCritical ? 52 : 42;
         var shadowRoot = new GameObject("Shadow");
         shadowRoot.transform.SetParent(go.transform, false);

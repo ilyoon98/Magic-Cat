@@ -344,13 +344,15 @@ public abstract class Unit : MonoBehaviour
         if (CompleteBoardMotion(motion) && jumpingFromOrigin) OnSpawnPresented(finalPosition);
     }
 
-    public virtual void TakeDamage(int amount, bool isCritical = false) =>
-        ApplyDamage(amount, isCritical, default, instantDefeat: false);
+    public virtual void TakeDamage(int amount, bool isCritical = false,
+        ElementalPlayerUnit.Element? element = null, bool fromFloor = false) =>
+        ApplyDamage(amount, isCritical, default, instantDefeat: false, element: element, fromFloor: fromFloor);
 
     internal void TakeImpact(int amount, CombatHitSource source, bool instantDefeat = false) =>
         ApplyDamage(amount, false, source, instantDefeat);
 
-    private void ApplyDamage(int amount, bool isCritical, CombatHitSource source, bool instantDefeat)
+    private void ApplyDamage(int amount, bool isCritical, CombatHitSource source, bool instantDefeat,
+        ElementalPlayerUnit.Element? element = null, bool fromFloor = false)
     {
         if (deathStarted || amount <= 0 || !IsAlive) return;
 
@@ -385,20 +387,20 @@ public abstract class Unit : MonoBehaviour
         }
         else
         {
-            AudioManager.Instance?.PlaySFX(isCritical ? "SFX_Critical" : "SFX_Hit");
-            EffectManager effects = EffectManager.Instance;
-            if (this is not EnemyUnit enemy || effects?.TryPlayEnemyPixelHit(enemy.ImpactFramesPath, transform.position, isCritical) != true)
-                effects?.PlayEnemyHit(transform.position, isCritical);
-            DamagePopup.Create(transform.position, amount, isCritical: isCritical);
-            if (previousHp > currentHp) OnDamagePresented(isCritical);
+            var impact = new EnemyImpact(transform.position, isCritical || amount > 1, !IsAlive, element);
+            EffectManager.Instance?.PlayEnemyHit(transform.position, impact, fromFloor ? element : null);
+            DamagePopup.Create(transform.position, previousHp - currentHp, isCritical: impact.Heavy,
+                impactTint: impact.Tint);
+            OnDamagePresented(impact);
+            if (IsAlive && CombatPresentationSettings.FlashEnabled)
+                StartHitFlash(impact.Heavy, impact.Tint);
         }
 
         OnHpChanged();
         if (playerHit) GameManager.Instance?.RefreshCombatPressure();
 
-        if (IsAlive)
-            StartHitFlash(isCritical);
-        else
+        if (playerHit && IsAlive) StartHitFlash(isCritical, Color.white);
+        if (!IsAlive)
         {
             OnDeath();
             if (playerHit) GameManager.Instance?.OnPlayerDead();
@@ -417,6 +419,8 @@ public abstract class Unit : MonoBehaviour
         OnHpChanged();
         if (this is PlayerUnit && lostHp)
             GameManager.Instance?.RefreshCombatPressure();
+        if (this is EnemyUnit && lostHp)
+            EffectManager.Instance?.PlayEnemyHit(transform.position, new EnemyImpact(transform.position, true, true, null));
         OnDeath();
     }
 
@@ -442,7 +446,7 @@ public abstract class Unit : MonoBehaviour
         return healed;
     }
 
-    private void StartHitFlash(bool critical)
+    private void StartHitFlash(bool critical, Color tint)
     {
         if (!isActiveAndEnabled) return;
         var renderer = GetComponent<SpriteRenderer>();
@@ -465,7 +469,8 @@ public abstract class Unit : MonoBehaviour
 
         Color impact = this is PlayerUnit
             ? new Color(1.15f, 0.35f, 0.38f)
-            : (critical ? new Color(1.28f, 0.84f, 0.31f) : new Color(1.12f, 0.61f, 0.38f));
+            : Color.Lerp(tint, Color.white, critical ? .42f : .58f) * (critical ? 1.4f : 1.2f);
+        impact.a = 1f;
         hitFlashTint = originalSpriteTint * impact;
         hitFlashStartedAt = Time.unscaledTimeAsDouble;
         hitFlashDuration = critical ? 0.22f : 0.15f;
@@ -487,7 +492,7 @@ public abstract class Unit : MonoBehaviour
     }
 
     protected virtual void OnHpChanged() { }
-    protected virtual void OnDamagePresented(bool critical) { }
+    private protected virtual void OnDamagePresented(EnemyImpact impact) { }
     private protected virtual Sprite[] EnemyReactionFrames => null;
     private protected virtual Sprite[] EnemyDefeatFrames => null;
     internal float EnemyDefeatPresentationEndAt { get; private set; }
@@ -502,7 +507,7 @@ public abstract class Unit : MonoBehaviour
         if (this is PlayerUnit)
             transform.Find("PlayerCellLabel")?.gameObject.SetActive(false);
         GetComponent<StatusEffectHandler>()?.ClearStatusVisuals();
-        AudioManager.Instance?.PlaySFX("SFX_Death");
+        if (this is PlayerUnit) AudioManager.Instance?.PlaySFX("SFX_Death");
         Debug.Log($"[Unit] {name} 사망");
         Tile tile = BoardManager.Instance?.GetTile(GridPos);
         if (tile != null && tile.OccupiedUnit == this) tile.ClearUnit();
@@ -1260,7 +1265,6 @@ public abstract class Unit : MonoBehaviour
             yield break;
         }
 
-        EffectManager.Instance?.PlayEnemyDefeat(transform.position, IsBoss);
         if (sr == null)
         {
             gameObject.SetActive(false);

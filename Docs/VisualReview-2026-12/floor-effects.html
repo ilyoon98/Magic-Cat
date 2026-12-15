@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic Cats · 원소 바닥 발동 시안</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07101b;color:#f9f4e1;font:16px/1.45 "Malgun Gothic",sans-serif}
+main{width:min(96%,1280px,max(680px,calc((100svh - 205px)*16/9)));margin:auto;padding:12px 0}
+header,nav,section,label{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header{justify-content:space-between;margin-bottom:12px}h1{font-size:21px;margin:0}
+video{width:100%;aspect-ratio:16/9;display:block;background:#0b1828;border:1px solid #263b52;cursor:pointer}
+button,select{font:inherit;font-weight:bold;font-size:15px;border:1px solid #344b63;color:#dae5ec;background:#132435;padding:7px 13px;cursor:pointer;border-radius:5px}
+button:hover,select:hover{border-color:#7bf0d3}button[aria-pressed=true],#play{background:#7bf0d3;color:#0b2328;border-color:#7bf0d3}
+input{accent-color:#7bf0d3;cursor:pointer}#time{width:100%;margin:14px 0}
+label,output,p{font-size:14px;color:#b7c9d6}output{margin-left:auto;font-variant-numeric:tabular-nums}
+p{margin:12px 0}a{color:#7bf0d3}
+</style>
+<main>
+<header><h1>원소 바닥 발동 시안</h1>
+<nav aria-label="장면 선택">
+<button aria-pressed="true">전체</button><button>불</button><button>나무 + 불</button><button>물</button><button>물 + 땅</button>
+</nav></header>
+<video playsinline preload="auto" src="floor-effects.mp4" aria-label="발밑 반응과 원소 폭발 비교"></video>
+<input id="time" aria-label="장면 위치" type="range" min="0" max="431" value="0">
+<section>
+<button id="play">▶ 재생</button><button id="reset">처음부터</button>
+<button id="before" aria-label="이전 프레임">◀ 1컷</button><button id="after" aria-label="다음 프레임">1컷 ▶</button>
+<select id="speed" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select>
+<label><input id="loop" type="checkbox" checked>반복</label>
+<label><input id="sound" type="checkbox" checked>효과음</label><output></output>
+</section>
+<p>원소를 선택하면 해당 장면만 재생합니다. 스페이스바로 재생을 전환하고 방향키로 한 컷씩 확인하세요. 이동과 턴 간격은 비교를 위해 조절했습니다. · <a href="floor-effects.mp4">영상 열기</a></p>
+</main>
+<script>
+const $=s=>document.querySelector(s), v=$('video'),seek=$('#time'),play=$('#play');
+const tabs=[...document.querySelectorAll('nav button')];
+let first=0,end=432;
+function jump(n){v.currentTime=(Math.max(first,Math.min(end-1,n))+.05)/30}
+function show(){
+ const f=Math.min(end-1,Math.max(first,Math.floor(v.currentTime*30+.001)));
+ seek.value=f-first;
+ $('output').textContent=((f-first)/30).toFixed(2)+' / '+((end-first)/30).toFixed(2)+'초';
+ play.textContent=v.paused?'▶ 재생':'Ⅱ 일시정지';
+}
+function start(){v.play().catch(()=>{if(v.error)$('p').textContent='같은 폴더의 floor-effects.mp4를 열어 주세요.'})}
+function toggle(){if(v.paused){if(v.currentTime*30>=end-1)jump(first);start()}else v.pause()}
+function finish(){if($('#loop').checked){jump(first);start()}else{v.pause();jump(end-1)}}
+function frame(){if(!v.paused&&!v.seeking&&v.currentTime*30>=end-.01)finish();show();requestAnimationFrame(frame)}
+v.onended=finish;
+tabs.forEach((tab,i)=>tab.onclick=()=>{
+ tabs.forEach(t=>t.setAttribute('aria-pressed',String(tab===t)));
+ first=i?(i-1)*108:0;end=i?first+108:432;seek.max=end-first-1;jump(first);start();
+});
+function step(delta){v.pause();jump(first+Number(seek.value)+delta);show()}
+seek.oninput=()=>step(0);
+play.onclick=v.onclick=toggle;
+$('#reset').onclick=()=>{jump(first);start()};
+$('#before').onclick=()=>step(-1);$('#after').onclick=()=>step(1);
+$('#speed').onchange=e=>v.playbackRate=Number(e.target.value);
+$('#sound').onchange=e=>v.muted=!e.target.checked;
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select')||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();toggle()}
+ if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();step(e.code==='ArrowLeft'?-1:1)}
+});
+frame();
+</script>
+</html>

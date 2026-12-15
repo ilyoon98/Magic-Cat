@@ -11,6 +11,9 @@ internal sealed class EnemyHitMotion : MonoBehaviour
     private float endedAt;
     private float duration;
     private float strength;
+    private float hold;
+    private Vector2 axis;
+    private bool finishing;
     private Sprite reactionSprite;
 
     private void Awake()
@@ -23,11 +26,14 @@ internal sealed class EnemyHitMotion : MonoBehaviour
         impact.enabled = false;
     }
 
-    internal void Play(bool heavy, Sprite reaction = null)
+    internal void Play(EnemyImpact hit, Sprite reaction = null)
     {
         if (!isActiveAndEnabled || source == null || source.sprite == null) return;
-        duration = heavy ? 0.29f : 0.16f;
-        strength = (heavy ? 0.23f : 0.12f) * CombatPresentationSettings.MotionScale;
+        hold = CombatPresentationSettings.HitStopEnabled ? hit.Stop : 0f;
+        duration = hold + (hit.Lethal ? .32f : hit.Heavy ? .26f : .16f);
+        strength = hit.Recoil * CombatPresentationSettings.MotionScale;
+        axis = hit.Direction;
+        finishing = hit.Lethal;
         reactionSprite = reaction;
         endedAt = Time.unscaledTime + duration;
         LateUpdate();
@@ -43,9 +49,12 @@ internal sealed class EnemyHitMotion : MonoBehaviour
             return;
         }
 
-        float t = 1f - (endedAt - time) / duration;
+        float t = Mathf.Clamp01(1f - (endedAt - time) / (duration - hold));
         float decay = (1f - t) * (1f - t);
-        var offset = new Vector2(Mathf.Cos(t * 14f), Mathf.Sin(t * 14f) * 0.32f) * (strength * decay);
+        float push = finishing ? 1f - .25f * decay : Mathf.Cos(t * 5.5f) * decay;
+        if (finishing) push *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.52f, 1f, t));
+        Vector2 worldOffset = (axis * push + Vector2.up * (.24f * Mathf.Sin(t * Mathf.PI))) * strength;
+        Vector2 offset = transform.InverseTransformVector(worldOffset);
         impact.sharedMaterial = source.sharedMaterial;
         impact.sprite = reactionSprite != null ? reactionSprite : source.sprite;
         impact.color = source.color;

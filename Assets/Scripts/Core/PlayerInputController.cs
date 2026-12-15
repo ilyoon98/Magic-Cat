@@ -139,7 +139,7 @@ public class PlayerInputController : MonoBehaviour
         var gameState = GameManager.Instance.CurrentState;
         bool resultOrTransition = gameState == GameManager.GameState.MapClear || gameState == GameManager.GameState.GameOver
             || GameManager.IsResolvingVictory
-            || ResultScreen.BlocksGameplayInput || SpecialSceneController.Instance?.IsTransitioning == true;
+            || GameUI.BlocksBattleInput;
         bool canUseBoardInput = !resultOrTransition && CanUseBoardInput();
         var pad = gamepadInput.Read(state != InputState.Normal, canUseBoardInput);
         var picker = ElementPicker.Instance;
@@ -885,7 +885,7 @@ public class PlayerInputController : MonoBehaviour
     {
         var input = _instance;
         if (input == null || input.player == null || input.turnManager == null || !input.CanUseBoardInput()
-            || ResultScreen.BlocksGameplayInput || SpecialSceneController.Instance?.IsTransitioning == true
+            || GameUI.BlocksBattleInput
             || ElementPicker.Instance?.IsOpen == true) return;
         bool cancel = IsSkillPending && input.pendingSkillIndex == index;
         input.CancelPendingAction(true);

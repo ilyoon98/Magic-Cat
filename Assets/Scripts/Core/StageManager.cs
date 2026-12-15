@@ -109,7 +109,7 @@ public class StageManager : MonoBehaviour
         var player = TurnManager.Instance.GetPlayer();
         PopulateMap(saved.Layout, player);
         player.RestoreMapEntryResources(saved.Resources);
-        PresentMap();
+        PresentMap(retry: true);
         return true;
     }
 
@@ -117,6 +117,7 @@ public class StageManager : MonoBehaviour
 
     private void PrepareBoardForMap()
     {
+        GameUI.Instance?.HideBossWarning();
         EffectManager.Instance?.ClearBattleEffects();
         BoardManager.Instance?.ApplyStageVisual(CurrentStage);
         mapClearing = false;
@@ -211,14 +212,14 @@ public class StageManager : MonoBehaviour
             FloorObjectManager.Instance?.Spawn(floor.Type, floor.Position);
     }
 
-    private void PresentMap()
+    private void PresentMap(bool retry = false)
     {
         BoardBackground.Instance?.SetStage(CurrentStage);
         ProgressManager.UnlockBackground(CurrentStage);
 
         string bgmName = IsBossMap ? $"BGM_Stage{CurrentStage}_Boss" : $"BGM_Stage{CurrentStage}";
         AudioManager.Instance?.CrossfadeBGM(bgmName, IsBossMap ? 1.1f : 0.7f);
-        if (IsBossMap) AudioManager.Instance?.PlaySFX("SFX_BossWarning");
+        if (IsBossMap) GameUI.Instance?.ShowBossWarning(retry);
 
         PortraitPanel.Instance?.SetStage(CurrentStage);
         GameUI.Instance?.Refresh();
@@ -378,6 +379,7 @@ public class StageManager : MonoBehaviour
     public void CancelPendingTransition()
     {
         StopAllCoroutines();
+        GameUI.Instance?.HideBossWarning();
         mapClearing = false;
     }
 

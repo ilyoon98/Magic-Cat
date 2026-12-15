@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>월식 회랑 · Magic Cats</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffdb90;--leaf:#ceb7ff;--line:#443c66}
+body{margin:0;color:#f4f4e7;background:#0e0e1e;font:15px/1.5 "Malgun Gothic",sans-serif;display:grid;place-items:center;min-height:100svh}
+main{width:min(95vw,1280px,calc((100svh - 218px)*16/9));min-width:min(95vw,760px);margin:20px 0}
+header,footer,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+header{margin-bottom:16px}small{letter-spacing:.18em;color:var(--gold);font:700 12px monospace}
+h1{margin:1px 0 0;line-height:1.3;font-size:clamp(24px,2.2vw,34px);letter-spacing:-.04em}
+button,select{background:#1d1b35;color:#d7e8e3;border:1px solid var(--line);border-radius:5px;font-size:14px;font-family:inherit;font-weight:600;cursor:pointer;height:39px;padding:0 15px}
+button:hover,select:hover{border-color:var(--leaf)}button[aria-pressed=true]{border-color:var(--leaf);background:var(--leaf);color:#052e2b}
+nav button:last-child{margin-left:8px;color:var(--gold)}nav button:last-child[aria-pressed=true]{background:var(--gold);color:#131a21;border-color:var(--gold)}
+section{position:relative;aspect-ratio:16/9;isolation:isolate;background:#071013;outline:1px solid #564a79;overflow:hidden}
+video,img,.tint{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+section[data-v=A] #b,section[data-v=B] #a{opacity:0}
+section:not(.battle) .tint,section:not(.battle) #hud{display:none}
+.tint{mix-blend-mode:multiply;background:#7a8fab}
+.bar{margin:13px 0;flex-wrap:nowrap}
+#play{min-width:88px}input{min-width:44px;flex:1;cursor:pointer;accent-color:var(--leaf)}
+output{font:13px monospace;color:var(--leaf);white-space:nowrap}p{margin:0;color:#c9d8d8}footer{border-top:1px solid #243a3e;padding-top:12px;font-size:14px}a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}
+@media(max-width:640px){nav{gap:5px}nav button:last-child{margin-left:0}button,select{padding:0 8px;height:37px;font-size:12px}#play{min-width:60px}output{font-size:11px}footer{font-size:13px;word-break:keep-all}}
+</style>
+<main>
+<header><div><small>MAGIC CATS &nbsp; / &nbsp; 02</small><h1>월식 회랑</h1></div>
+<nav aria-label="시안 선택">
+<button id="btnA" aria-pressed="false">A　보랏빛 불씨</button>
+<button id="btnB" aria-pressed="true">B　달의 행렬</button>
+<button id="board" aria-pressed="false">전투 UI</button>
+</nav></header>
+<section data-v="B" aria-label="월식 회랑 움직이는 배경 시안">
+<video id="a" loop playsinline muted preload="auto" src="./eclipse-hall-A.mp4"></video>
+<video id="b" loop playsinline muted preload="auto" src="./eclipse-hall-B.mp4"></video>
+<div class="tint"></div><img id="hud" alt="2스테이지 전투 UI 합성 예시" src="./eclipse-hall-hud.png">
+</section>
+<div class="bar"><button id="play">재생</button>
+<input id="seek" type="range" min="0" max="7.967" step="0.001" value="0" aria-label="영상 탐색">
+<output>0.0 / 8초</output>
+<select aria-label="재생 속도"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></div>
+<footer><p aria-live="polite"></p><nav aria-label="영상 링크"><a href="./eclipse-hall-B.mp4">영상 열기 ↗</a><a href="./eclipse-hall-details.mp4">확대 비교 · 위 A / 아래 B ↗</a></nav></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),scene=$('section'),clips=[$('#a'),$('#b')],play=$('#play'),seek=$('#seek');
+let index=1;
+const current=()=>clips[index];
+function notes(){
+ const game=scene.classList.contains('battle');
+ $('p').textContent=game?'전투 배치 확인용 · 기존 UI 시안을 배경에 합성했습니다.':index?'깃발에서 시작한 빛이 양옆 초승달을 지나 중앙 보름달로 모입니다.':'일식 가장자리와 보라색 불꽃이 일렁이고 어둠의 입자가 떠오릅니다.';
+ $('a').href=game&&index?'./eclipse-hall-battle.mp4':current().src;
+ $('a').textContent=game&&!index?'배경 영상 열기 ↗':'영상 열기 ↗';
+}
+async function start(){try{await current().play()}catch(e){if(e.name!=='AbortError')play.textContent='재생'}}
+function choose(n){
+ if(n===index)return;
+ const last=current(),t=last.currentTime,running=!last.paused;
+ last.pause();index=n;current().currentTime=t;scene.dataset.v=n?'B':'A';
+ $('#btnA').setAttribute('aria-pressed',!n);$('#btnB').setAttribute('aria-pressed',!!n);
+ if(running)start();notes();
+}
+$('#btnA').onclick=()=>choose(0);$('#btnB').onclick=()=>choose(1);
+$('#board').onclick=()=>{$('#board').setAttribute('aria-pressed',scene.classList.toggle('battle'));notes()};
+play.onclick=()=>current().paused?start():current().pause();
+seek.oninput=()=>{current().currentTime=Number(seek.value)};
+$('select').onchange=e=>clips.forEach(v=>v.playbackRate=Number(e.target.value));
+function tick(){
+ const t=current().currentTime;
+ if(!seek.matches(':active'))seek.value=t;
+ $('output').textContent=t.toFixed(1)+' / 8초';
+ play.textContent=current().paused?'재생':'일시 정지';
+}
+for(const v of clips)for(const event of ['timeupdate','play','pause','seeked'])v.addEventListener(event,tick);
+notes();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
+</script>
+</html>

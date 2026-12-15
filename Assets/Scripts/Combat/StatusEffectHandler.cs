@@ -90,7 +90,7 @@ public class StatusEffectHandler : MonoBehaviour
             if (unit is PlayerUnit)
                 unit.TakeImpact(burnDamage, new CombatHitSource(null, "Burn"));
             else
-                unit.TakeDamage(burnDamage);
+                unit.TakeDamage(burnDamage, element: ElementalPlayerUnit.Element.Fire, fromFloor: true);
             burnTurns--;
             Debug.Log($"[화상] {unit.name} {burnDamage} 화상 데미지, 남은 턴: {burnTurns}");
 
@@ -118,7 +118,10 @@ public class StatusEffectHandler : MonoBehaviour
             if (!active) return;
             var root = new GameObject("StatusMarkers");
             root.transform.SetParent(transform, false);
-            root.transform.localPosition = new Vector3(0f, -0.355f, 0f);
+            // 적 발밑은 HP 바가 차지하므로 상태 아이콘은 왼쪽 가장자리에 세로로 쌓는다.
+            root.transform.localPosition = unit is EnemyUnit
+                ? new Vector3(-.275f, .04f, 0f)
+                : new Vector3(0f, -.355f, 0f);
             statusDisplay = root.AddComponent<UnitStatusDisplay>();
         }
 

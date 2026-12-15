@@ -212,11 +212,10 @@ public class EnemyUnit : Unit
         GetComponent<EnemyHPDisplay>()?.UpdateDisplay();
     }
 
-    protected override void OnDamagePresented(bool critical)
+    private protected override void OnDamagePresented(EnemyImpact impact)
     {
-        Sprite[] frames = EnemyReactionFrames;
-        if (IsAlive || frames == null)
-            hitMotion?.Play(critical, frames?[0]);
+        // 처치 시에는 사망 애니메이션이 갱신하는 프레임에 반동만 더한다.
+        hitMotion?.Play(impact, IsAlive ? EnemyReactionFrames?[0] : null);
     }
 
     public virtual void ExecuteTurn(PlayerUnit player)
@@ -508,7 +507,6 @@ public class EnemyUnit : Unit
         if (EnemyReactionFrames != null || EnemyDefeatFrames != null)
         {
             EnemyAttackQueue.Cancel(this);
-            hitMotion?.StopMotion();
         }
         ClearWarning();
         base.OnDeath();

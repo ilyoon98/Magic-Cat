@@ -141,9 +141,10 @@ public class ArchmageUnit : EnemyUnit
     }
 
     // ── 피해 처리 — 보스 체력과 무력화 수치에 동시 반영 ───────────────────
-    public override void TakeDamage(int amount, bool isCritical = false)
+    public override void TakeDamage(int amount, bool isCritical = false,
+        ElementalPlayerUnit.Element? element = null, bool fromFloor = false)
     {
-        base.TakeDamage(amount, isCritical);
+        base.TakeDamage(amount, isCritical, element, fromFloor);
         if (!IsAlive) return;
         if (!isCharging || isStaggered) return;
 

@@ -94,9 +94,9 @@ public class SkillProjectile : MonoBehaviour
         var trail = go.AddComponent<TrailRenderer>();
         trail.time = 0.16f;
         trail.minVertexDistance = 0.025f;
-        trail.startWidth = 0.18f;
+        trail.startWidth = 0.21f;
         trail.endWidth = 0.015f;
-        trail.startColor = new Color(color.r, color.g, color.b, 0.82f);
+        trail.startColor = new Color(color.r, color.g, color.b, 0.96f);
         trail.endColor = new Color(color.r, color.g, color.b, 0f);
         var material = GetTrailMaterial();
         if (material != null) trail.material = material;
@@ -152,8 +152,8 @@ public class SkillProjectile : MonoBehaviour
                 ResolveReachedWaypoints(eased, waypoints, onImpact, ref nextImpact);
                 if (cancelled) yield break;
 
-                float pulse = 0.34f + Mathf.Sin(elapsed * 30f) * 0.035f;
-                transform.localScale = Vector3.one * pulse;
+                float pulse = 0.39f + Mathf.Sin(elapsed * 30f) * 0.035f;
+                transform.localScale = new Vector3(pulse * 1.22f, pulse, 1f);
                 if (haloRenderer != null)
                 {
                     float haloPulse = 2.10f + Mathf.Sin(elapsed * 22f + 0.8f) * 0.20f;
@@ -194,14 +194,18 @@ public class SkillProjectile : MonoBehaviour
 
     private IEnumerator ImpactPulse()
     {
-        if (projectileTrail != null) projectileTrail.emitting = false;
+        if (projectileTrail != null)
+        {
+            projectileTrail.emitting = false;
+            projectileTrail.Clear();
+        }
 
         const float duration = 0.14f;
         float elapsed = 0f;
         Vector3 startScale = transform.localScale;
         while (elapsed < duration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
             float eased = 1f - Mathf.Pow(1f - t, 2f);
             transform.localScale = Vector3.Lerp(startScale, Vector3.one * 0.78f, eased);
@@ -232,8 +236,8 @@ public class SkillProjectile : MonoBehaviour
             {
                 float dx = x - center, dy = y - center;
                 float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                float alpha = Mathf.Clamp01(1f - dist / radius);
-                alpha = alpha * alpha; // 가운데가 밝은 glow
+                // 작은 화면에서도 흰 코어 바깥의 속성색이 남도록 안쪽은 선명하게 유지한다.
+                float alpha = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(.36f, 1f, dist / radius));
                 pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
             }
         tex.SetPixels(pixels);

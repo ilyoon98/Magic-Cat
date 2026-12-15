@@ -125,7 +125,7 @@ public class TurnManager : MonoBehaviour
     public void SkipTurn()
     {
         if (CurrentPhase != TurnPhase.PlayerTurn || isProcessing || GameManager.IsResolvingVictory) return;
-        if (ResultScreen.BlocksGameplayInput || SpecialSceneController.Instance?.IsTransitioning == true) return;
+        if (GameUI.BlocksBattleInput) return;
         if (GameManager.Instance?.CurrentState != GameManager.GameState.PlayerTurn) return;
         EndPlayerTurn();
     }

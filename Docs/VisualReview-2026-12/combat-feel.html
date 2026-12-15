@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic Cats · 전투 타격감 비교</title>
+<style>
+@font-face{font-family:Nanum;src:url('../../Assets/Resources/Fonts/NanumGothic-Bold.ttf');font-weight:700}
+*{box-sizing:border-box}
+body{margin:0;color:#f8f1dd;background:#09111f;font:15px/1.5 "Malgun Gothic",sans-serif;--accent:#87ffe2}
+main{width:min(96%,1400px,max(740px,calc((100svh - 206px)*16/9)));margin:0 auto;padding:13px 0}
+header,section,footer,nav,label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:12px}
+h1{font-size:19px;margin:0;letter-spacing:-.6px}
+small{color:#ffdb92;font:700 13px Consolas,monospace;letter-spacing:2px;margin-right:13px}
+button,select{font:inherit;color:#c7d7e7;background:#17263b;border:1px solid #354b63;border-radius:5px;padding:7px 13px;cursor:pointer}
+button:hover,select:hover{background:#243a51}
+button[aria-pressed=true],#go{color:#071627;background:var(--accent);border-color:var(--accent);font-weight:700}
+:focus-visible{outline:3px solid #f7b768;outline-offset:3px}
+canvas{display:block;width:100%;aspect-ratio:16/9;background:#102039;box-shadow:0 0 0 1px #354b63}
+section{margin:14px 0 10px;gap:14px}
+input{accent-color:var(--accent);cursor:pointer}
+input[type=range]{flex:1;min-width:64px;margin:0}
+input[type=checkbox]{width:17px;height:17px;margin:0}
+output{font:15px Consolas,monospace;color:var(--accent)}
+#go{min-width:103px}
+label{gap:6px;cursor:pointer}
+footer{color:#bdcede;gap:16px}
+a{color:var(--accent);text-underline-offset:4px;margin-left:auto}
+p{margin:10px 0 0;font-size:13px;color:#98afc6;word-break:keep-all}
+@media(max-width:750px){h1{width:100%}button,select{font-size:13px;padding:7px 9px}section,footer,nav{gap:8px}output{font-size:13px}#go{min-width:84px}a{margin-left:0}}
+</style>
+<main>
+<header><h1><small>MAGIC CATS</small>전투 타격감 비교</h1>
+<nav aria-label="연출 선택">
+<button id="a" aria-pressed="true">A · 경쾌한 타격</button>
+<button id="b" aria-pressed="false">B · 묵직한 타격</button>
+</nav></header>
+<canvas width="1280" height="720" aria-label="룬의 숲에서 루미가 오크를 공격하는 모션 시안"></canvas>
+<section aria-label="재생">
+<button id="go" disabled>불러오는 중</button>
+<button id="restart" disabled>처음부터</button>
+<input id="seek" type="range" min="0" max="4900" value="0" aria-label="시점">
+<output id="time" for="seek"></output>
+</section>
+<footer>
+<select id="mode" aria-label="공격 선택">
+<option value="all">일반 → 강타 → 처치</option>
+<option value="0">일반 타격</option><option value="1">강타</option><option value="2">처치</option>
+<option value="combo">3연속 타격</option>
+</select>
+<select id="speed" aria-label="배속"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select>
+<label><input type="checkbox" id="quiet">절약</label>
+<label><input type="checkbox" id="sound" checked>효과음</label>
+<label><input type="checkbox" id="repeat">반복</label>
+<a href="combat-comparison.mp4">A · B 비교 영상</a>
+</footer>
+<p id="note">룬의 숲 전장을 확대한 시안입니다. 두 안의 피해량은 같고 반동과 흔들림은 640×360 기준입니다. 일시정지한 뒤 A 또는 B를 누르면 같은 순간을 비교할 수 있습니다.</p>
+</main>
+<script src="combat-feel.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), seek=$('seek'), go=$('go'), mode=$('mode');
+let draw, variant=0, time=0, raf=0, last=0, audio, source, paused=false;
+const buffers=new Map();
+$('quiet').checked=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const duration=()=>lengthOf(mode.value);
+function paint(){
+  if(!draw)return;
+  draw(time,variant,mode.value,$('quiet').checked);
+  seek.value=Math.round(time*1000);
+  $('time').textContent=time.toFixed(2)+' / '+duration().toFixed(2)+'초';
+}
+function silence(){source?.stop(); source=null;}
+function sync(){
+  silence();
+  if(!raf||!$('sound').checked||!window.AudioContext)return;
+  audio??=new AudioContext(); audio.resume();
+  const key=variant+':'+mode.value;
+  if(!buffers.has(key)){
+    const data=soundtrack(variant,mode.value);
+    const buf=audio.createBuffer(1,data.length,44100);buf.copyToChannel(data,0);buffers.set(key,buf);
+  }
+  source=audio.createBufferSource();source.buffer=buffers.get(key);
+  source.playbackRate.value=Number($('speed').value);source.connect(audio.destination);source.start(0,time);
+}
+function stop(){
+  cancelAnimationFrame(raf);raf=0;silence();
+  paused=time>0 && time<duration();go.textContent=paused?'이어보기':'▶ 재생';
+}
+function tick(now){
+  time=Math.min(duration(),time+Math.max(0,now-last)*Number($('speed').value)/1000);last=now;paint();
+  if(time>=duration()){
+    stop();if($('repeat').checked)play(true);
+  }else raf=requestAnimationFrame(tick);
+}
+function play(reset){
+  if(!draw)return;
+  if(reset||time>=duration())time=0;
+  stop();paused=false;go.textContent='Ⅱ 일시정지';paint();
+  last=performance.now();raf=requestAnimationFrame(tick);sync();
+}
+function select(n){
+  variant=n;document.body.style.setProperty('--accent',styles[n].color);
+  $('a').setAttribute('aria-pressed',n===0);$('b').setAttribute('aria-pressed',n===1);
+  if(paused)paint();else play(true);
+}
+$('a').onclick=()=>select(0);$('b').onclick=()=>select(1);
+go.onclick=()=>raf?stop():play(false);$('restart').onclick=()=>play(true);
+seek.oninput=()=>{time=Number(seek.value)/1000;stop();paint();};
+mode.onchange=()=>{seek.max=duration()*1000;play(true);};
+$('speed').onchange=sync;$('sound').onchange=sync;
+$('quiet').onchange=()=>{if(paused)paint();else play(true);};
+$('repeat').onchange=()=>{if(!raf&&$('repeat').checked)play(true);};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+document.addEventListener('keydown',e=>{
+ if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('select,input'))return;
+ if(e.code==='Space' && !e.target.matches('button')){e.preventDefault();go.click();}
+ if(e.code==='KeyA'||e.code==='KeyB')select(Number(e.code==='KeyB'));
+});
+(async()=>{
+ const art={};
+ await Promise.all(Object.entries(artwork).map(async([id,f])=>{
+   const img=new Image();img.src='../../Assets/Resources/'+f;await img.decode();art[id]=img;
+ }));
+ await document.fonts.load('bold 16px Nanum');
+ draw=makeScene(document.querySelector('canvas'),art);paint();
+ go.disabled=$('restart').disabled=false;go.textContent='▶ 재생';
+})().catch(()=>{$('note').textContent='프로젝트의 Assets 폴더를 찾지 못했습니다. A · B 비교 영상을 열어 주세요.';});
+</script>
+</html>

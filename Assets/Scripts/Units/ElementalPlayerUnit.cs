@@ -33,13 +33,14 @@ public class ElementalPlayerUnit : PlayerUnit
         };
     }
 
-    // 투사체 색상 — 원소별
-    protected override Color AttackColor => CurrentElement switch
+    protected override Color AttackColor => ElementColor(CurrentElement);
+
+    internal static Color ElementColor(Element element) => element switch
     {
-        Element.Fire  => new Color(1f,  0.4f, 0.1f),
-        Element.Earth => new Color(0.9f,0.7f, 0.1f),
-        Element.Wood  => new Color(0.2f,0.85f,0.2f),
-        Element.Water => new Color(0.2f,0.6f, 1f),
+        Element.Fire  => new Color32(255, 72, 32, 255),
+        Element.Earth => new Color32(255, 189, 46, 255),
+        Element.Wood  => new Color32(108, 242, 57, 255),
+        Element.Water => new Color32(37, 175, 255, 255),
         _             => Color.white
     };
 
@@ -65,20 +66,7 @@ public class ElementalPlayerUnit : PlayerUnit
     {
         if (target == null || !target.IsAlive) return;
 
-        // 원소별 이펙트
-        var fx = EffectManager.Instance;
-        if (fx != null)
-        {
-            switch (element)
-            {
-                case Element.Fire:  fx.PlayFireHit(target.transform.position);  break;
-                case Element.Earth: fx.PlayEarthHit(target.transform.position); break;
-                case Element.Wood:  fx.PlayWoodHit(target.transform.position);  break;
-                case Element.Water: fx.PlayWaterHit(target.transform.position); break;
-            }
-        }
-
-        target.TakeDamage(attackDamage);
+        target.TakeDamage(attackDamage, element: element);
     }
 
     internal void SetElement(Element element) => CurrentElement = element;

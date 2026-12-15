@@ -10,6 +10,11 @@ public class GameUI : MonoBehaviour
     public static GameUI Instance { get; private set; }
 
     private TurnDisplay turnDisplay;
+    private BossWarningOverlay bossWarning;
+    private bool WarningActive => bossWarning != null && bossWarning.isActiveAndEnabled;
+    internal static bool BlocksBattleInput => ResultScreen.BlocksGameplayInput
+        || SpecialSceneController.Instance?.IsTransitioning == true
+        || (Instance != null && Instance.WarningActive);
     private Text   actionAttackText;
     private Text   actionMoveText;
     private Text   actionSkillText;
@@ -700,9 +705,21 @@ public class GameUI : MonoBehaviour
         image.raycastTarget = false;
     }
 
+    internal void ShowBossWarning(bool retry)
+    {
+        turnDisplay.HideBanner();
+        if (bossWarning == null) bossWarning = BossWarningOverlay.Build(canvasRect);
+        bossWarning.Play(retry);
+    }
+
+    internal void HideBossWarning()
+    {
+        if (bossWarning != null) bossWarning.gameObject.SetActive(false);
+    }
+
     public void ShowTurnBanner(bool playerTurn)
     {
-        if (turnDisplay == null || GameManager.IsResolvingVictory) return;
+        if (turnDisplay == null || GameManager.IsResolvingVictory || WarningActive) return;
         AudioManager.Instance?.PlaySFX(playerTurn ? "SFX_Turn_Player" : "SFX_Turn_Enemy");
         if (playerTurn) turnDisplay.ShowBanner();
         else turnDisplay.HideBanner();
@@ -891,8 +908,7 @@ public class GameUI : MonoBehaviour
     public void OpenMenu()
     {
         var game = GameManager.Instance;
-        if (game == null || MenuClosedThisFrame || ResultScreen.BlocksGameplayInput || GameManager.IsResolvingVictory
-            || SpecialSceneController.Instance?.IsTransitioning == true
+        if (game == null || MenuClosedThisFrame || BlocksBattleInput || GameManager.IsResolvingVictory
             || game.CurrentState is not (GameManager.GameState.PlayerTurn or GameManager.GameState.EnemyTurn))
             return;
         game.Pause();

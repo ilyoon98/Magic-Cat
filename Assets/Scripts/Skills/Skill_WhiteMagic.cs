@@ -52,8 +52,6 @@ public class Skill_WhiteMagic : SkillBase
         // 3. 설치 성공이 확정된 뒤에 백마법 모드 전환
         bw.SetMode(BlackWhitePlayerUnit.Mode.White);
 
-        EffectManager.Instance?.PlayWoodHit(caster.transform.position);
-
         if (empowered)
         {
             GameUI.Instance?.ShowNotify($"⬜ 백마법 강화 — 신성 지역 {placed}칸!", 1.5f);

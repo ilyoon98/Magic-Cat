@@ -147,12 +147,13 @@ public abstract class PlayerUnit : Unit
         Vector3 to = BoardManager.Instance.GridToWorld(enemy.GridPos);
         var applyImpact = CaptureBasicAttackImpact();
 
-        SkillProjectile.Fire(from, to, AttackColor, AttackSpeed, onHit: () =>
+        Color color = AttackColor;
+        SkillProjectile.Fire(from, to, color, AttackSpeed, onHit: () =>
         {
             if (enemy != null && enemy.IsAlive)
                 applyImpact(enemy);
             else
-                EffectManager.Instance?.PlayAttack(to);
+                EffectManager.Instance?.PlayProjectileFade(to, color);
         });
 
         return true;
@@ -201,7 +202,8 @@ public abstract class PlayerUnit : Unit
             _ => skillIndex == 1 ? "SFX_Skill_Q" : "SFX_Skill_E"
         };
         AudioManager.Instance?.PlaySFX(cue);
-        EffectManager.Instance?.PlaySkillCast(transform.position, skillIndex);
+        if (skill is not (Skill_ElementPlace or Skill_ElementChange))
+            EffectManager.Instance?.PlaySkillCast(transform.position, skill);
     }
 
     public SkillBase GetSkill(int index) => index == 1 ? skill1 : skill2;
