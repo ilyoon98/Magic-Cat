@@ -18,6 +18,7 @@ public class SkillProjectile : MonoBehaviour
     private SpriteRenderer centerRenderer;
     private SpriteRenderer haloRenderer;
     private TrailRenderer projectileTrail;
+    private Sprite[] flightFrames;
 
     private readonly struct ImpactWaypoint
     {
@@ -39,12 +40,14 @@ public class SkillProjectile : MonoBehaviour
         ActiveProjectiles.Clear();
     }
 
-    public static void Fire(Vector3 from, Vector3 to, Color color, float speed, Action onHit) =>
-        Launch(from, to, color, speed, onHit, null, null);
+    public static void Fire(Vector3 from, Vector3 to, Color color, float speed, Action onHit,
+        Sprite[] frames = null) =>
+        Launch(from, to, color, speed, onHit, null, null, frames, 1f);
 
     /// <summary>발사 순간의 적과 칸 중심을 가까운 칸부터 기록한다.</summary>
     internal static void FireThroughEnemies(Vector3 from, Vector3 to, Color color, float speed,
-        IReadOnlyList<EnemyUnit> orderedTargets, Action<EnemyUnit> onImpact, Action onArrival = null)
+        IReadOnlyList<EnemyUnit> orderedTargets, Action<EnemyUnit> onImpact, Action onArrival = null,
+        Sprite[] frames = null, float scale = 1f)
     {
         var waypoints = new ImpactWaypoint[orderedTargets.Count];
         Vector3 path = to - from;
@@ -58,43 +61,35 @@ public class SkillProjectile : MonoBehaviour
             waypoints[i] = new ImpactWaypoint(Mathf.Clamp01(progress), enemy);
         }
 
-        Launch(from, to, color, speed, onArrival, waypoints, onImpact);
+        Launch(from, to, color, speed, onArrival, waypoints, onImpact, frames, scale);
     }
 
     private static void Launch(Vector3 from, Vector3 to, Color color, float speed, Action onArrival,
-        ImpactWaypoint[] waypoints, Action<EnemyUnit> onImpact)
+        ImpactWaypoint[] waypoints, Action<EnemyUnit> onImpact, Sprite[] frames, float scale)
     {
         var go = new GameObject("SkillProjectile");
 
-        // 발사체 시각 — 빛나는 원
+        bool pixel = frames != null && frames.Length > 0;
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = GetGlowSprite();
-        sr.color = color;
+        sr.sprite = pixel ? frames[0] : GetGlowSprite();
+        sr.color = pixel ? Color.white : color;
         sr.sortingOrder = 8;
-        go.transform.localScale = Vector3.one * 0.35f;
+        go.transform.localScale = Vector3.one * (pixel ? scale : .35f);
 
-        // 같은 색의 넓은 외곽광과 흰 코어를 겹쳐 작은 화면에서도 탄체가 읽히게 한다.
-        var haloGo = new GameObject("Halo");
-        haloGo.transform.SetParent(go.transform, false);
-        haloGo.transform.localScale = Vector3.one * 2.15f;
-        var halo = haloGo.AddComponent<SpriteRenderer>();
-        halo.sprite = GetGlowSprite();
-        halo.color = new Color(color.r, color.g, color.b, 0.28f);
-        halo.sortingOrder = 7;
-
-        var coreGo = new GameObject("Core");
-        coreGo.transform.SetParent(go.transform, false);
-        coreGo.transform.localScale = Vector3.one * 0.38f;
-        var core = coreGo.AddComponent<SpriteRenderer>();
-        core.sprite = GetGlowSprite();
-        core.color = new Color(1f, 1f, 1f, 0.94f);
-        core.sortingOrder = 9;
+        // 픽셀 탄은 원화에 코어와 외곽광이 있어 공용 광원을 이중으로 만들지 않는다.
+        SpriteRenderer halo = null;
+        SpriteRenderer core = null;
+        if (!pixel)
+        {
+            halo = GlowLayer(go.transform, "Halo", 2.15f, 7, new Color(color.r, color.g, color.b, .28f));
+            core = GlowLayer(go.transform, "Core", .38f, 9, new Color(1f, 1f, 1f, .94f));
+        }
 
         // 이동 경로를 읽기 쉽게 짧은 꼬리광을 남긴다.
         var trail = go.AddComponent<TrailRenderer>();
-        trail.time = 0.16f;
+        trail.time = pixel ? .11f : .16f;
         trail.minVertexDistance = 0.025f;
-        trail.startWidth = 0.21f;
+        trail.startWidth = pixel ? .095f * scale : .21f;
         trail.endWidth = 0.015f;
         trail.startColor = new Color(color.r, color.g, color.b, 0.96f);
         trail.endColor = new Color(color.r, color.g, color.b, 0f);
@@ -110,8 +105,20 @@ public class SkillProjectile : MonoBehaviour
         projectile.centerRenderer = core;
         projectile.haloRenderer = halo;
         projectile.projectileTrail = trail;
+        projectile.flightFrames = pixel ? frames : null;
         ActiveProjectiles.Add(projectile);
         projectile.StartCoroutine(projectile.Move(to, speed, onArrival, waypoints, onImpact));
+    }
+
+    private static SpriteRenderer GlowLayer(Transform parent, string name, float scale, int order, Color color)
+    {
+        var layer = new GameObject(name).AddComponent<SpriteRenderer>();
+        layer.transform.SetParent(parent, false);
+        layer.transform.localScale = Vector3.one * scale;
+        layer.sprite = GetGlowSprite();
+        layer.color = color;
+        layer.sortingOrder = order;
+        return layer;
     }
 
     /// <summary>전투 화면 이탈 시 남은 투사체와 지연된 명중 콜백을 모두 취소한다.</summary>
@@ -152,10 +159,14 @@ public class SkillProjectile : MonoBehaviour
                 ResolveReachedWaypoints(eased, waypoints, onImpact, ref nextImpact);
                 if (cancelled) yield break;
 
-                float pulse = 0.39f + Mathf.Sin(elapsed * 30f) * 0.035f;
-                transform.localScale = new Vector3(pulse * 1.22f, pulse, 1f);
-                if (haloRenderer != null)
+                if (flightFrames != null)
                 {
+                    coreRenderer.sprite = flightFrames[(int)(elapsed * 30f) % flightFrames.Length];
+                }
+                else if (haloRenderer != null)
+                {
+                    float pulse = 0.39f + Mathf.Sin(elapsed * 30f) * 0.035f;
+                    transform.localScale = new Vector3(pulse * 1.22f, pulse, 1f);
                     float haloPulse = 2.10f + Mathf.Sin(elapsed * 22f + 0.8f) * 0.20f;
                     haloRenderer.transform.localScale = Vector3.one * haloPulse;
                 }
@@ -172,7 +183,8 @@ public class SkillProjectile : MonoBehaviour
 
             // 비행과 판정이 끝난 뒤에는 광원만 짧게 남긴다.
             ActiveProjectiles.Remove(this);
-            yield return StartCoroutine(ImpactPulse());
+            if (flightFrames == null)
+                yield return StartCoroutine(ImpactPulse());
         }
         finally
         {

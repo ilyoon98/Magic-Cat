@@ -45,6 +45,10 @@ public class PortraitPanel : MonoBehaviour
     private RectTransform bigPortraitRect;
     private Image bigPortraitBacklight;
     private Image bigPortraitImage;
+    private Image portraitRing;
+    private RuneTurn ringTurn;
+    private Sprite healthyRing;
+    private static readonly Color HealthyRingTint = new Color(.42f, .78f, .93f, .24f);
     private Image previousPortraitImage;
     private readonly HashSet<Sprite> cutoutPortraits = new HashSet<Sprite>();
     private Sprite defeatPortrait;
@@ -174,7 +178,9 @@ public class PortraitPanel : MonoBehaviour
         portraitCanvasRect = canvasRoot as RectTransform;
         var side = BattlePixelStyle.Plate(canvasRoot,"HeroPanel",new Vector2(1,.5f),new Vector2(-247,-38),
             new Vector2(422,816),new Color(.04f,.08f,.15f,.72f)).rectTransform;
-        StarLayout.Icon(side,AtlasUI.Shape.Ring,0,55,388,new Color(.42f,.78f,.93f,.24f));
+        portraitRing = StarLayout.Icon(side, AtlasUI.Shape.Ring, 0, 55, 388, HealthyRingTint);
+        healthyRing = portraitRing.sprite;
+        ringTurn = portraitRing.GetComponent<RuneTurn>();
         BuildBigPortrait(side);
         BuildLeftSkillBar(actions);
         BuildGaugeBar(side);
@@ -816,6 +822,27 @@ public class PortraitPanel : MonoBehaviour
         return sprite;
     }
 
+    // 피격 프레임이 끝나는 순간에만 배경을 교체한다. 캐릭터의 아틀라스와 피벗은 유지한다.
+    private void RefreshPortraitRing(int hp)
+    {
+        if (portraitRing == null) return;
+        portraitRing.enabled = hp > 0;
+        bool damaged = hp is 1 or 2 && currentStage is >= 1 and <= 3;
+        Sprite[] seals = damaged ? UnitSpriteCache.LoadBoardFrames("Effects/PortraitSeals", 6) : null;
+        if (ringTurn != null) ringTurn.enabled = seals == null && hp > 0;
+        if (seals != null)
+        {
+            portraitRing.rectTransform.localRotation = Quaternion.identity;
+            portraitRing.sprite = seals[(currentStage - 1) * 2 + 2 - hp];
+            portraitRing.color = new Color(1f, 1f, 1f, .60f);
+        }
+        else
+        {
+            portraitRing.sprite = healthyRing;
+            portraitRing.color = HealthyRingTint;
+        }
+    }
+
     private void ApplyHpPortrait(int hp)
     {
         if (hp < lowestHpReached)
@@ -835,6 +862,7 @@ public class PortraitPanel : MonoBehaviour
         {
             if (idlePortraitHp != portraitIndex)
             {
+                RefreshPortraitRing(portraitIndex);
                 idlePortraitHp = portraitIndex;
                 idlePortraitStartedAt = Time.unscaledTime;
             }
@@ -844,6 +872,7 @@ public class PortraitPanel : MonoBehaviour
             return;
         }
 
+        RefreshPortraitRing(portraitIndex);
         SetPortraitSprite(specialDefeat ?? currentHpSprites[portraitIndex]);
     }
 
@@ -1108,8 +1137,13 @@ public class PortraitPanel : MonoBehaviour
                 }
                 else if (Mathf.Approximately(g, 50f))
                 {
-                    gaugeStateText.text = "중립 · 강화까지 2회";
-                    gaugeStateText.color = UITheme.MutedText;
+                    // 마력 균형이 중앙으로 돌아와도 마지막으로 사용한 모드는 유지된다.
+                    (gaugeStateText.text, gaugeStateText.color) = bwGauge.CurrentMode switch
+                    {
+                        BlackWhitePlayerUnit.Mode.Black => ("흑 · 강화까지 2회", new Color(.90f, .56f, 1f)),
+                        BlackWhitePlayerUnit.Mode.White => ("백 · 강화까지 2회", new Color(.62f, .90f, 1f)),
+                        _ => ("중립 · 강화까지 2회", UITheme.MutedText)
+                    };
                 }
                 else
                 {

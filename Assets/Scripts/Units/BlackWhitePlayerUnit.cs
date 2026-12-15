@@ -101,7 +101,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
             if (captured == null || !captured.IsAlive) return;
             // Unit.Attack() 의 거리 체크(attackRange=1)를 우회, 직접 데미지
             captured.TakeDamage(self.attackDamage);
-        });
+        }, frames: EffectManager.EclipseProjectile(Mode.None));
         return true;
     }
 
@@ -125,6 +125,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
             if (captured == null || !captured.IsAlive) return;
 
             // 체인 순서 보장: OnDeath의 즉시 분열을 억제하고 체인 이후 분열
+            EffectManager.Instance?.PlayEclipseImpact(to, dark: true);
             captured.PrepareForChainKill();
             captured.TakeDamage(self.attackDamage);
 
@@ -138,7 +139,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
             {
                 captured.CancelChainKillPrep(); // 생존 시 플래그 롤백
             }
-        });
+        }, frames: EffectManager.EclipseProjectile(Mode.Black));
 
         // 게이지 이동 (흑 방향)
         AddGauge(Mode.Black, GaugeStep);
@@ -156,6 +157,8 @@ public class BlackWhitePlayerUnit : PlayerUnit
             if (tile == null) continue;
             if (tile.OccupiedUnit is EnemyUnit adj && adj.IsAlive)
             {
+                EffectManager.Instance?.PlayEclipseChain(BoardManager.Instance.GridToWorld(origin),
+                    BoardManager.Instance.GridToWorld(origin + dir));
                 adj.TakeDamage(attackDamage); // 원본 평타 데미지와 동일, 추가 연쇄 없음
                 splashed = true;
             }
@@ -177,6 +180,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
         Vector3 from = BoardManager.Instance.GridToWorld(GridPos);
         Vector3 to   = BoardManager.Instance.GridToWorld(targetPos);
 
+        EffectManager.Instance?.MarkWhiteTarget(to, Vector3.Distance(from, to) / AttackSpeed);
         EnemyUnit captured = target;
         BlackWhitePlayerUnit self = this;
 
@@ -186,8 +190,9 @@ public class BlackWhitePlayerUnit : PlayerUnit
             self.IsProjectilePending = false;
             if (captured == null || !captured.IsAlive) return;
             // Unit.Attack() 의 거리 체크(attackRange=1)를 우회, 직접 데미지 (백마법은 거리 무제한)
+            EffectManager.Instance?.PlayEclipseImpact(to, dark: false);
             captured.TakeDamage(self.attackDamage);
-        });
+        }, frames: EffectManager.EclipseProjectile(Mode.White));
 
         // 게이지 이동 (백 방향)
         AddGauge(Mode.White, GaugeStep);

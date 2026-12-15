@@ -195,9 +195,9 @@ public class FloorObject : MonoBehaviour
         {
             // 플레이어 → HP +1 회복 + 소멸
             int healed = unit.Heal(1);
+            EffectManager.Instance?.PlayHolyGroundTrigger(transform.position, player: true, restored: healed > 0);
             if (healed > 0)
             {
-                EffectManager.Instance?.PlayWoodHit(unit.transform.position);
                 GameUI.Instance?.ShowNotify("✨ 신성 지역 — HP 회복!", 1.0f);
             }
             else
@@ -208,8 +208,8 @@ public class FloorObject : MonoBehaviour
         else if (unit is EnemyUnit)
         {
             // 적 → 데미지 1 + 소멸
+            EffectManager.Instance?.PlayHolyGroundTrigger(transform.position, player: false);
             unit.TakeDamage(1);
-            EffectManager.Instance?.PlayExplosion(unit.transform.position);
             GameUI.Instance?.ShowNotify("✨ 신성 지역 — 적 데미지!", 1.0f);
         }
         FloorObjectManager.Instance?.Remove(this);

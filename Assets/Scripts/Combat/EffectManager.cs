@@ -5,7 +5,7 @@ using System.Collections.Generic;
 /// <summary>
 /// ToonFX 이펙트를 위치에 스폰하는 매니저
 /// </summary>
-public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
+public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
 {
     private enum FallbackFxStyle
     {
@@ -355,14 +355,18 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     }
     public void PlaySkillCast(Vector3 pos, SkillBase skill)
     {
+        if (skill is Skill_BlackMagic or Skill_WhiteMagic)
+        {
+            PlayEclipseCast(pos, skill is Skill_BlackMagic);
+            return;
+        }
+
         Color color = skill switch
         {
-            Skill_BlackMagic => new Color(.74f, .40f, 1f),
-            Skill_WhiteMagic => new Color(1f, .96f, .75f),
             Skill_ArcaneBlast => new Color(1f, .84f, .22f),
             _ => new Color(.54f, .89f, 1f)
         };
-        StartCoroutine(AnimateImpactAccent(pos, color, 1.02f, false, collapse: skill is Skill_BlackMagic));
+        StartCoroutine(AnimateImpactAccent(pos, color, 1.02f, false));
         Vector3 source = pos + Vector3.up * 0.13f;
         for (int side = -1; side <= 1; side += 2)
             StartCoroutine(AnimateAttackStreak(source, source + new Vector3(side * 0.28f, 0.61f, 0f),
@@ -733,39 +737,6 @@ public class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         if (icon != null) ReleasePooledObject(icon.gameObject, attackStreakPool, MaxSpritePoolSize);
         foreach (var star in stars) ReleasePooledObject(star.gameObject, attackStreakPool, MaxSpritePoolSize);
         ReleasePooledObject(ring.gameObject, attackStreakPool, MaxSpritePoolSize);
-    }
-
-    public void PlayBlackMagicLine(Vector3 from, Vector3 to, bool empowered, int lane)
-    {
-        Vector3 direction = (to - from).normalized;
-        if (direction == Vector3.zero) return;
-        Color core = empowered
-            ? new Color(0.93f, 0.44f, 1f, 1f)
-            : new Color(0.74f, 0.31f, 1f, 0.97f);
-        Vector2 edge = new Vector2(-direction.y, direction.x) * 0.10f;
-        StartCoroutine(AnimateOffsetStreak(from, to, -edge, new Color(0.30f, 0.06f, 0.65f, 0.85f), true, 0f));
-        StartCoroutine(AnimateAttackStreak(from, to, core, true, 0.30f, 0.33f));
-        StartCoroutine(AnimateOffsetStreak(from, to, edge, new Color(0.98f, 0.75f, 1f, 0.91f), false, 0.035f));
-        if (lane == 0) PlayBlackMagicBurst(from);
-    }
-
-    public void PlayBlackMagicBurst(Vector3 pos)
-    {
-        if (!PlayPrefab(palette?.ritual, pos, 1.22f, 1.6f)) SpawnFallback(pos, FallbackFxStyle.SkillE);
-    }
-    public void PlayHolyGroundPlacement(Vector3 pos, int order, bool empowered)
-    {
-        StartCoroutine(AnimateDelayedHolySigil(pos, Mathf.Max(0, order) * 0.045f, empowered));
-    }
-
-    private IEnumerator AnimateDelayedHolySigil(Vector3 pos, float delay, bool empowered)
-    {
-        if (delay > 0f) yield return new WaitForSeconds(delay);
-        Color color = empowered
-            ? new Color(1f, 0.90f, 0.38f)
-            : new Color(0.68f, 0.94f, 1f);
-        StartCoroutine(AnimateImpactAccent(pos, color, empowered ? 1.04f : 0.84f, false));
-        SpawnFallback(pos, FallbackFxStyle.Heal);
     }
 
     private IEnumerator AnimateOffsetStreak(Vector3 from, Vector3 to, Vector2 offset,

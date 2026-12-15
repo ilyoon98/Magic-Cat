@@ -387,6 +387,8 @@ public class StageManager : MonoBehaviour
     {
         // 즉시 입력 차단 (클리어 후 플레이어가 계속 행동하는 버그 방지)
         GameManager.Instance?.ChangeState(GameManager.GameState.MapClear);
+        if (TurnManager.Instance?.GetPlayer() is BlackWhitePlayerUnit nox)
+            EffectManager.Instance?.PlayEclipseVictory(nox.transform.position);
 
         // 모든 맵(일반/보스) 클리어 기록 저장
         var record = ProgressManager.RecordMapClear(CurrentStage, CurrentMap, Mathf.Max(1, CurrentMapTurns));

@@ -27,7 +27,7 @@ nav button:nth-child(4),nav button:nth-child(8),nav button:nth-child(13){margin-
 <div class="note"><strong id="topic"></strong><p id="guide"></p></div>
 </div><aside><h2>장면 선택</h2><nav aria-label="장면"></nav></aside></div>
 <details style="margin-top:16px"><summary style="cursor:pointer;color:#deccff">체력별 대기 애니메이션 비교　·　HP 3 / 2 / 1</summary>
-<p>초상화는 기존 프레임을 그대로 사용합니다. 공격과 승리 효과는 보드에서만 재생됩니다.</p>
+<p>초상화는 기존 대기·피격 프레임을 사용합니다. 전투 중에는 체력에 따라 뒷문양이 달라집니다. 공격과 승리 효과는 보드에서만 재생됩니다.</p>
 <img src="nox-idle.gif" alt="체력 3, 2, 1의 녹스 대기 자세" style="display:block;width:min(100%,672px);margin:10px auto;image-rendering:pixelated"></details>
 <div class="foot row"><span>연출 시안 · 각 장면은 시작 조건이 다른 2.4초 예시입니다. 실제 전투 속도와 다를 수 있어요.</span>
 <div><a href="nox-A.mp4">A 영상</a><a href="nox-B.mp4">B 영상</a><a href="../Stage_Polish_Checklist.md">작업표</a></div></div>
@@ -47,7 +47,7 @@ const guide=[
  '체력이 가득 차 있으면 문양만 사라지고 회복 숫자는 뜨지 않습니다.',
  '슬라임이 밟은 칸에 빛이 내려꽂힙니다. 회복과 반대 방향으로 움직이고 피해 1을 줍니다.',
  '신성 지역으로 다섯 칸이 모두 차 있으면 설치가 취소됩니다. 흑 모드와 마력 25가 유지됩니다.',
- '덮치기로 체력이 3에서 1로 줄어들면 초상화가 원래의 체력 1 대기 자세로 바뀝니다.',
+ '체력 3에서 덮치기 피해 2를 받으면 기존 피격 3프레임을 거쳐 체력 1 대기 자세로 바뀝니다.',
  '보랏빛과 금빛이 머리 위에서 만납니다. 초상화는 원래 대기 동작을 이어갑니다.'
 ];
 const $=s=>document.querySelector(s), a=$('#va'),b=$('#vb'), seek=$('#seek'), len=noxCuts.length*72;

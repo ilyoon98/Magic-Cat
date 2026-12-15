@@ -16,6 +16,12 @@ public class Skill_WhiteMagic : SkillBase
 {
     // Point → 마우스로 위치를 선택한 뒤 클릭으로 확정 (십자 미리보기)
     public override SkillPreviewType PreviewType => SkillPreviewType.Point;
+    private bool empoweredCast;
+
+    protected override void ApplyCooldown()
+    {
+        if (!empoweredCast) base.ApplyCooldown();
+    }
 
     private static readonly Vector2Int[] CardinalDirs =
     {
@@ -40,7 +46,7 @@ public class Skill_WhiteMagic : SkillBase
         // 2. targetPos 중심 +자 설치 (벽·범위 밖·기존 오브젝트 칸은 건너뜀)
         int placed = 0;
         foreach (var tile in GetPlacementTiles(targetPos, empowered))
-            Place(tile, ref placed, empowered);
+            Place(tile, targetPos, ref placed, empowered);
 
         if (placed == 0)
         {
@@ -51,6 +57,7 @@ public class Skill_WhiteMagic : SkillBase
 
         // 3. 설치 성공이 확정된 뒤에 백마법 모드 전환
         bw.SetMode(BlackWhitePlayerUnit.Mode.White);
+        empoweredCast = empowered;
 
         if (empowered)
         {
@@ -86,17 +93,20 @@ public class Skill_WhiteMagic : SkillBase
         return tile != null && !tile.IsWall && FloorObjectManager.Instance?.GetAt(pos) == null ? tile : null;
     }
 
-    private static void Place(Tile tile, ref int placed, bool empowered)
+    private static void Place(Tile tile, Vector2Int center, ref int placed, bool empowered)
     {
         Vector2Int pos = tile.GridPos;
         FloorObject holy = FloorObjectManager.Instance?.Spawn(FloorObject.ObjectType.HolyGround, pos);
         if (holy == null) return;   // 매니저 부재·스폰 실패 — 설치 수에 포함하지 않음
-        EffectManager.Instance?.PlayHolyGroundPlacement(
-            BoardManager.Instance.GridToWorld(pos), placed, empowered);
         placed++;
 
         // 설치 시점에 이미 적이 있으면 즉시 발동 (밟은 것과 동일)
         if (tile.OccupiedUnit is EnemyUnit enemy && enemy.IsAlive)
             holy.TryActivate(enemy);
+        else
+        {
+            int radius = Mathf.Abs(pos.x - center.x) + Mathf.Abs(pos.y - center.y);
+            EffectManager.Instance?.PlayHolyGroundPlacement(holy, radius, empowered);
+        }
     }
 }

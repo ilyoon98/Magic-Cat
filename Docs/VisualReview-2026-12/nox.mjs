@@ -23,6 +23,7 @@ const [hall,hero,idle,slime,hurt,split,small,lunge,holy,marten,eye]=await Promis
  'Units/Stage2/Slime_Stage2','Units/Stage2/Slime_Stage2_Hurt','Units/Stage2/Slime_Stage2_Split',
  'Units/Stage2/SmallSlime_Stage2','Units/Stage2/Slime_Stage2_Lunge','FloorObjects/Shared/HolyGround',
  'Units/Stage2/EclipseMarten','Units/Stage2/Eyeball_Stage2'].map(img));
+const seals=await img('Effects/PortraitSeals');
 const wall=await loadImage(execFileSync(ff,['-loglevel','error','-i','Docs/VisualReview-2026-12/eclipse-hall-unity.mp4','-vf','crop=66:66:708:318','-frames:v','1','-f','image2pipe','-vcodec','png','pipe:1']));
 const icons={};
 for(const icon of ['Q','Q_Empowered','E','E_Empowered'])icons[icon]=await img('SkillIcons/Stage2/Stage2_'+icon);
@@ -134,9 +135,13 @@ for(const {hp,frames} of manifest.animations){
  }
  cycles.set(hp,{frames,duration});
 }
-function portrait(g,hp,ms,cx,top){
- const {frames,duration}=cycles.get(hp);
- let t=ms%duration;
+// A real hit uses the one-shot first, then starts the destination HP idle at frame zero.
+const hitDuration=manifest.hit.reduce((total,cell)=>total+cell.durationMs,0);
+function portrait(g,hp,ms,cx,top,damaged=false){
+ const {frames:rest,duration}=cycles.get(hp);
+ const hitting=damaged&&ms<hitDuration;
+ const frames=hitting?manifest.hit:rest;
+ let t=hitting?ms:(ms-(damaged?hitDuration:0))%duration;
  for(const {x,y,width,height,durationMs} of frames){
   if(t<durationMs){
    g.drawImage(idle,x,y,width,height,cx-width,top,width*2,height*2);
@@ -254,7 +259,13 @@ function hud(title,desc,steps,times,start,g0,g1,icon,mode,hp,k){
  const shade=mode==='흑'?D:mode==='백'?L:A;
  text('흑백마법사   녹스',1129,133,20,A);
  const since=i===8&&f>=24?24:i===12&&f>=23?23:0;
- portrait(c,hp,(f-since)*1000/30,1129,169);
+ const age=(f-since)*1000/30,hurt=i===12&&f>=23;
+ if(hp<3&&(!hurt||age>=hitDuration)){
+  c.save();c.globalAlpha=.60;
+  c.drawImage(seals,(4-hp)*192,0,192,192,1004,203,250,250);
+  c.restore();
+ }
+ portrait(c,hp,age,1129,169,hurt);
  text('HP',1023,505,17,dim,'left');
  for(let n=0;n<3;n++){
   const rows=['.##.##.','#######','#######','.#####.','..###..','...#...'];
