@@ -23,6 +23,8 @@ public class GolemUnit : EnemyUnit
     protected override string AttackIntentName => "광역 공격";
     private const float SlamWindup = 0.15f;
     private int giantTurn = 0;
+    private readonly Dictionary<Vector2Int, Vector2Int> wallRoutes = new();
+    private readonly List<SpriteRenderer> routeMarks = new();
 
     // 경고 하이라이트 타일 목록
     private readonly HashSet<Vector2Int> aoeDangerTiles = new HashSet<Vector2Int>();
@@ -132,6 +134,8 @@ public class GolemUnit : EnemyUnit
         foreach (var pos in aoeDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(this, false, specialPattern: true);
         aoeDangerTiles.Clear();
+        wallRoutes.Clear();
+        ShowWallRoutes();
         HideAttackIntent();
     }
 
@@ -142,8 +146,10 @@ public class GolemUnit : EnemyUnit
         projectedDangerTiles.Clear();
         CollectAoeDanger(projectedDangerTiles);
         var walls = WallManager.Instance;
+        wallRoutes.Clear();
         if (walls != null)
-            walls.AddProjectedDanger(GridPos, GetLaunchWalls(walls), projectedDangerTiles);
+            walls.AddProjectedDanger(GridPos, GetLaunchWalls(walls), projectedDangerTiles, wallRoutes);
+        ShowWallRoutes();
 
         foreach (var pos in aoeDangerTiles)
             if (!projectedDangerTiles.Contains(pos))
@@ -154,9 +160,38 @@ public class GolemUnit : EnemyUnit
         aoeDangerTiles.UnionWith(projectedDangerTiles);
     }
 
-    protected override void OnDeath()
+    // 붉은 타일은 기존 위험 판정을 표시하고, 금색 화살표는 벽의 진행 방향만 표시한다.
+    private void ShowWallRoutes()
+    {
+        int used = 0;
+        Sprite arrows = wallRoutes.Count == 0 ? null :
+            UnitSpriteCache.LoadBoardFrames("Effects/EclipseWallRoute", 1)?[0];
+        if (arrows != null)
+        {
+            foreach (var route in wallRoutes)
+            {
+                if (used == routeMarks.Count)
+                {
+                    var mark = new GameObject("WallRoute").AddComponent<SpriteRenderer>();
+                    mark.transform.SetParent(transform, true);
+                    mark.sortingOrder = 4;
+                    mark.sprite = arrows;
+                    routeMarks.Add(mark);
+                }
+                var renderer = routeMarks[used++];
+                var dir = route.Value;
+                renderer.transform.SetPositionAndRotation(BoardManager.Instance.GridToWorld(route.Key),
+                    Quaternion.Euler(0, 0, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg));
+                renderer.enabled = true;
+            }
+        }
+        for (int i = used; i < routeMarks.Count; i++) routeMarks[i].enabled = false;
+    }
+
+    public override void ClearWarning()
     {
         ClearAoeDanger();
-        base.OnDeath();
+        base.ClearWarning();
     }
+
 }

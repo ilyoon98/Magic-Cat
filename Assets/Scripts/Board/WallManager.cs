@@ -74,7 +74,8 @@ public class WallManager : MonoBehaviour
     internal const float WallImpactDelay = 0.25f;
 
     /// <summary>각 후보 칸에 플레이어가 있다고 가정해, 같은 순서로 벽의 경로를 계산한다.</summary>
-    internal void AddProjectedDanger(Vector2Int origin, List<Vector2Int> launchWalls, HashSet<Vector2Int> danger)
+    internal void AddProjectedDanger(Vector2Int origin, List<Vector2Int> launchWalls, HashSet<Vector2Int> danger,
+        Dictionary<Vector2Int, Vector2Int> routes)
     {
         if (launchWalls.Count == 0) return;
 
@@ -99,6 +100,9 @@ public class WallManager : MonoBehaviour
                 if (hit.HasValue)
                 {
                     danger.Add(candidate);
+                    // 직격 경고 밖에서 벽에 맞는 칸에만 실제 충돌 방향을 덧붙인다.
+                    routes[candidate] = dir;
+                    routes[source] = dir;
                     break;
                 }
                 if (stop == source) continue;
@@ -182,6 +186,8 @@ public class WallManager : MonoBehaviour
     private IEnumerator SlideWall(GameObject visual, Vector3 dest, Vector3 contact)
     {
         yield return MoveWallVisual(visual, contact, WallImpactDelay);
+        if (visual != null)
+            EffectManager.Instance?.PlayWallImpact(contact);
         if (contact != dest)
             yield return MoveWallVisual(visual, dest, 0.08f);
         if (visual != null) slideRoutines.Remove(visual);

@@ -225,6 +225,45 @@ for(const [name,ink] of [['NightCast',dusk],['DayCast',dawn]]){
  });
  s.finish();
 }
+// The ground opens at contact. Lateral wall collisions have their own, shorter debris burst.
+const granite=swatch([0x180e23,0x4b2a39,0xb45c36,0xf08a32,0xffcc65,0xffecab,0xfffee5]);
+{
+ const s=strip('Slam',granite);
+ s.paint((p,i,C,m)=>{
+   const reach=clamp(i/5),power=clamp((14-i)/8);
+   for(let j=0;j<9;j++){
+     const a=turn*(j+.12)/9,ca=cos(a),sa=sin(a);
+     let zig=0;
+     for(let l=0;l<39;l++){
+       if(l%4===0)zig=round(3*sin(j*14+l*3.92));
+       if(l>reach*(31+7*cos(j)))continue;
+       const x=round(m+l*ca-zig*sa),y=round(m+7+(l*sa+zig*ca)*.68);
+       p.dot(x+1,y+1,C[0],power);p.dot(x,y,C[i<4?6:i<8?3:1],power);
+     }
+   }
+ });
+ await s.layer('impacts/ground-slam',[.03,.19,.39,.86,1.25,1.85,2.72],.345,0,7,{light:.36,options:{stone:'#564058'}});
+ s.finish();
+}
+{
+ const s=strip('WallCrash',granite);
+ await s.layer('impacts/blunt-hit',[.04,.18,.4,.73,1.15,1.72],.64,0,1,{light:.32});
+ s.finish();
+}
+// Forward is +X. The dark border keeps the direction readable on red hatching and brown brick.
+{
+ const frame=createFrame(48,48),p=painterFor(frame),rgba=new Uint8ClampedArray(48*48*4),tile=canvas(48,48);
+ const rows=['0111110000','0165210000','0017651000','0001765100','0000176510','0000017651','0000176510','0001765100','0017651000','0165210000','0111110000'];
+ for(const x of [9,20])rows.forEach((line,y)=>[...line].forEach((n,j)=>{
+   if(+n)p.dot(x+j,18+y,granite.px[n]);
+ }));
+ for(const y of [10,36])for(let k=0;k<7;k++){
+   p.dot(30+k,y+(y<24?k:-k),granite.px[1]);
+   p.dot(30+k,y+(y<24?k+1:-k-1),granite.px[6]);
+ }
+ composite(frame,rgba);tile.putImageData(new ImageData(rgba,48,48),0,0);
+ writeFileSync(join(out,'EclipseWallRoute.png'),tile.canvas.toBuffer('image/png'));
+}
 if(contact){
  const page=canvas(100+96*8,clips.length*96);
  for(const [j,{name,sheet,size,count}] of clips.entries()){

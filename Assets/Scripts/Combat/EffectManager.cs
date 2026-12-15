@@ -765,11 +765,14 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         yield return null;
     }
 
+    internal void PlayWallImpact(Vector3 contact) =>
+        PlayBoardClip(EclipsePath + "WallCrash", contact, .30f, scale: .95f);
+
     private IEnumerator AnimateGroundQuake(Vector3 from, Vector3 to)
     {
         float fistOffset = Mathf.Clamp(to.x - from.x, -1f, 1f) * 0.12f;
         Vector3 center = from + new Vector3(fistOffset, -0.33f, 0f);
-        StartCoroutine(AnimateImpactAccent(center, new Color(0.86f, 0.56f, 0.22f), 1.42f, false));
+        PlayBoardClip(EclipsePath + "Slam", center, .56f, order: 4, scale: 1.75f);
         yield return new WaitForSeconds(0.045f);
         StartCoroutine(AnimateImpactAccent(to, new Color(1f, 0.78f, 0.32f), 1.08f, false));
         StartCoroutine(AnimateAttackStreak(from, to, new Color(0.42f, 0.22f, 0.08f, 0.78f), true));
