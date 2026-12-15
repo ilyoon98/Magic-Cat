@@ -48,6 +48,7 @@ public class BoardBackground : MonoBehaviour
         {
             1 => "RuneForestMotion",
             2 => "EclipseHallMotion",
+            3 => "StarlightCitadelMotion",
             _ => null
         };
         if (motionAtlas != nextAtlas)

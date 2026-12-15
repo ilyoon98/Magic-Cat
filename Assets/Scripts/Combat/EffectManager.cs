@@ -543,7 +543,7 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 StartCoroutine(AnimateImpactAccent(pos, new Color(0.84f, 0.58f, 1f), 1.46f, false));
                 break;
             case EnemyAttackVisual.ShadowClaw:
-                SpawnFallback(pos, FallbackFxStyle.SkillE);
+                PlayBoardClip(EclipsePath + "ClawRise", pos, .42f, order: 3);
                 break;
             default:
                 StartCoroutine(AnimateImpactAccent(pos, new Color(1f, 0.68f, 0.28f), 0.78f, false));

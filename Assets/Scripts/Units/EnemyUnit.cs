@@ -244,6 +244,8 @@ public class EnemyUnit : Unit
         // ② 플레이어가 사거리 안 → 공격 준비 (이동 없음)
         if (IsInAttackRange(player))
         {
+            // 준비 턴에 먼저 돌아봐야 접촉 프레임에서 좌우가 갑자기 바뀌지 않는다.
+            if (AttackPoseFrames != null) UpdateFacing(GridPos, player.GridPos);
             willAttackNextTurn = true;
             return;
         }
