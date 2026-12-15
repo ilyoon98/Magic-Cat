@@ -88,6 +88,7 @@ public abstract class PlayerUnit : Unit
     protected virtual Color AttackColor => Color.white;
     protected virtual float AttackSpeed => 12f;
     protected virtual System.Action<Unit> CaptureBasicAttackImpact() => Attack;
+    protected virtual Sprite[] BasicProjectileFrames => null;
 
     /// <summary>평타 도달 거리. 0 = 방향 직선 무제한, 1 = 인접 1칸 등</summary>
     public virtual int AttackReach => 0;
@@ -154,7 +155,7 @@ public abstract class PlayerUnit : Unit
                 applyImpact(enemy);
             else
                 EffectManager.Instance?.PlayProjectileFade(to, color);
-        });
+        }, frames: BasicProjectileFrames);
 
         return true;
     }

@@ -22,6 +22,14 @@ public class ArcanePlayerUnit : PlayerUnit
 
     protected override Color AttackColor  => new Color(0.9f, 0.85f, 0.3f); // 금색
     protected override float AttackSpeed  => 14f;
+    protected override Sprite[] BasicProjectileFrames =>
+        UnitSpriteCache.LoadBoardFrames("Effects/AstralSpark", 8, 48);
+
+    protected override System.Action<Unit> CaptureBasicAttackImpact()
+    {
+        EffectManager.Instance?.PlaySpellbook(transform.position, false);
+        return base.CaptureBasicAttackImpact();
+    }
 
     protected override System.Action<PlayerUnit> CaptureCharacterResources()
     {
@@ -134,10 +142,12 @@ public class ArcanePlayerUnit : PlayerUnit
         ClearSpatialEchoImmediate();
     }
 
-    /// <summary>비전 평타 — 투사체는 TryAttackToward가 발사, 여기선 데미지만 처리</summary>
+    /// <summary>비전 평타 — 도착한 투사체의 피해와 작은 별빛을 같은 시점에 표시한다.</summary>
     public override void Attack(Unit target)
     {
         if (target == null || !target.IsAlive) return;
+        Vector3 position = target.transform.position;
         target.TakeDamage(attackDamage);
+        EffectManager.Instance?.PlayStarSpark(position);
     }
 }

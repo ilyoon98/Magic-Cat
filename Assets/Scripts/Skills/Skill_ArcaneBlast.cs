@@ -48,7 +48,8 @@ public class Skill_ArcaneBlast : SkillBase
         {
             target.TakeDamage(damage, isCritical: critical);
             EffectManager.Instance?.PlayArcaneImpact(target.transform.position, echo: !critical);
-        }, onMiss);
+        }, onMiss, frames: UnitSpriteCache.LoadBoardFrames(
+            critical ? "Effects/AstralComet" : "Effects/AstralEcho", 8, 48));
     }
 
 }

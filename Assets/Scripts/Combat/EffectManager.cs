@@ -361,11 +361,15 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             return;
         }
 
-        Color color = skill switch
+        // 순간이동은 실제 출발 및 도착 좌표로 이미 재생한다.
+        if (skill is Skill_Teleport) return;
+        if (skill is Skill_ArcaneBlast)
         {
-            Skill_ArcaneBlast => new Color(1f, .84f, .22f),
-            _ => new Color(.54f, .89f, 1f)
-        };
+            PlaySpellbook(pos, true);
+            return;
+        }
+
+        Color color = new Color(.54f, .89f, 1f);
         StartCoroutine(AnimateImpactAccent(pos, color, 1.02f, false));
         Vector3 source = pos + Vector3.up * 0.13f;
         for (int side = -1; side <= 1; side += 2)
@@ -401,10 +405,8 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
 
     public void PlayTeleport(Vector3 from, Vector3 to, SpriteRenderer sourceRenderer, Vector3 sourceScale)
     {
-        SpawnFallback(from, FallbackFxStyle.SkillQ);
-        SpawnFallback(to, FallbackFxStyle.SkillQ);
-        SpawnImpactAccent(from, FallbackFxStyle.SkillQ);
-        SpawnImpactAccent(to, FallbackFxStyle.SkillQ);
+        PlayBoardClip("Effects/AstralFold", from, .36f, order: 4);
+        PlayBoardClip("Effects/AstralUnfold", to, .42f, order: 4);
         StartCoroutine(AnimateAttackStreak(from, to, new Color(0.36f, 0.88f, 1f, 0.72f), false));
         ShowImpactFlash(new Color(0.28f, 0.82f, 1f, 0.08f), 0.24f);
 
@@ -414,15 +416,16 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 sourceRenderer.sortingOrder, sourceScale));
     }
 
-    public void PlayArcaneImpact(Vector3 pos, bool echo)
-    {
-        Spawn(palette?.arcane, pos, echo ? FallbackFxStyle.EchoImpact : FallbackFxStyle.ArcaneImpact,
-            echo ? 1.08f : 1.5f, 1.4f);
-        Color spark = echo ? new Color(0.42f, 0.82f, 1f) : new Color(0.96f, 0.79f, 0.32f);
-        float radius = echo ? 0.49f : 0.79f;
-        foreach (Vector3 direction in new[] { Vector3.up, Vector3.left, Vector3.down, Vector3.right })
-            StartCoroutine(AnimateAttackStreak(pos, pos + direction * radius, spark, !echo, 0.20f));
-    }
+    internal void PlaySpellbook(Vector3 pos, bool empowered) =>
+        PlayBoardClip("Effects/AstralPages", pos + Vector3.up * .36f,
+            empowered ? .32f : .20f, scale: empowered ? .96f : .63f);
+
+    internal void PlayStarSpark(Vector3 pos) =>
+        PlayBoardClip("Effects/AstralSparkHit", pos, .22f, scale: .70f);
+
+    public void PlayArcaneImpact(Vector3 pos, bool echo) =>
+        PlayBoardClip(echo ? "Effects/AstralEchoHit" : "Effects/AstralCometHit",
+            pos, echo ? .24f : .32f, scale: echo ? .84f : 1f);
 
     /// <summary>
     /// 적 종류를 실루엣과 색만으로도 구분할 수 있는 공격 전조/궤적.

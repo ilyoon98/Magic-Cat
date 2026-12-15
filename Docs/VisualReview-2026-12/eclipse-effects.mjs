@@ -27,6 +27,8 @@ const silver=swatch([0x132243,0x5775a2,0x95bddc,0xc9e9ff,0xffffff]);
 const dusk=swatch([0x130826,0x36135f,0x7518cb,0xba52fc,0xf09cff,0xffefff,0xffffff]);
 const dawn=swatch([0x331e3b,0xa45528,0xf09b2b,0xffd654,0xfff696,0xfffce4,0xffffff]);
 const spring=swatch([0x113852,0x0f8278,0x38cf9d,0x77ffe0,0xeaffad,0xffffff]);
+const astral=process.argv.includes('--astral');
+const prefix=astral?'Astral':'Eclipse';
 const clips=[];
 function strip(name,ink,fly=false){
  const size=fly?64:96,count=fly?8:16,mid=size/2,stack=[];
@@ -79,11 +81,15 @@ function strip(name,ink,fly=false){
   }
   assert(fly?pixels.every(n=>n>12):pixels[15]===0&&pixels.filter(n=>n>10).length>=5,name+' '+pixels);
   sheet.putImageData(im,0,0);
-  writeFileSync(join(out,'Eclipse'+name+'.png'),sheet.canvas.toBuffer('image/png'));
+  writeFileSync(join(out,prefix+name+'.png'),sheet.canvas.toBuffer('image/png'));
   clips.push({name,sheet:sheet.canvas,size,count});
  }
  return {paint,layer,finish};
 }
+if(astral){
+ const {buildAstral}=await import('./astral-effects.mjs');
+ await buildAstral({strip,swatch,sparkle});
+}else{
 // Authored tips read as a silver cleft, a forked violet blade and an eight-point star.
 // Tip stays on the gameplay origin throughout the loop, with a short woven wake.
 const tips=[
@@ -263,6 +269,7 @@ const granite=swatch([0x180e23,0x4b2a39,0xb45c36,0xf08a32,0xffcc65,0xffecab,0xff
  }
  composite(frame,rgba);tile.putImageData(new ImageData(rgba,48,48),0,0);
  writeFileSync(join(out,'EclipseWallRoute.png'),tile.canvas.toBuffer('image/png'));
+}
 }
 if(contact){
  const page=canvas(100+96*8,clips.length*96);

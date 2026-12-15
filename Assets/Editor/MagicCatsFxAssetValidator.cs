@@ -36,6 +36,41 @@ public static class MagicCatsFxAssetValidator
                 throw new InvalidOperationException($"{prefab.name} has no authored particle renderer material.");
         }
 
-        Debug.Log($"[Combat FX] Validated {effects.Length} runtime prefab references and the particle shader.");
+        int sheets = ValidatePixelSheets();
+        Debug.Log($"[Combat FX] Validated {effects.Length} runtime prefabs, {sheets} pixel sheets and the particle shader.");
+    }
+
+    // These textures are sliced by UnitSpriteCache at runtime, independently of the prefab palette.
+    private static int ValidatePixelSheets()
+    {
+        int checkedSheets = 0;
+        void Check(string prefix, int frames, int size, params string[] clips)
+        {
+            foreach (string clip in clips)
+            {
+                string path = "Effects/" + prefix + clip;
+                Texture2D texture = Resources.Load<Texture2D>(path);
+                if (texture == null || texture.width != size * frames || texture.height != size ||
+                    texture.filterMode != FilterMode.Point || texture.mipmapCount != 1)
+                    throw new InvalidOperationException(
+                        $"{path} needs {frames} {size}px square frames, Point filtering and no mipmaps.");
+                checkedSheets++;
+            }
+        }
+
+        Check("", 6, 192, "PortraitSeals");
+        Check("Eclipse", 8, 64, "Silver", "Umbral", "Ivory");
+        Check("Eclipse", 16, 96, "NightCast", "DayCast", "Daymark", "MoonBreak", "Chain", "Seal",
+            "Smite", "Mercy", "Grace", "Coronation", "ClawRise", "Slam", "WallCrash");
+        Check("Eclipse", 1, 48, "WallRoute");
+        foreach (string actor in new[] { "Eye", "Claw", "Marten" })
+        {
+            Check("Eclipse" + actor, 3, 64, "Cast");
+            Check("Eclipse" + actor, 1, 64, "Hurt");
+            Check("Eclipse" + actor, 12, 96, "Vanish");
+        }
+        Check("Astral", 8, 64, "Spark", "Comet", "Echo");
+        Check("Astral", 16, 96, "SparkHit", "CometHit", "EchoHit", "Fold", "Unfold", "Pages");
+        return checkedSheets;
     }
 }
