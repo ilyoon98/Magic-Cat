@@ -23,9 +23,12 @@ public partial class EffectManager
     internal void MarkWhiteTarget(Vector3 target, float flightTime) =>
         PlayBoardClip(EclipsePath + "Daymark", target, Mathf.Max(.12f, flightTime));
 
-    internal void PlayEclipseImpact(Vector3 position, bool dark, bool empowered = false) =>
+    internal void PlayEclipseImpact(Vector3 position, bool dark, bool empowered = false)
+    {
+        AudioManager.Instance?.PlaySFX(dark ? "SFX_Pierce" : "SFX_SunSeal");
         PlayBoardClip(EclipsePath + (dark ? "MoonBreak" : "Smite"), position, dark ? .34f : .38f,
             scale: empowered ? 1.07f : .82f);
+    }
 
     internal void PlayEclipseChain(Vector3 from, Vector3 to)
     {
@@ -44,6 +47,7 @@ public partial class EffectManager
 
     internal void PlayHolyGroundTrigger(Vector3 position, bool player, bool restored = false)
     {
+        if (!restored) AudioManager.Instance?.PlaySFX("SFX_SunSeal");
         if (!player)
             PlayBoardClip(EclipsePath + "Smite", position, .44f);
         else if (restored)

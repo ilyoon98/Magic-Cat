@@ -27,6 +27,7 @@ public class Skill_ArcaneBlast : SkillBase
             FirePenetratingLine(arcane.SpatialEchoPos, dir, caster.attackDamage,
                 new Color(0.50f, 0.82f, 1.00f), 18f, false);
             arcane.ConsumeSpatialEcho();
+            AudioManager.Instance?.PlaySFX("SFX_AstralEcho");
             GameUI.Instance?.ShowNotify("공간 잔상 연계 — 마나탄 추가 발사!", 1.1f);
         }
 

@@ -11,7 +11,7 @@ using System.Collections.Generic;
 /// 볼륨은 PlayerPrefs에 저장
 /// PlayBGM("BGM_Title") / PlaySFX("SFX_Attack") 식으로 호출
 /// </summary>
-public class AudioManager : MonoBehaviour
+public partial class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance { get; private set; }
 
@@ -86,6 +86,7 @@ public class AudioManager : MonoBehaviour
 
     private void Update()
     {
+        UpdateAmbience();
         if (Time.unscaledTime >= duckUntil) duckTarget = 1f;
         if (Mathf.Approximately(duckGain, duckTarget) && Mathf.Approximately(pressureGain, pressureTarget)) return;
 
@@ -120,6 +121,7 @@ public class AudioManager : MonoBehaviour
         sfxVolume = Mathf.Clamp01(v);
         for (int i = 0; i < sfxVoices.Length; i++)
             sfxVoices[i].volume = sfxVolume * sfxVoiceGains[i];
+        ApplyAmbienceGain();
         PlayerPrefs.SetFloat(SFX_VOL_KEY, sfxVolume);
         PlayerPrefs.Save();
     }
@@ -319,20 +321,23 @@ public class AudioManager : MonoBehaviour
 
     private AudioSource PlayCue(string name, float loopPeriod = 0f)
     {
-        if (string.IsNullOrEmpty(name) || sfxVolume <= 0f) return null;
+        if (string.IsNullOrEmpty(name) || (sfxVolume <= 0f && loopPeriod == 0f)) return null;
         float cooldown = name switch
         {
             "SFX_UI_Click" or "SFX_Aim" or "SFX_Move" => 0.045f,
             "SFX_Invalid" or "SFX_Enemy_Warning" => 0.12f,
+            "SFX_Pierce" or "SFX_SlimeSplit" or "SFX_SunSeal" => .115f,
+            "SFX_Floor_Fire" or "SFX_Floor_Water" or "SFX_Floor_Wood" => .095f,
             _ => 0.035f
         };
         float now = Time.unscaledTime;
         if (loopPeriod == 0f && lastCueTime.TryGetValue(name, out float last) && now - last < cooldown) return null;
 
-        bool stinger = name is "SFX_MapClear" or "SFX_MapRecord" or "SFX_Result_Clear" or "SFX_Result_AllClear"
-            or "SFX_Result_Defeat" or "SFX_BossWarning" or "SFX_Archmage_WaveUnleash";
+        bool wave = name is "SFX_Archmage_WaveImminent" or "SFX_Archmage_WaveCancel" or "SFX_Archmage_WaveUnleash";
+        bool stinger = wave || name is "SFX_MapClear" or "SFX_MapRecord" or "SFX_Result_Clear" or "SFX_Result_AllClear"
+            or "SFX_Result_Defeat" or "SFX_BossWarning";
         bool impact = name.StartsWith("SFX_Impact_", System.StringComparison.Ordinal);
-        int priority = stinger ? 64 : 144;
+        int priority = wave ? 48 : stinger || loopPeriod > 0f ? 64 : 144;
         if (impact || name is "SFX_Hit" or "SFX_HeavyAttack" or "SFX_Critical") priority = 96;
         else if (name.StartsWith("SFX_Cast_", System.StringComparison.Ordinal)) priority = 120;
         int voiceIndex = FindSfxVoice(priority);
@@ -394,6 +399,31 @@ public class AudioManager : MonoBehaviour
         var chime = name switch
         {
             "SFX_BossSiren" => CreateBossSiren(name),
+            "SFX_Rune_Fire" => CreateChime(name, new[] { 69, 76 }, .018f, .086f, .095f, MusicVoice.Pluck,
+                sweep: (430f, 130f, .105f, .115f, .73f)),
+            "SFX_Rune_Earth" => CreateChime(name, new[] { 47, 40 }, .034f, .115f, .16f, MusicVoice.Bass,
+                sweep: (132f, 64f, .132f, .078f, .48f)),
+            "SFX_Rune_Wood" => CreateChime(name, new[] { 62, 74, 69 }, .025f, .092f, .13f, MusicVoice.Pluck),
+            "SFX_Rune_Water" => CreateChime(name, new[] { 81, 74 }, .029f, .11f, .103f, MusicVoice.Keys,
+                sweep: (480f, 910f, .098f, .073f, .46f)),
+            "SFX_Land_Fire" => CreateChime(name, new[] { 57, 52 }, .022f, .104f, .08f, MusicVoice.Pluck,
+                sweep: (730f, 88f, .14f, .14f, .76f)),
+            "SFX_Land_Earth" => CreateChime(name, new[] { 40, 35 }, .042f, .116f, .135f, MusicVoice.Bass,
+                sweep: (93f, 49f, .141f, .07f, .38f)),
+            "SFX_Land_Wood" => CreateChime(name, new[] { 55, 62 }, .035f, .122f, .12f, MusicVoice.Pluck),
+            "SFX_Land_Water" => CreateChime(name, new[] { 76, 81 }, .039f, .13f, .081f, MusicVoice.Keys,
+                sweep: (240f, 670f, .138f, .085f, .65f)),
+            "SFX_Pierce" => CreateChime(name, new[] { 59, 47 }, .046f, .127f, .105f, MusicVoice.Pluck,
+                sweep: (360f, 92f, .19f, .08f, .12f)),
+            "SFX_MoonChain" => CreateChime(name, new[] { 71, 78, 83 }, .045f, .118f, .093f, MusicVoice.Keys),
+            "SFX_SlimeSplit" => CreateChime(name, new[] { 53, 65 }, .082f, .108f, .13f, MusicVoice.Keys,
+                sweep: (142f, 311f, .109f, .075f, .19f)),
+            "SFX_SunSeal" => CreateChime(name, new[] { 77, 84 }, .068f, .20f, .092f, MusicVoice.Bell),
+            "SFX_GolemSlam" => CreateChime(name, new[] { 35, 28 }, .075f, .218f, .175f, MusicVoice.Bass,
+                sweep: (138f, 41f, .295f, .126f, .56f)),
+            "SFX_AstralSpark" => CreateChime(name, new[] { 76, 83 }, .034f, .104f, .104f, MusicVoice.Keys),
+            "SFX_AstralEcho" => CreateChime(name, new[] { 88, 83, 76 }, .052f, .205f, .083f, MusicVoice.Bell,
+                noteDelay: .105f),
             "SFX_Impact_Light" => CreateCombatHit(name, 0),
             "SFX_Impact_Heavy" => CreateCombatHit(name, 1),
             "SFX_Impact_Finish" => CreateCombatHit(name, 2),

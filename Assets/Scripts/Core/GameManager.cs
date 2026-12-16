@@ -147,6 +147,8 @@ public class GameManager : MonoBehaviour
 
     private void EndBattlePresentation()
     {
+        AudioManager.Instance?.StopBossWarningLoop();
+        AudioManager.Instance?.EndBattleAmbience(immediate: CurrentState == GameState.Idle);
         var player = turnManager?.GetPlayer();
         if (player is ArcanePlayerUnit arcane) arcane.ClearSpatialEchoImmediate();
         player?.GetComponent<PlayerInputController>()?.ClearBoardPreviews();

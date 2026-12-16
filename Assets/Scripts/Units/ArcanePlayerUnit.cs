@@ -28,6 +28,7 @@ public class ArcanePlayerUnit : PlayerUnit
     protected override System.Action<Unit> CaptureBasicAttackImpact()
     {
         EffectManager.Instance?.PlaySpellbook(transform.position, false);
+        AudioManager.Instance?.PlaySFX("SFX_AstralSpark");
         return base.CaptureBasicAttackImpact();
     }
 

@@ -164,7 +164,10 @@ public class BlackWhitePlayerUnit : PlayerUnit
             }
         }
         if (splashed)
+        {
+            AudioManager.Instance?.PlaySFX("SFX_MoonChain");
             GameUI.Instance?.ShowNotify("⛓ 흑마법 처치 — 연쇄!", 1.0f);
+        }
     }
 
     // ── 백마법 평타: 지정한 적 단일 타격 (장애물 무시, 거리 무관) ──────────

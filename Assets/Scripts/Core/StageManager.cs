@@ -215,6 +215,7 @@ public class StageManager : MonoBehaviour
     private void PresentMap(bool retry = false)
     {
         BoardBackground.Instance?.SetStage(CurrentStage);
+        AudioManager.Instance?.StartBattleAmbience(CurrentStage);
         ProgressManager.UnlockBackground(CurrentStage);
 
         string bgmName = IsBossMap ? $"BGM_Stage{CurrentStage}_Boss" : $"BGM_Stage{CurrentStage}";

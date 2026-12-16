@@ -79,6 +79,7 @@ public class GolemUnit : EnemyUnit
 
     private void ResolveSlam(PlayerUnit player, bool hitsPlayer, Vector3 quakeTarget)
     {
+        AudioManager.Instance?.PlaySFX("SFX_GolemSlam");
         PresentQueuedAttackImpact(quakeTarget);
         LaunchSlamWalls();
         if (hitsPlayer) QueueAttackDamage(player, attackDamage, 0f);

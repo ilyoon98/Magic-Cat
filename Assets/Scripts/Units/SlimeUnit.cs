@@ -57,6 +57,9 @@ public class SlimeUnit : EnemyUnit
         }
 
         if (spawned > 0)
+        {
+            AudioManager.Instance?.PlaySFX("SFX_SlimeSplit");
             GameUI.Instance?.ShowNotify($"💧 {CombatHitSource.GetEnemyName(this)} 분열!", 1.0f);
+        }
     }
 }

@@ -74,6 +74,7 @@ public class ElementalPlayerUnit : PlayerUnit
     {
         Element elementAtLaunch = CurrentElement;
         EffectManager.Instance?.PlayRuneSpark(StaffTip, elementAtLaunch);
+        AudioManager.Instance?.PlaySFX($"SFX_Rune_{elementAtLaunch}");
         return target => ApplyElementalHit(target, elementAtLaunch);
     }
 
@@ -81,6 +82,7 @@ public class ElementalPlayerUnit : PlayerUnit
     {
         if (target == null || !target.IsAlive) return;
 
+        AudioManager.Instance?.PlaySFX($"SFX_Land_{element}");
         target.TakeDamage(attackDamage, element: element);
     }
 
