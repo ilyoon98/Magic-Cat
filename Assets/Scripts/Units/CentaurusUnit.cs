@@ -244,7 +244,6 @@ public class CentaurusUnit : EnemyUnit
         // The same chevrons denote a direction of travel in the golem encounter.
         Sprite arrow = UnitSpriteCache.LoadBoardFrames("Effects/EclipseWallRoute", 1)?[0];
         if (arrow == null) return;
-        var rotation = Quaternion.Euler(0, 0, Mathf.Atan2(chargeDir.y, chargeDir.x) * Mathf.Rad2Deg);
         int used = 0;
         foreach (var pos in chargeDangerTiles)
         {
@@ -256,9 +255,7 @@ public class CentaurusUnit : EnemyUnit
                 mark.sprite = arrow;
                 routeMarks.Add(mark);
             }
-            var view = routeMarks[used++];
-            view.transform.SetPositionAndRotation(BoardManager.Instance.GridToWorld(pos), rotation);
-            view.enabled = true;
+            Tile.PlaceRouteMarker(routeMarks[used++], pos, chargeDir);
         }
         for (int i = used; i < routeMarks.Count; i++) routeMarks[i].enabled = false;
     }

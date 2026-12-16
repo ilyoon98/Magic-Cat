@@ -198,8 +198,9 @@ public class Tile : MonoBehaviour
             if (beam == null) beam = Pattern(false,false);
             line.sprite = echo ? dots : beam;
             line.color = echo ? StarLayout.Mint : StarLayout.Gold;
-            line.sortingOrder = 4;
         }
+        // Keep the aim line behind floor art so it does not bisect a heart or a trap.
+        line.sortingOrder = FloorObjectManager.Instance?.GetAt(GridPos) != null ? 2 : 4;
         line.enabled = true;
         line.transform.localRotation = Quaternion.Euler(0,0,dir.y==0 ? 0 : 90);
         line.transform.localPosition = (dir.y==0 ? Vector3.up : Vector3.right)*(echo ? -.065f : .04f);
@@ -307,10 +308,26 @@ public class Tile : MonoBehaviour
     }
 
     /// <summary>벽 상태 설정 — true 시 갈색으로 변하고 이동 불가</summary>
+    // Both dash and launched-wall forecasts use the same chevrons.
+    internal static void PlaceRouteMarker(SpriteRenderer marker, Vector2Int cell, Vector2Int direction)
+    {
+        Vector3 center = BoardManager.Instance.GridToWorld(cell);
+        bool compact = FloorObjectManager.Instance?.GetAt(cell) != null;
+        if (compact) center += (direction.y == 0 ? Vector3.down : Vector3.right) * .265f;
+        var view = marker.transform;
+        // Markers are pooled under bosses whose uniform sprite scales differ.
+        float parentScale = Mathf.Max(.01f, Mathf.Abs(view.parent.lossyScale.x));
+        view.localScale = Vector3.one * ((compact ? .625f : 1f) / parentScale);
+        view.SetPositionAndRotation(center,
+            Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg));
+        marker.enabled = true;
+    }
+
     public void SetWall(bool wall)
     {
         if (IsWall != wall) BoardManager.Instance?.NotifyLayoutChanged();
         IsWall = wall;
+        FloorObjectManager.Instance?.GetAt(GridPos)?.SetCoveredByWall(wall);
         RefreshDangerMarker();
         SetHighlight(HighlightType.None); // 색상 갱신
     }

@@ -96,13 +96,29 @@ public class FloorObject : MonoBehaviour
         visualPhase = Random.Range(0f, Mathf.PI * 2f);
     }
 
+    private bool coveredByWall;
+    private Vector3 uncoveredPosition;
+
+    // A sliding wall blocks the tile without consuming its trap, heart or seal.
+    internal void SetCoveredByWall(bool covered)
+    {
+        if (Type == ObjectType.Element || coveredByWall == covered) return;
+        if (covered) uncoveredPosition = transform.position;
+        coveredByWall = covered;
+        transform.position = covered ? uncoveredPosition + new Vector3(-.25f, .25f, 0) : uncoveredPosition;
+        sr.sortingOrder = covered ? 4 : 3;
+        transform.localScale = FloorScale;
+    }
+
+    private Vector3 FloorScale => coveredByWall ? visualBaseScale * .45f : visualBaseScale;
+
     private void LateUpdate()
     {
         if (sr == null || sr.sprite == null) return;
 
         if (Type == ObjectType.Trap && trapFrames != null)
         {
-            transform.localScale = visualBaseScale;
+            transform.localScale = FloorScale;
             if (trapMotion != TrapMotion.None) UpdateTrapFrame();
             if (trapFrames.Length == SealFrameCount && !IsActive && trapMotion == TrapMotion.None)
                 PositionSealTimer();
@@ -112,7 +128,7 @@ public class FloorObject : MonoBehaviour
         float speed = Type == ObjectType.Heart ? 3.2f : 2.1f;
         float amount = Type == ObjectType.Heart ? 0.055f : (Type == ObjectType.Trap && IsActive ? 0.025f : 0f);
         float pulse = 1f + Mathf.Sin(Time.time * speed + visualPhase) * amount;
-        transform.localScale = visualBaseScale * pulse;
+        transform.localScale = FloorScale * pulse;
 
     }
 
@@ -553,7 +569,7 @@ public class FloorObject : MonoBehaviour
     private void SetVisualScale(float scale)
     {
         visualBaseScale = Vector3.one * scale;
-        transform.localScale = visualBaseScale;
+        transform.localScale = FloorScale;
     }
 
     private Color GetElementColor()

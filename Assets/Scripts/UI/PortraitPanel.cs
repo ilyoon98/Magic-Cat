@@ -52,6 +52,7 @@ public class PortraitPanel : MonoBehaviour
     private Image previousPortraitImage;
     private readonly HashSet<Sprite> cutoutPortraits = new HashSet<Sprite>();
     private Sprite defeatPortrait;
+    private float defeatPortraitUntil;
     private BattlePortraitAnimation battlePortraitAnimation;
     private bool pixelPortraitFraming;
     private int idlePortraitHp = -1;
@@ -65,7 +66,7 @@ public class PortraitPanel : MonoBehaviour
     internal bool IsPlayingDefeatPortrait => isActiveAndEnabled
         && bigPortraitImage != null && bigPortraitImage.isActiveAndEnabled
         && bigPortraitRect.rect.height > 0f
-        && (hitPortraitTargetHp == 0 || (idlePortraitHp == 0
+        && (Time.unscaledTime < defeatPortraitUntil || hitPortraitTargetHp == 0 || (idlePortraitHp == 0
             && Time.unscaledTime - idlePortraitStartedAt < battlePortraitAnimation.GetDurationSeconds(0)));
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
@@ -858,6 +859,17 @@ public class PortraitPanel : MonoBehaviour
 
         int portraitIndex = Mathf.Clamp(hp, 0, currentHpSprites.Length - 1);
         Sprite specialDefeat = hp == 0 ? defeatPortrait : null;
+        // The board signals the reveal. Stop sampling the generic idle only when
+        // the dedicated portrait can actually be shown, and keep it on refresh.
+        if (specialDefeat != null && (CheatManager.Instance == null || CheatManager.Instance.ShowSensitiveImages))
+        {
+            if (idlePortraitHp < 0 && bigPortraitImage.sprite == specialDefeat) return;
+            RefreshPortraitRing(0);
+            SetPortraitSprite(specialDefeat);
+            defeatPortraitUntil = Time.unscaledTime + .72f;
+            return;
+        }
+        defeatPortraitUntil = 0f;
         if (battlePortraitAnimation != null)
         {
             if (idlePortraitHp != portraitIndex)
@@ -1356,6 +1368,7 @@ public class PortraitPanel : MonoBehaviour
         currentStage = stage;
         lowestHpReached = 3;
         defeatPortrait = null;
+        defeatPortraitUntil = 0f;
         displayedHp = 0;
         foreach (var motion in skillMotion) motion?.ResetProgress();
         for (int i = 0; i < hpHearts.Length; i++) ResetLostHeart(i);

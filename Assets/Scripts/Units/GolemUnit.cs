@@ -178,11 +178,7 @@ public class GolemUnit : EnemyUnit
                     mark.sprite = arrows;
                     routeMarks.Add(mark);
                 }
-                var renderer = routeMarks[used++];
-                var dir = route.Value;
-                renderer.transform.SetPositionAndRotation(BoardManager.Instance.GridToWorld(route.Key),
-                    Quaternion.Euler(0, 0, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg));
-                renderer.enabled = true;
+                Tile.PlaceRouteMarker(routeMarks[used++], route.Key, route.Value);
             }
         }
         for (int i = used; i < routeMarks.Count; i++) routeMarks[i].enabled = false;
