@@ -30,6 +30,8 @@ public class StageSelectScreen : MonoBehaviour
     private readonly Image[] rims = new Image[3], faces = new Image[3], actions = new Image[3];
     private readonly Text[] status = new Text[3], captions = new Text[3], stageRecords = new Text[3];
     private readonly Image[] shine = new Image[3];
+    private readonly Image[] halos = new Image[3];
+    private readonly HomeMagic[] spells = new HomeMagic[3];
     private readonly float[] shineAt = {-1,-1,-1};
     private readonly float[] lift = new float[3];
     private readonly GameObject[] lockOverlays = new GameObject[3];
@@ -89,7 +91,10 @@ public class StageSelectScreen : MonoBehaviour
         StarLayout.Backdrop(art.transform,stage);
         StarLayout.Box(t,"StageStrip",0,371,506,74,new Color(.03f,.065f,.13f,.83f));
         StarLayout.Icon(t,AtlasUI.Shape.Ring,0,163,275,new Color(tint.r,tint.g,tint.b,.62f));
-        faces[i] = StarLayout.Hero(t,stage,0,179,2);
+        halos[i] = StarLayout.Box(t,"HeroHalo",0,166,362,330,Color.clear);
+        halos[i].sprite = UnitSpriteCache.SoftGlowSprite;
+        faces[i] = StarLayout.Hero(t,stage,0,166,2.08f);
+        spells[i] = HomeMagic.Spell(faces[i],stage);
         StarLayout.TextAt(t,"Number",-133,371,196,50,$"STAGE  0{stage}",23,tint,TextAnchor.MiddleLeft);
         status[i] = StarLayout.TextAt(t,"Status",129,371,198,50,"",23,tint,TextAnchor.MiddleRight);
         StarLayout.TextAt(t,"Class",0,-14,452,52,StarLayout.Heroes[i]+" · "+StarLayout.Roles[i],27,tint);
@@ -126,9 +131,13 @@ public class StageSelectScreen : MonoBehaviour
             float k = CombatPresentationSettings.Density == 0 ? 1 : 1-Mathf.Exp(-16*Time.unscaledDeltaTime);
             lift[i] = Mathf.Lerp(lift[i],active ? 1 : 0,k);
             float f = lift[i];
-            rims[i].rectTransform.anchoredPosition = new Vector2((i-1)*556,-54+17*f);
+            rims[i].rectTransform.anchoredPosition = new Vector2((i-1)*556,-54+10*f);
             rims[i].color = Color.Lerp(BattlePixelStyle.Line,StarLayout.Gold,f);
-            faces[i].rectTransform.anchoredPosition = new Vector2(0,160+7*f+10*Mathf.Sin(f*Mathf.PI));
+            Color halo = StarLayout.Tints[i];
+            halo.a = startBtns[i].interactable ? .075f + .35f * f : 0;
+            halos[i].color = halo;
+            bool play = active && CombatPresentationSettings.Density != 0;
+            spells[i].Sample(play ? Time.unscaledTime - shineAt[i] : -1, 1.2f);
             actions[i].color = Color.Lerp(BattlePixelStyle.Selected,StarLayout.Gold,f);
             captions[i].color = Color.Lerp(BattlePixelStyle.Paper,BattlePixelStyle.Ink,f);
         }

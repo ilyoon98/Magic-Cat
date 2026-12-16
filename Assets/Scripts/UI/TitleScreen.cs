@@ -11,6 +11,8 @@ public class TitleScreen : MonoBehaviour
     private GameObject panel;
     private Button startButton;
     private Selectable lastFocusedButton;
+    private HomeMagic aurora, meteor, tide, twins, atlas;
+    private float homeStarted;
 
     private void Awake()
     {
@@ -21,6 +23,16 @@ public class TitleScreen : MonoBehaviour
     private void Update()
     {
         if (panel == null || !panel.activeInHierarchy || SettingsPanel.IsOpen || HowToPlayPanel.IsOpen) return;
+
+        int density = CombatPresentationSettings.Density;
+        float elapsed = Time.unscaledTime - homeStarted;
+        float sky = density == 0 ? -1 : Mathf.Repeat(elapsed, 4.8f);
+        float cycle = density == 0 ? -1 : Mathf.Repeat(elapsed, density == 1 ? 7.2f : 5.6f);
+        aurora.Sample(sky, 4.8f, density == 2 ? .84f : .64f);
+        meteor.Sample(cycle - 1.6f, 1.08f);
+        tide.Sample(cycle - .25f, 1.42f);
+        twins.Sample(cycle - 2.15f, 1.52f);
+        atlas.Sample(cycle - 3.94f, 1.58f);
 
         var current = MenuFocusOutline.Current;
         if (MenuFocusOutline.IsWithin(current, panel))
@@ -46,6 +58,8 @@ public class TitleScreen : MonoBehaviour
         StarLayout.Backdrop(panel.transform, StageArt.Home);
         StarParticles.BuildAmbient(panel.transform);
         var page = StarLayout.Page(panel.transform);
+        aurora = HomeMagic.Aurora(page);
+        meteor = HomeMagic.Meteor(page);
         StarLayout.TextAt(page, "Eyebrow", -560, 411, 530, 60, "고양이 마법 전술", 32, StarLayout.Gold, TextAnchor.MiddleLeft);
         BuildLogo(page);
         void Shadow(float x, float y, float width)
@@ -56,9 +70,9 @@ public class TitleScreen : MonoBehaviour
         Shadow(35, -359, 326);
         Shadow(640, -359, 326);
         Shadow(326, -410, 410);
-        StarLayout.Hero(page, 2, 35, -150, 3);
-        StarLayout.Hero(page, 3, 640, -150, 3);
-        StarLayout.Hero(page, 1, 326, -136, 4);
+        twins = HomeMagic.Spell(StarLayout.Hero(page, 2, 35, -150, 3), 2);
+        atlas = HomeMagic.Spell(StarLayout.Hero(page, 3, 640, -150, 3), 3);
+        tide = HomeMagic.Spell(StarLayout.Hero(page, 1, 326, -136, 4), 1);
         string[] names = { "StartButton", "HowToPlayButton", "GalleryButton", "SettingsButton", "QuitButton" };
         string[] labels = { "게임 시작", "전술 교본", "그림 모음", "설정", "게임 종료" };
         AtlasUI.Shape[] marks = { AtlasUI.Shape.Spell, AtlasUI.Shape.Paper, AtlasUI.Shape.Moon, AtlasUI.Shape.Sun, AtlasUI.Shape.Expand };
@@ -102,6 +116,7 @@ public class TitleScreen : MonoBehaviour
     // 외부에서 타이틀로 돌아올 때 사용
     public void Show()
     {
+        homeStarted = Time.unscaledTime;
         panel.SetActive(true);
         RestoreFocus();
         AudioManager.Instance?.PlayBGM("BGM_Title");
