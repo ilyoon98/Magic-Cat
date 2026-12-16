@@ -708,6 +708,21 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     internal void PlayRuneSpark(Vector3 gem, ElementalPlayerUnit.Element element) =>
         PlayBoardClip($"Effects/Rune{element}Spark", gem, .21f, scale: .82f);
 
+    internal void PlayRuneVictory(ElementalPlayerUnit lumi)
+    {
+        // Keep the idle pose. A single gem glint remains in reduced effects mode.
+        PlayRuneSpark(lumi.StaffTip, lumi.CurrentElement);
+        if (CombatPresentationSettings.Density == 0) return;
+        Vector3 crown = lumi.transform.position + Vector3.up * .55f;
+        for (int i = 0; i < 4; i++)
+        {
+            float x = i - 1.5f;
+            Vector3 point = crown + new Vector3(x * .26f, .20f - x * x * .07f);
+            PlayBoardClip($"Effects/Rune{(ElementalPlayerUnit.Element)i}Spark", point, .25f,
+                scale: .54f, delay: .035f * i);
+        }
+    }
+
     public void PlayElementPlacement(Vector3 gem, Vector3 pos, ElementalPlayerUnit.Element element)
     {
         PlayBoardClip($"Effects/Rune{element}Cast", gem, .43f, scale: .83f);
