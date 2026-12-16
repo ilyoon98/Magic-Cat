@@ -64,8 +64,10 @@ public class Skill_Teleport : SkillBase
         Vector3 originWorld = BoardManager.Instance.GridToWorld(origin);
         Vector3 destinationWorld = BoardManager.Instance.GridToWorld(targetPos);
         var sourceRenderer = caster.GetComponent<SpriteRenderer>();
+        // TeleportTo starts the arrival animation immediately, shrinking the caster on its first frame.
+        Vector3 departureScale = caster.transform.localScale;
         EffectManager.Instance?.PlayTeleport(
-            originWorld, destinationWorld, sourceRenderer, caster.transform.localScale);
+            originWorld, destinationWorld, sourceRenderer, departureScale);
 
         var sparks = GameUI.Instance?.particles;
         if (sparks != null)
@@ -79,7 +81,7 @@ public class Skill_Teleport : SkillBase
         caster.TeleportTo(targetPos);
 
         if (caster.IsAlive && caster is ArcanePlayerUnit arcane)
-            arcane.CreateSpatialEcho(origin);
+            arcane.CreateSpatialEcho(origin, departureScale);
 
         return true;
     }

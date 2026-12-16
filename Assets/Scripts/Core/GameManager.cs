@@ -147,7 +147,9 @@ public class GameManager : MonoBehaviour
 
     private void EndBattlePresentation()
     {
-        turnManager?.GetPlayer()?.GetComponent<PlayerInputController>()?.ClearBoardPreviews();
+        var player = turnManager?.GetPlayer();
+        if (player is ArcanePlayerUnit arcane) arcane.ClearSpatialEchoImmediate();
+        player?.GetComponent<PlayerInputController>()?.ClearBoardPreviews();
         GameUI.Instance?.HideTileInfo();
         GameUI.Instance?.Refresh();
         RefreshCombatPressure();

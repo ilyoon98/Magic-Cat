@@ -59,7 +59,7 @@ public class ArcanePlayerUnit : PlayerUnit
             teleport.OnPlayerTurnStart();
     }
 
-    public void CreateSpatialEcho(Vector2Int origin)
+    public void CreateSpatialEcho(Vector2Int origin, Vector3 departureScale)
     {
         ClearSpatialEchoImmediate();
         spatialEchoPos = origin;
@@ -70,7 +70,7 @@ public class ArcanePlayerUnit : PlayerUnit
 
         spatialEchoVisual = new GameObject("SpatialEchoVisual");
         spatialEchoVisual.transform.position = BoardManager.Instance.GridToWorld(origin);
-        spatialEchoBaseScale = transform.localScale * 0.96f;
+        spatialEchoBaseScale = departureScale * 0.96f;
         spatialEchoVisual.transform.localScale = spatialEchoBaseScale;
         spatialEchoRenderer = spatialEchoVisual.AddComponent<SpriteRenderer>();
         spatialEchoRenderer.sprite = source.sprite;
@@ -126,7 +126,7 @@ public class ArcanePlayerUnit : PlayerUnit
         if (fadingSpatialEchoVisual == visual) fadingSpatialEchoVisual = null;
     }
 
-    private void ClearSpatialEchoImmediate()
+    internal void ClearSpatialEchoImmediate()
     {
         spatialEchoActive = false;
         if (spatialEchoVisual != null) Destroy(spatialEchoVisual);

@@ -115,6 +115,9 @@ public class TurnManager : MonoBehaviour
     {
         if (isProcessing) return;
         isProcessing = true;
+        // Only discard an unused echo. A fired echo finishes fading with its projectile.
+        if (player is ArcanePlayerUnit arcane && arcane.HasSpatialEcho)
+            arcane.ClearSpatialEchoImmediate();
         GameManager.Instance?.ChangeState(GameManager.GameState.EnemyTurn);
         player?.GetComponent<PlayerInputController>()?.RefreshMoveHighlight();
         GameUI.Instance?.Refresh();
