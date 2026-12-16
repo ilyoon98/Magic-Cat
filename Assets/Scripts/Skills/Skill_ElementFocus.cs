@@ -85,7 +85,7 @@ public class Skill_ElementPlace : SkillBase
         // ElementalPlayerUnit.Element → FloorObject.ElementType (값 동일)
         var elemType = (FloorObject.ElementType)(int)elemental.CurrentElement;
         FloorObjectManager.Instance?.SpawnElement(elemType, targetPos);
-        EffectManager.Instance?.PlayElementPlacement(caster.transform.position,
+        EffectManager.Instance?.PlayElementPlacement(elemental.StaffTip,
             BoardManager.Instance.GridToWorld(targetPos), elemental.CurrentElement);
 
         Debug.Log($"[원소포설] {targetPos}에 {elemental.CurrentElement} 배치");

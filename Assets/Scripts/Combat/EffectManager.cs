@@ -183,6 +183,7 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
     private float nextImpactAt;
     private static Sprite sparkSprite;
     private static Sprite sigilSprite;
+    private int elementShiftVersion;
 
     // 각 적에게는 즉시 반응을 보여 주고, 같은 순간의 카메라·소리는 가장 강한 한 번만 남긴다.
     internal void PlayEnemyHit(Vector3 position, EnemyImpact hit, ElementalPlayerUnit.Element? floor = null)
@@ -422,6 +423,22 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             StartCoroutine(AnimateTeleportGhost(
                 from, sourceRenderer.sprite, sourceRenderer.color, sourceRenderer.flipX,
                 sourceRenderer.sortingOrder, sourceScale));
+    }
+
+    internal void PlayHoofDust(Vector3 pos, Vector2Int direction)
+    {
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        PlayBoardClip("Effects/RuneHoofDust", pos + Vector3.down * .18f, .36f, order: 4, angle: angle);
+    }
+
+    internal void PlayChargeStop(Vector3 pos, Vector2Int direction, bool blocked)
+    {
+        if (blocked)
+        {
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            PlayBoardClip("Effects/RuneBrake", pos + (Vector3)(Vector2)direction * .45f, .28f, angle: angle);
+        }
+        PlayHoofDust(pos, direction);
     }
 
     internal void PlaySpellbook(Vector3 pos, bool empowered) =>
@@ -688,21 +705,23 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         ReleasePooledObject(near.gameObject, attackStreakPool, MaxSpritePoolSize);
     }
 
-    public void PlayElementPlacement(Vector3 caster, Vector3 pos, ElementalPlayerUnit.Element element)
+    internal void PlayRuneSpark(Vector3 gem, ElementalPlayerUnit.Element element) =>
+        PlayBoardClip($"Effects/Rune{element}Spark", gem, .21f, scale: .82f);
+
+    public void PlayElementPlacement(Vector3 gem, Vector3 pos, ElementalPlayerUnit.Element element)
     {
-        Color tint = ElementalPlayerUnit.ElementColor(element);
-        StartCoroutine(AnimateImpactAccent(caster, tint, .94f, false, collapse: true));
+        PlayBoardClip($"Effects/Rune{element}Cast", gem, .43f, scale: .83f);
         StartCoroutine(AnimateElementSigil(pos, element, false));
     }
 
     public void PlayElementShift(Vector3 pos, ElementalPlayerUnit.Element from, ElementalPlayerUnit.Element to)
     {
         StartCoroutine(AnimateImpactAccent(pos, ElementalPlayerUnit.ElementColor(from), .88f, false, collapse: true));
-        StartCoroutine(AnimateElementSigil(pos, to, true));
+        StartCoroutine(AnimateElementSigil(pos, to, true, ++elementShiftVersion));
     }
 
     // Q는 배치한 칸을 따라 펼쳐지고 E는 새 원소 표식이 시전자 위로 떠오른다.
-    private IEnumerator AnimateElementSigil(Vector3 pos, ElementalPlayerUnit.Element element, bool shift)
+    private IEnumerator AnimateElementSigil(Vector3 pos, ElementalPlayerUnit.Element element, bool shift, int version = 0)
     {
         Color color = ElementalPlayerUnit.ElementColor(element);
         if (sigilSprite == null) sigilSprite = MakeMagicSprite("ElementSigil", 64, true);
@@ -720,10 +739,12 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 icon.transform.rotation = Quaternion.identity;
             }
         }
-        float life = shift ? .54f : .43f;
+        float life = shift ? .44f : .43f;
         float motion = CombatPresentationSettings.MotionScale;
         for (float age = 0f; age < life; age += Time.unscaledDeltaTime)
         {
+            // Finish via the pool cleanup below when the player picks another element.
+            if (shift && version != elementShiftVersion) break;
             float t = age / life;
             float open = 1f - Mathf.Pow(1f - t, 4f);
             float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.48f, 1f, t));

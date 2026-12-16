@@ -118,9 +118,9 @@ public class StatusEffectHandler : MonoBehaviour
             if (!active) return;
             var root = new GameObject("StatusMarkers");
             root.transform.SetParent(transform, false);
-            // 적 발밑은 HP 바가 차지하므로 상태 아이콘은 왼쪽 가장자리에 세로로 쌓는다.
+            // 공격 예고와 반대쪽에 쌓는다. 대마법사의 파동 카운트다운은 오른쪽에 있다.
             root.transform.localPosition = unit is EnemyUnit
-                ? new Vector3(-.275f, .04f, 0f)
+                ? new Vector3(unit is ArchmageUnit ? -.32f : .32f, .04f, 0f)
                 : new Vector3(0f, -.355f, 0f);
             statusDisplay = root.AddComponent<UnitStatusDisplay>();
         }

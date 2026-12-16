@@ -45,6 +45,20 @@ public class ElementalPlayerUnit : PlayerUnit
     };
 
     protected override float AttackSpeed => 16f;
+    protected override Sprite[] BasicProjectileFrames =>
+        UnitSpriteCache.LoadBoardFrames($"Effects/Rune{CurrentElement}Bolt", 8, 48);
+
+    // The blue gem is at 24% from the left and 26% from the top of Lumi's board art.
+    internal Vector3 StaffTip
+    {
+        get
+        {
+            var body = GetComponent<SpriteRenderer>();
+            if (body == null || body.sprite == null) return transform.position;
+            var size = body.sprite.bounds.size;
+            return transform.TransformPoint(new Vector3((body.flipX ? .26f : -.26f) * size.x, .24f * size.y));
+        }
+    }
 
     protected override void Awake()
     {
@@ -59,6 +73,7 @@ public class ElementalPlayerUnit : PlayerUnit
     protected override System.Action<Unit> CaptureBasicAttackImpact()
     {
         Element elementAtLaunch = CurrentElement;
+        EffectManager.Instance?.PlayRuneSpark(StaffTip, elementAtLaunch);
         return target => ApplyElementalHit(target, elementAtLaunch);
     }
 

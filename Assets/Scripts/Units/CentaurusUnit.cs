@@ -25,6 +25,7 @@ public class CentaurusUnit : EnemyUnit
     private int        centaurusTurn = 0;
     private Vector2Int chargeDir     = Vector2Int.zero;
     private Sprite[] chargeFrames;
+    private readonly List<SpriteRenderer> routeMarks = new();
 
     // 예고 하이라이트 타일 목록 (warningTiles와 별도 관리)
     private readonly List<Vector2Int> chargeDangerTiles = new List<Vector2Int>();
@@ -107,6 +108,7 @@ public class CentaurusUnit : EnemyUnit
             : BoardManager.Instance.GridToWorld(GridPos + direction);
         if (target != null) chargeEnd = target.transform.position;
         OnAttackPresented(chargeEnd, true);
+        EffectManager.Instance?.PlayHoofDust(transform.position, direction);
 
         StartCoroutine(ChargeCoroutine(BeginBoardMotion(), direction, chargePath, target, water));
     }
@@ -189,6 +191,7 @@ public class CentaurusUnit : EnemyUnit
             else if (!CompleteBoardMotion(motion))
                 yield break;
 
+            EffectManager.Instance?.PlayChargeStop(transform.position, direction, true);
             target.TakeImpact(attackDamage, new CombatHitSource(this));
             if (renderer != null)
             {
@@ -198,8 +201,15 @@ public class CentaurusUnit : EnemyUnit
             yield break;
         }
 
-        if (CompleteBoardMotion(motion) && water != null && FloorObjectManager.Instance?.GetAt(GridPos) == water)
+        if (!CompleteBoardMotion(motion)) yield break;
+        if (water != null && FloorObjectManager.Instance?.GetAt(GridPos) == water)
             ActivateLandingTile(water.GridPos);
+        else
+        {
+            Tile ahead = BoardManager.Instance.GetTile(GridPos + direction);
+            EffectManager.Instance?.PlayChargeStop(transform.position, direction,
+                ahead != null && (ahead.IsWall || ahead.IsOccupied));
+        }
     }
 
     // ── 예고 하이라이트 관리 ─────────────────────────────────────────────
@@ -208,6 +218,7 @@ public class CentaurusUnit : EnemyUnit
         foreach (var pos in chargeDangerTiles)
             BoardManager.Instance.GetTile(pos)?.SetDanger(this, false, specialPattern: true);
         chargeDangerTiles.Clear();
+        foreach (var mark in routeMarks) mark.enabled = false;
         HideAttackIntent();
     }
 
@@ -225,6 +236,31 @@ public class CentaurusUnit : EnemyUnit
             BoardManager.Instance.GetTile(pos)?.SetDanger(this, true, specialPattern: true);
         chargeDangerTiles.Clear();
         chargeDangerTiles.AddRange(projectedChargeTiles);
+        ShowChargeRoute();
+    }
+
+    private void ShowChargeRoute()
+    {
+        // The same chevrons denote a direction of travel in the golem encounter.
+        Sprite arrow = UnitSpriteCache.LoadBoardFrames("Effects/EclipseWallRoute", 1)?[0];
+        if (arrow == null) return;
+        var rotation = Quaternion.Euler(0, 0, Mathf.Atan2(chargeDir.y, chargeDir.x) * Mathf.Rad2Deg);
+        int used = 0;
+        foreach (var pos in chargeDangerTiles)
+        {
+            if (used == routeMarks.Count)
+            {
+                var mark = new GameObject("ChargeRoute").AddComponent<SpriteRenderer>();
+                mark.transform.SetParent(transform, true);
+                mark.sortingOrder = 4;
+                mark.sprite = arrow;
+                routeMarks.Add(mark);
+            }
+            var view = routeMarks[used++];
+            view.transform.SetPositionAndRotation(BoardManager.Instance.GridToWorld(pos), rotation);
+            view.enabled = true;
+        }
+        for (int i = used; i < routeMarks.Count; i++) routeMarks[i].enabled = false;
     }
 
     protected override void OnDeath()
