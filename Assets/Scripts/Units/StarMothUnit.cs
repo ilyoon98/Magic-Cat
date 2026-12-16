@@ -33,6 +33,7 @@ public class StarMothUnit : EnemyUnit
         // ② 플레이어가 사거리 안 → 공격 준비 (이동 없음)
         if (IsInAttackRange(player))
         {
+            UpdateFacing(GridPos, player.GridPos);
             willAttackNextTurn = true;
             return;
         }

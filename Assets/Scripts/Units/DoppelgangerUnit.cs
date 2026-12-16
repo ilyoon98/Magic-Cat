@@ -23,6 +23,14 @@ public class DoppelgangerUnit : EnemyUnit
     private int TeleportRange => moveSpeed;
 
     private bool hasCopiedPlayer;
+    private bool imitationVisible;
+    private bool replacingPlayer;
+    private Sprite[] shadeHurt, shadeVanish;
+    protected override bool CanShowAmbientPose => imitationVisible && !replacingPlayer;
+    private protected override Sprite[] EnemyReactionFrames => imitationVisible
+        ? base.EnemyReactionFrames : shadeHurt;
+    private protected override Sprite[] EnemyDefeatFrames => imitationVisible
+        ? base.EnemyDefeatFrames : shadeVanish;
     private Sprite originalBlobSprite;
     private Color originalBlobColor;
     private Vector3 originalScale;
@@ -31,6 +39,8 @@ public class DoppelgangerUnit : EnemyUnit
     protected override void Awake()
     {
         base.Awake();
+        shadeHurt = UnitSpriteCache.LoadBoardFrames("Effects/StarlightShadeHurt", 1, 64);
+        shadeVanish = UnitSpriteCache.LoadBoardFrames("Effects/StarlightShadeVanish", 16, 64);
         var renderer = GetComponent<SpriteRenderer>();
         if (renderer != null)
         {
@@ -47,6 +57,7 @@ public class DoppelgangerUnit : EnemyUnit
         // ① 공격 준비 완료 → 공격 실행
         if (willAttackNextTurn)
         {
+            UpdateFacing(GridPos, player.GridPos);
             RevealImitation(player);
             ClearWarning();
             willAttackNextTurn = false;
@@ -72,9 +83,10 @@ public class DoppelgangerUnit : EnemyUnit
         if (dest != null)
         {
             PlaceOnBoard(dest.Value);
-            RevealImitation(player);
+            if (!IsAlive) return;
+            UpdateFacing(GridPos, player.GridPos);
+            RevealImitation(player, arrivedByTeleport: true);
             willAttackNextTurn = true;
-            EffectManager.Instance?.PlayExplosion(BoardManager.Instance.GridToWorld(dest.Value));
             GameUI.Instance?.ShowNotify($"⚡ {name} 순간이동 — 공격 사선 예고!", 1.2f);
             return;
         }
@@ -87,7 +99,7 @@ public class DoppelgangerUnit : EnemyUnit
     /// 처음 공격 사선을 잡는 순간 점액형 기본 상태에서 현재 플레이어의 보드 외형으로 변한다.
     /// 완전히 같은 토큰으로 오인하지 않도록 원래 점액 실루엣과 보라색 틴트를 뒤에 남긴다.
     /// </summary>
-    private void RevealImitation(PlayerUnit player)
+    private void RevealImitation(PlayerUnit player, bool arrivedByTeleport = false)
     {
         if (hasCopiedPlayer || player == null) return;
 
@@ -103,7 +115,7 @@ public class DoppelgangerUnit : EnemyUnit
         Vector3 worldPos = BoardManager.Instance != null
             ? BoardManager.Instance.GridToWorld(GridPos)
             : transform.position;
-        EffectManager.Instance?.PlayDoppelgangerTransform(worldPos);
+        if (!arrivedByTeleport) EffectManager.Instance?.PlayMirrorReveal(worldPos);
         AudioManager.Instance?.PlaySFX("SFX_Doppelganger_Transform");
         GameUI.Instance?.ShowNotify("도플갱어가 플레이어의 모습을 복제했다!", 1.25f);
     }
@@ -133,6 +145,7 @@ public class DoppelgangerUnit : EnemyUnit
 
         while (elapsed < duration && renderer != null)
         {
+            if (!IsAlive || replacingPlayer) yield break;
             elapsed += Time.deltaTime;
             float progress = Mathf.Clamp01(elapsed / duration);
             float pulse = Mathf.Sin(progress * Mathf.PI) * 0.18f;
@@ -141,8 +154,9 @@ public class DoppelgangerUnit : EnemyUnit
             if (!swapped && progress >= 0.46f)
             {
                 swapped = true;
-                renderer.sprite = imitationSprite;
-                renderer.color = new Color(0.82f, 0.62f, 1f, 0.96f);
+                imitationVisible = true;
+                if (!IsPlayingAttackPose) renderer.sprite = imitationSprite;
+                renderer.color = Color.white;
             }
             else if (!swapped)
             {
@@ -152,12 +166,14 @@ public class DoppelgangerUnit : EnemyUnit
             yield return null;
         }
 
-        if (renderer != null)
-        {
-            renderer.sprite = imitationSprite;
-            renderer.color = new Color(0.82f, 0.62f, 1f, 0.96f);
-        }
-        transform.localScale = startScale;
+        if (IsAlive && !replacingPlayer) transform.localScale = startScale;
+    }
+
+    protected override void OnDeath()
+    {
+        var shadow = transform.Find("DoppelgangerShadowForm");
+        if (shadow != null) shadow.gameObject.SetActive(false);
+        base.OnDeath();
     }
 
     /// <summary>
@@ -172,6 +188,7 @@ public class DoppelgangerUnit : EnemyUnit
         SpriteRenderer renderer = GetComponent<SpriteRenderer>();
         if (renderer == null || imitationSprite == null) return;
 
+        replacingPlayer = true;
         hasCopiedPlayer = true;
         CreateBlobShadow(renderer);
         Transform hpDisplay = transform.Find("HPDisplay");

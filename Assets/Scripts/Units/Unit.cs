@@ -570,8 +570,8 @@ public abstract class Unit : MonoBehaviour
         }
         if (presentation == PlayerDefeatPresentation.ArchmageDoll)
         {
-            Sprite dollSprite = UnitSpriteCache.LoadCircularTokenSprite("Units/Stage3/Player_Stage3A_Doll")
-                             ?? UnitSpriteCache.LoadSprite("Units/Stage3/Player_Stage3_Doll");
+            Sprite dollSprite = UnitSpriteCache.LoadSprite("Units/Stage3/Player_Stage3_Doll")
+                             ?? UnitSpriteCache.LoadCircularTokenSprite("Units/Stage3/Player_Stage3A_Doll");
             if (dollSprite != null)
             {
                 yield return PlayArchmageDollTransformation(sr, dollSprite);
@@ -784,7 +784,7 @@ public abstract class Unit : MonoBehaviour
             yield return null;
         }
 
-        // 연기가 가장 짙을 때 보드 표시말과 토큰 받침을 교체한다.
+        // 마법실이 내려와 몸에 닿는 순간 표시말과 토큰 받침을 교체한다.
         SetPlayerTokenBackplatesActive(false);
         sr.sprite = dollSprite;
         sr.color = Color.white;
@@ -1341,6 +1341,7 @@ public abstract class Unit : MonoBehaviour
     private protected virtual bool HasPendingAttackImpact => false;
     private protected virtual bool BoardArtworkFacesLeft => false;
     private protected bool ShouldFlipBoardSprite(bool facingLeft) => facingLeft != BoardArtworkFacesLeft;
+    private protected bool IsPlayingAttackPose => attackPoseRoutine != null;
     private protected bool IsSpriteAttackWindingUp => attackSpriteRenderer != null && attackImpactAt < 0f;
 
     protected virtual void OnAttackPresented(Vector3 target, bool heavy)

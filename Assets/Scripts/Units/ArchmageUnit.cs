@@ -45,7 +45,73 @@ public class ArchmageUnit : EnemyUnit
     private readonly List<Vector2Int> waveDangerTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> waveShelterTiles = new List<Vector2Int>();
 
-    protected override void Awake() { base.Awake(); }
+    // Each pose is four hand-keyed frames on the original 64 px grid. The larger
+    // bounds leave room for the staff without changing the size of the boss.
+    private enum CastPose { Idle, Charge, Imminent, Release, Stagger }
+    private SpriteRenderer body, aura;
+    private Sprite[] poses, circleFrames, staggerFrames;
+    private CastPose pose;
+    private float poseStart;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        body = GetComponent<SpriteRenderer>();
+        poses = UnitSpriteCache.LoadBoardFrames("Effects/ArchmagePoses", 20, 64);
+        circleFrames = UnitSpriteCache.LoadBoardFrames("Effects/ArchmageCircle", 16, 64);
+        staggerFrames = UnitSpriteCache.LoadBoardFrames("Effects/ArchmageStun", 16, 64);
+        if (body == null) return;
+        aura = new GameObject("ArchmageAura").AddComponent<SpriteRenderer>();
+        aura.transform.SetParent(transform, false);
+        aura.sortingLayerID = body.sortingLayerID;
+        SetPose(CastPose.Idle);
+    }
+
+    private void SetPose(CastPose next)
+    {
+        pose = next;
+        poseStart = Time.unscaledTime;
+        RefreshPose();
+    }
+
+    protected override void LateUpdate()
+    {
+        base.LateUpdate();
+        if (IsAlive) RefreshPose();
+    }
+
+    private void RefreshPose()
+    {
+        if (body == null || aura == null) return;
+        float elapsed = Time.unscaledTime - poseStart;
+        if (pose == CastPose.Release && elapsed >= .42f)
+        {
+            SetPose(CastPose.Idle);
+            return;
+        }
+
+        bool idle = pose == CastPose.Idle;
+        bool casting = pose == CastPose.Charge || pose == CastPose.Imminent;
+        bool stagger = pose == CastPose.Stagger;
+        bool reduced = CombatPresentationSettings.Density == 0;
+        if (poses != null)
+        {
+            int frame = idle ? (reduced ? 0 : (int)(elapsed * 3f) % 4)
+                : Mathf.Min(3, (int)(elapsed * (casting ? 9f : 12f)));
+            body.sprite = poses[4 * (int)pose + frame];
+        }
+
+        var frames = stagger ? staggerFrames : circleFrames;
+        aura.enabled = (stagger || casting) && frames != null;
+        if (!aura.enabled) return;
+        bool imminent = pose == CastPose.Imminent;
+        int sample = (int)(elapsed * (imminent ? 16f : 10f)) % frames.Length;
+        aura.sprite = frames[reduced ? 0 : sample];
+        aura.sortingOrder = body.sortingOrder + (stagger ? 2 : -2);
+        aura.transform.localScale = Vector3.one * (stagger ? .88f : imminent ? 1.08f : .94f);
+        float opacity = pose == CastPose.Charge ? .83f : 1f;
+        aura.color = new Color(1f, 1f, 1f, reduced ? opacity * .7f : opacity);
+    }
 
     public override void ExecuteTurn(PlayerUnit player)
     {
@@ -55,6 +121,7 @@ public class ArchmageUnit : EnemyUnit
         if (isStaggered)
         {
             isStaggered = false;
+            SetPose(CastPose.Idle);
             GetComponent<StatusEffectHandler>()?.SetStaggerMarker(false);
             AudioManager.Instance?.PlaySFX("SFX_Archmage_Stagger");
             EffectManager.Instance?.PlayBossStagger(transform.position);
@@ -73,7 +140,7 @@ public class ArchmageUnit : EnemyUnit
             if (chargeTurnsLeft == 1)
             {
                 AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveImminent");
-                PlayAttackPose(player.transform.position, false);
+                SetPose(CastPose.Imminent);
                 EffectManager.Instance?.PlayBossImminent(transform.position);
             }
             return;
@@ -92,7 +159,7 @@ public class ArchmageUnit : EnemyUnit
         SpawnMoths();
         ComputeAndShowDangerZone();
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveStart");
-        PlayAttackPose(player.transform.position, false);
+        SetPose(CastPose.Charge);
         EffectManager.Instance?.PlayBossCharge(transform.position);
     }
 
@@ -110,7 +177,7 @@ public class ArchmageUnit : EnemyUnit
         GameUI.Instance?.ShowNotify($"💥 {name} 인형화 파동 발동!", 1.5f);
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveUnleash");
         AccentAttackOutline(true);
-        PlayAttackPose(player.transform.position, true);
+        SetPose(CastPose.Release);
         EffectManager.Instance?.PlayBossBoardWave(
             transform.position, exposedVisuals, shelteredVisuals);
 
@@ -154,7 +221,8 @@ public class ArchmageUnit : EnemyUnit
         if (staggerDamageAccum < staggerThreshold) return;
 
         isCharging         = false;
-        isStaggered        = true;
+        isStaggered = true;
+        SetPose(CastPose.Stagger);
         GetComponent<StatusEffectHandler>()?.SetStaggerMarker(true);
         staggerDamageAccum = 0;
         ClearDangerZone();
@@ -177,7 +245,10 @@ public class ArchmageUnit : EnemyUnit
         for (int i = 0; i < toSpawn; i++)
         {
             Vector2Int? pos = FindEmptySpawnTile();
-            if (pos != null) EnemySpawnManager.Instance.SpawnEnemy(MothIndex, pos.Value);
+            if (pos == null) continue;
+            var moth = EnemySpawnManager.Instance.SpawnEnemy(MothIndex, pos.Value);
+            if (moth is StarMothUnit)
+                EffectManager.Instance?.PlayMothSummon(BoardManager.Instance.GridToWorld(pos.Value));
         }
     }
 
@@ -276,6 +347,7 @@ public class ArchmageUnit : EnemyUnit
 
     protected override void OnDeath()
     {
+        if (aura != null) aura.enabled = false;
         ClearDangerZone();
         GameUI.Instance?.HideBossCountdown();
         base.OnDeath();

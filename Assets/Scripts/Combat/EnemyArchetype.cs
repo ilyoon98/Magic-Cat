@@ -104,10 +104,12 @@ internal sealed class EnemyArchetype
             defeat: ("Effects/EclipseClawVanish", 12)),
         [9] = Make<StarMothUnit>(EnemyAttackVisual.StarMothPrism, new Color(0.54f, 1f, 0.91f),
             new AttackMotion(0.34f, 0.06f, 7f, 0.25f, 0.17f),
-            move: (0.11f, 0.17f, false), spawn: (0.72f, 0.34f, 0.34f, 10f, 0f)),
+            move: (0.11f, 0.17f, false), spawn: (0.72f, 0.34f, 0.34f, 10f, 0f),
+            artworkFacesLeft: true, poseSet: "Effects/StarlightMoth"),
         [10] = Make<DoppelgangerUnit>(EnemyAttackVisual.DoppelgangerBeam, new Color(0.71f, 0.44f, 1f),
             new AttackMotion(-0.12f, 0.24f, 18f, 0.29f, 0.24f),
-            spawn: (0.34f, 0.36f, -0.08f, 0f, 0.24f)),
+            spawn: (0.34f, 0.36f, -0.08f, 0f, 0.24f),
+            artworkFacesLeft: true, poseSet: "Effects/StarlightMirror"),
         [11] = Make<ArchmageUnit>(EnemyAttackVisual.ArchmageRitual, new Color(0.82f, 0.49f, 1f),
             new AttackMotion(0.17f, 0.24f, 14f, 0.40f, 0.32f),
             spawn: (0.62f, 0.48f, 0.12f, 14f, 0f)),
@@ -122,7 +124,8 @@ internal sealed class EnemyArchetype
             artworkFacesLeft: true,
             defeat: ("Units/Stage1/BriarHound_Stage1_LeafDissolve", 16)),
         [14] = Make<EnemyUnit>(EnemyAttackVisual.OwlPulse, new Color(0.53f, 0.87f, 1f),
-            new AttackMotion(0.30f, 0.12f, 5f, 0.29f, 0.20f)),
+            new AttackMotion(0.30f, 0.12f, 5f, 0.29f, 0.20f),
+            artworkFacesLeft: true, poseSet: "Effects/StarlightOwl"),
     };
 
     internal readonly Func<GameObject, EnemyUnit> Create;
@@ -131,19 +134,21 @@ internal sealed class EnemyArchetype
     internal readonly Color Accent;
     internal readonly (string Attack, string Reaction, string Impact) Sprites;
     internal readonly bool ArtworkFacesLeft;
+    internal readonly string PoseSet;
     internal readonly (string Path, int Frames) Defeat;
 
     private EnemyArchetype(Func<GameObject, EnemyUnit> create, EnemyAttackVisual visual,
         UnitMotionProfile motion, Color accent, (string Attack, string Reaction, string Impact) sprites = default,
-        bool artworkFacesLeft = false, (string Path, int Frames) defeat = default)
+        bool artworkFacesLeft = false, (string Path, int Frames) defeat = default, string poseSet = null)
     {
         Create = create;
         Visual = visual;
         Motion = motion;
         Accent = accent;
-        Sprites = sprites;
+        PoseSet = poseSet;
+        Sprites = poseSet == null ? sprites : (poseSet + "Cast", poseSet + "Hurt", sprites.Impact);
         ArtworkFacesLeft = artworkFacesLeft;
-        Defeat = defeat;
+        Defeat = poseSet == null ? defeat : (poseSet + "Vanish", 16);
     }
 
     internal static EnemyArchetype Find(int index) => ByIndex.TryGetValue(index, out var archetype) ? archetype : Default;
@@ -155,6 +160,6 @@ internal sealed class EnemyArchetype
         (float Time, float Arc, bool EffectOnLanding)? move = null,
         (float Scale, float Time, float Lift, float Tilt, float Wobble)? spawn = null,
         (string Attack, string Reaction, string Impact) sprites = default, bool artworkFacesLeft = false,
-        (string Path, int Frames) defeat = default) where T : EnemyUnit =>
-        new(Use<T>, visual, new UnitMotionProfile(attack, move, spawn), accent, sprites, artworkFacesLeft, defeat);
+        (string Path, int Frames) defeat = default, string poseSet = null) where T : EnemyUnit =>
+        new(Use<T>, visual, new UnitMotionProfile(attack, move, spawn), accent, sprites, artworkFacesLeft, defeat, poseSet);
 }

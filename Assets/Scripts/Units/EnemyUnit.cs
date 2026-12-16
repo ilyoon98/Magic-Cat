@@ -18,7 +18,10 @@ public sealed class CombatIntentIndicator : MonoBehaviour
     {
         var root = new GameObject("AttackIntentIndicator");
         root.transform.SetParent(parent, false);
-        root.transform.localPosition = new Vector3(-0.31f, 0.23f, 0f);
+        // Keep the instant-kill warning clear of the raised staff on the left.
+        root.transform.localPosition = instantKill
+            ? new Vector3(0.39f, 0.33f, 0f)
+            : new Vector3(-0.31f, 0.23f, 0f);
 
         var ringObject = new GameObject("WarningRing");
         ringObject.transform.SetParent(root.transform, false);
@@ -110,6 +113,10 @@ public class EnemyUnit : Unit
     private Sprite[] attackFrames;
     private Sprite[] reactionFrames;
     private Sprite[] defeatFrames;
+    private Sprite[] idleFrames, readyFrames;
+    private SpriteRenderer poseRenderer;
+    private float intentStartedAt, idlePhase;
+    protected virtual bool CanShowAmbientPose => true;
 
     private protected override UnitMotionProfile MotionProfile => archetype.Motion;
     private protected override bool HasPendingAttackImpact => EnemyAttackQueue.HasPendingFor(this);
@@ -139,15 +146,39 @@ public class EnemyUnit : Unit
         archetype = definition;
         if (BoardArtworkFacesLeft && TryGetComponent<SpriteRenderer>(out var renderer))
             renderer.flipX = ShouldFlipBoardSprite(_facingDir < 0);
-        attackFrames = UnitSpriteCache.LoadBoardFrames(definition.Sprites.Attack, 3);
+        // Extra pixels around posed wings and the spellbook are transparent padding.
+        int ppu = definition.PoseSet != null ? 64 : 0;
+        if (definition.PoseSet != null)
+        {
+            poseRenderer = GetComponent<SpriteRenderer>();
+            idleFrames = UnitSpriteCache.LoadBoardFrames(definition.PoseSet + "Idle", 12, ppu);
+            readyFrames = UnitSpriteCache.LoadBoardFrames(definition.PoseSet + "Ready", 12, ppu);
+        }
+        attackFrames = UnitSpriteCache.LoadBoardFrames(definition.Sprites.Attack, 3, ppu);
         reactionFrames = UnitSpriteCache.LoadBoardFrames(definition.Sprites.Reaction,
-            definition.Defeat.Path == null ? 2 : 1);
+            definition.Defeat.Path == null ? 2 : 1, ppu);
         defeatFrames = UnitSpriteCache.LoadBoardFrames(definition.Defeat.Path, definition.Defeat.Frames,
             pixelsPerUnit: 64);
         presentationEffects = effects;
         outline = GetComponent<EnemyOutline>() ?? gameObject.AddComponent<EnemyOutline>();
         outline.Initialize(data.IsBoss, definition.Accent);
         hitMotion = GetComponent<EnemyHitMotion>() ?? gameObject.AddComponent<EnemyHitMotion>();
+    }
+
+    // Leave the three attack keys to the damage queue. EnemyHitMotion draws its own overlay.
+    private void Update()
+    {
+        if (poseRenderer == null || !IsAlive || IsPlayingAttackPose || !CanShowAmbientPose) return;
+        if (HasAttackIntent && readyFrames != null)
+        {
+            int index = Mathf.Clamp((int)((Time.time - intentStartedAt) * 20f), 0, readyFrames.Length - 1);
+            poseRenderer.sprite = readyFrames[index];
+        }
+        else if (idleFrames != null)
+        {
+            idlePhase = (idlePhase + Time.deltaTime * (IsInBoardMotion ? 18f : 10f)) % idleFrames.Length;
+            poseRenderer.sprite = idleFrames[(int)idlePhase];
+        }
     }
 
     protected override void OnSpawnPresented(Vector3 position) =>
@@ -365,6 +396,7 @@ public class EnemyUnit : Unit
     protected void ShowAttackIntent(bool boss = false, bool instantKill = false, int damageOverride = -1)
     {
         if (attackIntentIndicator != null) return;
+        intentStartedAt = Time.time;
         int projectedDamage = damageOverride > 0 ? damageOverride : attackDamage;
         attackIntentIndicator = CombatIntentIndicator.Create(
             transform, boss || IsBoss, projectedDamage, instantKill);

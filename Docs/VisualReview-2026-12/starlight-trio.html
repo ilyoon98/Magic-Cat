@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>별빛 성채 · A+C 적용 영상과 시안 비교</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e9ecff;background:#090d1c;font:16px/1.45 "Malgun Gothic",sans-serif}
+main{max-width:min(1280px,calc((100vh - 208px)*16/9));min-width:min(720px,100%);margin:auto;padding:16px}
+header,nav,.seek,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:19px;margin:0 auto 0 0;color:#fff0cd}
+button,select{font:inherit;font-size:14px;font-weight:600;background:#19213c;color:#d7dffa;border:1px solid #394361;padding:8px 14px;border-radius:5px;cursor:pointer}
+button:hover,select:hover{border-color:#e2bc80}button[aria-pressed=true]{color:#241934;background:#f6d598;border-color:#f6d598}
+section{position:relative;aspect-ratio:16/9;margin:14px 0;background:#10172a}
+video{position:absolute;width:100%;height:100%;display:block}video[hidden]{display:none}
+.seek{margin:6px 0 12px}input{flex:1;min-width:80px;accent-color:#ffda98;cursor:pointer}output{font-size:13px;font-variant-numeric:tabular-nums}
+nav button{flex:1;white-space:nowrap}footer{margin-top:14px;color:#b3bbd2;font-size:13px}a{color:#9fdef5}
+@media(max-width:640px){main{padding:10px}h1{width:100%;font-size:16px}button,select{padding:6px 9px;font-size:12px}output{font-size:11px}}
+#note{font-size:14px;color:#ffe1a3}details{margin:15px 0;background:#121932;border:1px solid #2a3856;padding:10px 14px;border-radius:6px}summary{cursor:pointer;color:#a5f4e3;font-size:14px}details img{display:block;width:min(100%,896px);margin:auto}
+@media(max-width:640px){header button{font-size:12px;flex:auto;padding:6px 5px}.seek input{min-width:55px}#note{font-size:13px}}
+</style>
+<main><nav aria-label="Unity 적용 영상" style="margin-bottom:14px;color:#ffda98;font-size:14px"><strong>Unity 적용 완료</strong>　<a href="starlight-AC-unity.mp4">A+C 전후 비교 ↗</a>　<a href="archmage-summon-unity.png">대마법사와 별나방 ↗</a></nav><header><h1>별빛 성채 · 일반 몬스터 3종</h1>
+<button id="a" aria-pressed="false">A　동작 강조</button><button id="b" aria-pressed="false">B　잔광 강조</button>
+<button id="c" aria-pressed="true">C　전투 자세</button><button id="board" aria-pressed="false">적용 전과 C 비교</button></header>
+<section id="screen">
+<video muted playsinline preload="auto" src="starlight-trio-A.mp4" hidden></video>
+<video muted playsinline preload="auto" src="starlight-trio-B.mp4" hidden></video>
+<video muted playsinline preload="auto" src="starlight-trio-C.mp4" poster="starlight-trio-C.png"></video>
+<video muted playsinline preload="auto" src="starlight-trio-board.mp4" hidden></video>
+</section>
+<div class="seek"><button id="toggle">재생</button><button id="back" title="이전 프레임">−1f</button><button id="next" title="다음 프레임">+1f</button><button id="contact">명중</button><input id="seek" type="range" aria-label="프레임" min="0" max="239" value="0">
+<output id="read">0.00 / 8초</output><select id="rate" aria-label="재생 속도"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select></div>
+<nav id="cuts" aria-label="동작 선택"></nav>
+<footer id="note"></footer>
+<footer>동작을 고르면 해당 구간을 반복합니다. 스페이스로 재생·정지, 좌우 방향키로 한 프레임씩 이동합니다.</footer>
+<footer>연출 비교용 무음 시안 · 실제 전투 시간과 다릅니다.　<a href="starlight-trio-C.mp4">C 영상</a>　<a href="starlight-trio-board.mp4">전투판 비교</a>　<a href="monster-motion/index.html">1·2스테이지 모션</a></footer>
+<details><summary>별나방 · 일반 등장과 대마법사가 소환한 경우 비교</summary><img src="starlight-trio-summon.gif" alt="일반 별나방과 대마법사가 소환한 별나방 비교"></details></main>
+<script>
+const $=id=>document.getElementById(id),clips=[...document.querySelectorAll('video')],variants=[$('a'),$('b'),$('c'),$('board')];
+const starts=[0,0,30,60,90,126,156,192,240],names=['전체','등장','대기','접근','공격 예고','공격','피격','소멸'];
+let media=clips[2],part=0;
+const notes=['A · 동작을 중심으로 구성한 첫 시안입니다.','B · 소환과 공격의 잔광을 강조한 첫 시안입니다.','C · 별나방의 근접 급습, 피격 후에도 유지되는 복제, 작은 시계로 예고하는 직선 공격을 비교해 보세요.','왼쪽은 A+C 적용 전 Unity 녹화, 오른쪽은 같은 칸 크기에 맞춘 C안 합성입니다. 시안에 맞춰 녹화 속도를 구간별로 조정했습니다.'];
+$('note').textContent=notes[2];
+$('contact').onclick=()=>{media.pause();part=0;pressed();setFrame(132)};
+function pressed(){[...$('cuts').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===part))}
+function setFrame(n){media.currentTime=(Math.min(239,Math.max(0,n))+.12)/30}
+function play(){media.playbackRate=+$('rate').value;media.play().catch(()=>{})}
+function toggle(){if(media.paused)play();else media.pause()}
+function frame(){return Math.min(239,Math.floor(media.currentTime*30+.001))}
+function step(n){media.pause();let k=frame()+n;if(part&&(k<starts[part]||k>=starts[part+1])){part=0;pressed()}setFrame(k)}
+names.forEach((name,i)=>{let el=document.createElement('button');el.textContent=name;el.onclick=()=>{part=i;pressed();setFrame(starts[i]);play()};$('cuts').append(el)});pressed();
+variants.forEach((el,i)=>el.onclick=()=>{
+ if(media===clips[i])return;
+ const n=frame(),run=!media.paused;
+ media.pause();media.hidden=true;media=clips[i];media.hidden=false;$('note').textContent=notes[i];setFrame(n);
+ variants.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));if(run)play();
+});
+$('rate').onchange=()=>media.playbackRate=+$('rate').value;
+$('toggle').onclick=$('screen').onclick=toggle;$('next').onclick=()=>step(1);$('back').onclick=()=>step(-1);
+$('seek').oninput=e=>{media.pause();part=0;pressed();setFrame(+e.target.value)};
+document.onkeydown=e=>{if(e.target.matches('select,input,summary'))return;if(['Space','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();if(e.code==='Space')toggle();else step(e.code==='ArrowLeft'?-1:1)}};
+clips.forEach(v=>v.onended=()=>{if(v===media){setFrame(starts[part]);play()}});
+function ui(){
+ const n=frame();
+ if(!media.paused&&!media.seeking&&part&&n>=starts[part+1])setFrame(starts[part]);
+ $('seek').value=n;$('read').textContent=(n/30).toFixed(2)+' / 8초';$('toggle').textContent=media.paused?'재생':'정지';requestAnimationFrame(ui);
+}
+ui();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play();
+</script></html>

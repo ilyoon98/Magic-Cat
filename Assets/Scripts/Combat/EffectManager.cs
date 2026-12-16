@@ -171,8 +171,11 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         _ => new Color(1f, 0.40f, 0.44f)
     };
     public void PlayPlayerDefeat(Vector3 pos) => Spawn(null, pos, FallbackFxStyle.PlayerDefeat);
-    public void PlayPlayerTransformation(Vector3 pos) =>
-        Spawn(palette?.transformation, pos, FallbackFxStyle.PlayerDefeat);
+    public void PlayPlayerTransformation(Vector3 pos)
+    {
+        // Same unscaled clock as the player-to-doll swap, including hit stop.
+        PlayBoardClip("Effects/ArchmageThreads", pos, 1.12f, order: 12, unscaled: true);
+    }
     public void PlayBlood(Vector3 pos)      => Spawn(palette?.hit, pos, FallbackFxStyle.Blood, 1.52f, 1.85f);
 
     private EnemyImpact? pendingSound;
@@ -376,21 +379,26 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
             StartCoroutine(AnimateAttackStreak(source, source + new Vector3(side * 0.28f, 0.61f, 0f),
                 color, false, .24f, .62f));
     }
-    public void PlayBossCharge(Vector3 pos)    => Spawn(palette?.ritual, pos, FallbackFxStyle.BossCharge, 1.6f);
-    public void PlayBossImminent(Vector3 pos)  => Spawn(palette?.ritual, pos, FallbackFxStyle.BossImminent, 2.1f);
+    // The persistent constellation is attached to the caster so it clears on interruption.
+    public void PlayBossCharge(Vector3 pos) => PlayImpactFeedback(FallbackFxStyle.BossCharge);
+    public void PlayBossImminent(Vector3 pos) => PlayImpactFeedback(FallbackFxStyle.BossImminent);
     public void PlayBossCancel(Vector3 pos)
     {
-        Spawn(null, pos, FallbackFxStyle.BossCancel);
-        StartCoroutine(AnimateBossCancel(pos));
+        PlayImpactFeedback(FallbackFxStyle.BossCancel);
+        PlayBoardClip("Effects/ArchmageBreak", pos, .44f, unscaled: true);
     }
-    public void PlayBossWave(Vector3 pos)      => Spawn(palette?.ritual, pos, FallbackFxStyle.BossWave, 2.0f);
+    public void PlayBossWave(Vector3 pos)
+    {
+        PlayImpactFeedback(FallbackFxStyle.BossWave);
+        PlayBoardClip("Effects/ArchmageRelease", pos, .45f, order: 3, unscaled: true);
+    }
     public void PlayBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
         List<Vector3> shelteredTiles)
     {
         PlayBossWave(origin);
         StartCoroutine(AnimateBossBoardWave(origin, exposedTiles, shelteredTiles));
     }
-    public void PlayBossStagger(Vector3 pos)   => Spawn(null, pos, FallbackFxStyle.BossStagger);
+    public void PlayBossStagger(Vector3 pos) => PlayImpactFeedback(FallbackFxStyle.BossStagger);
     public void PlayDoppelgangerTransform(Vector3 pos) =>
         Spawn(null, pos, FallbackFxStyle.DoppelgangerTransform);
 
@@ -477,7 +485,7 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 break;
             }
             case EnemyAttackVisual.StarMothPrism:
-                StartCoroutine(AnimatePrismBeam(from, to));
+                PlayStarlightStrike("Effects/StarlightMothStrike", from, to);
                 break;
             case EnemyAttackVisual.MartenArc:
                 StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.07f, 0.12f),
@@ -486,15 +494,10 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                     new Color(1f, 0.66f, 0.36f, 0.84f), false, 0.046f));
                 break;
             case EnemyAttackVisual.OwlPulse:
-                StartCoroutine(AnimateAttackStreak(from, to, GetImpactColor("ChronoOwl"), false));
-                StartCoroutine(AnimateImpactAccent(from, GetImpactColor("ChronoOwl"), 1.04f, false, collapse: true));
+                PlayStarlightStrike("Effects/StarlightOwlStrike", from, to);
                 break;
             case EnemyAttackVisual.DoppelgangerBeam:
-                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(-0.035f, 0f),
-                    new Color(0.74f, 0.24f, 1f, 0.92f), true, 0f));
-                StartCoroutine(AnimateOffsetStreak(from, to, new Vector2(0.035f, 0f),
-                    new Color(0.30f, 0.86f, 1f, 0.78f), false, 0.045f));
-                StartCoroutine(AnimateImpactAccent(to, new Color(0.70f, 0.28f, 1f), 0.94f, false));
+                PlayStarlightStrike("Effects/StarlightMirrorStrike", from, to);
                 break;
             case EnemyAttackVisual.GolemQuake:
                 StartCoroutine(AnimateGroundQuake(from, to));
@@ -518,6 +521,22 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         }
     }
 
+    // Authored from right to left over exactly 48 px. Rotate the whole trace for vertical shots.
+    private void PlayStarlightStrike(string path, Vector3 from, Vector3 to)
+    {
+        // Keep the start of the stroke in front of the face, including on short vertical shots.
+        from = Vector3.MoveTowards(from, to, .21f);
+        Vector3 delta = from - to;
+        PlayBoardClip(path, (from + to) * .5f, .21f,
+            angle: Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, span: delta.magnitude);
+    }
+
+    internal void PlayMirrorReveal(Vector3 pos) =>
+        PlayBoardClip("Effects/StarlightGate", pos, .36f, order: 4);
+
+    internal void PlayMothSummon(Vector3 pos) =>
+        PlayBoardClip("Effects/StarlightSummon", pos, .60f, order: 4);
+
     public void PlayEnemySpawnVisual(EnemyAttackVisual visual, Vector3 pos)
     {
         switch (visual)
@@ -526,12 +545,10 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 TryPlayEnemyPixelHit(EnemyArchetype.SlimeSplashFrames, pos + Vector3.down * 0.32f, false);
                 break;
             case EnemyAttackVisual.StarMothPrism:
-                SpawnFallback(pos, FallbackFxStyle.SkillQ);
-                StartCoroutine(AnimateImpactAccent(pos, new Color(0.38f, 1f, 0.88f), 0.96f, false));
+                StartCoroutine(AnimateImpactAccent(pos, new Color(0.38f, 1f, 0.88f), 0.64f, false));
                 break;
             case EnemyAttackVisual.DoppelgangerBeam:
-                SpawnFallback(pos, FallbackFxStyle.DoppelgangerTransform);
-                StartCoroutine(AnimateImpactAccent(pos, new Color(0.72f, 0.28f, 1f), 1.02f, false));
+                PlayBoardClip("Effects/StarlightGate", pos, .42f, order: 4);
                 break;
             case EnemyAttackVisual.GolemQuake:
                 SpawnFallback(pos, FallbackFxStyle.Earth);
@@ -571,9 +588,8 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                 StartCoroutine(AnimatePrismBeam(from, to));
                 break;
             case EnemyAttackVisual.DoppelgangerBeam:
-                SpawnFallback(from, FallbackFxStyle.DoppelgangerTransform);
-                SpawnFallback(to, FallbackFxStyle.DoppelgangerTransform);
-                StartCoroutine(AnimateImpactAccent(to, new Color(0.70f, 0.30f, 1f), 0.86f, false));
+                PlayBoardClip("Effects/StarlightGate", from, .30f, order: 4);
+                PlayBoardClip("Effects/StarlightGate", to, .42f, order: 4);
                 break;
             case EnemyAttackVisual.GolemQuake:
                 StartCoroutine(AnimateImpactAccent(to, new Color(0.72f, 0.48f, 0.20f), 0.88f, false));
@@ -781,14 +797,6 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         StartCoroutine(AnimateAttackStreak(from, to, new Color(0.42f, 0.22f, 0.08f, 0.78f), true));
     }
 
-    private IEnumerator AnimateBossCancel(Vector3 pos)
-    {
-        StartCoroutine(AnimateImpactAccent(pos, new Color(0.78f, 0.39f, 1f, 0.88f),
-            1.55f, false, collapse: true));
-        yield return new WaitForSecondsRealtime(0.075f);
-        StartCoroutine(AnimateImpactAccent(pos, new Color(0.48f, 1f, 0.90f), 1.22f, true));
-    }
-
     private IEnumerator AnimateBossBoardWave(Vector3 origin, List<Vector3> exposedTiles,
         List<Vector3> shelteredTiles)
     {
@@ -809,9 +817,7 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
                     StartCoroutine(AnimateImpactAccent(cell.position, new Color(0.38f, 0.96f, 1f), 0.78f, false));
                 else
                 {
-                    Vector3 direction = (cell.position - origin).normalized;
-                    StartCoroutine(AnimateAttackStreak(cell.position - direction * 0.44f, cell.position + direction * 0.44f,
-                        new Color(0.81f, 0.39f, 1f, 0.95f), true, 0.29f, 0.43f));
+                    PlayBoardClip("Effects/ArchmageWave", cell.position, .32f, order: 3, unscaled: true);
                 }
             }
             yield return null;

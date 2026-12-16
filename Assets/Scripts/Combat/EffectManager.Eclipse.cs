@@ -57,18 +57,23 @@ public partial class EffectManager
 
     // 96×96, 48 px/칸. 기존 풀에 귀속시켜 맵을 나가면 대기 중이거나 재생 중인 효과도 같이 정리한다.
     private void PlayBoardClip(string path, Vector3 pos, float duration, int order = 8,
-        float scale = 1f, float angle = 0f, float span = 0f, float delay = 0f, FloorObject anchor = null)
+        float scale = 1f, float angle = 0f, float span = 0f, float delay = 0f, FloorObject anchor = null,
+        bool unscaled = false)
     {
         Sprite[] frames = UnitSpriteCache.LoadBoardFrames(path, 16, 48);
         if (frames == null || !isActiveAndEnabled) return;
-        StartCoroutine(AnimateBoardClip(frames, pos, duration, order, scale, angle, span, delay, anchor));
+        StartCoroutine(AnimateBoardClip(frames, pos, duration, order, scale, angle, span, delay, anchor, unscaled));
     }
 
     private IEnumerator AnimateBoardClip(Sprite[] frames, Vector3 pos, float duration, int order,
-        float scale, float angle, float span, float delay, FloorObject anchor)
+        float scale, float angle, float span, float delay, FloorObject anchor, bool unscaled)
     {
         bool bound = anchor != null;
-        if (delay > 0f) yield return new WaitForSeconds(delay);
+        if (delay > 0f)
+        {
+            if (unscaled) yield return new WaitForSecondsRealtime(delay);
+            else yield return new WaitForSeconds(delay);
+        }
         if (bound && (anchor == null || !anchor.isActiveAndEnabled)) yield break;
         bool reduced = CombatPresentationSettings.Density == 0;
         if (reduced) scale *= .86f;
@@ -82,7 +87,7 @@ public partial class EffectManager
         {
             mark.sprite = frames[Mathf.Min(frames.Length - 1, (int)(elapsed / duration * frames.Length))];
             yield return null;
-            elapsed += Time.deltaTime;
+            elapsed += unscaled ? Time.unscaledDeltaTime : Time.deltaTime;
         }
         ReleasePooledObject(mark.gameObject, attackStreakPool, MaxSpritePoolSize);
     }

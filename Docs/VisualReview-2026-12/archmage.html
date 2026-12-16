@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>별빛 성채 · 대마법사 전투 시안</title>
+<style>
+:root{color-scheme:dark;--bg:#090c19;--panel:#131a2f;--ink:#f4f5ff;--dim:#acb7d0;--gold:#ffdc96;--line:#303954}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic",sans-serif}
+main{width:min(1320px,max(840px,calc((100dvh - 235px)*16/9)),96%);margin:14px auto 32px}
+header,.groups,nav,.row,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{margin-bottom:12px}strong{font-size:12px;letter-spacing:1.8px;color:var(--gold);margin-right:6px}
+h1{font-size:21px;margin:0 auto 0 0}a{color:#b2d6ff;text-underline-offset:4px}header a{font-size:13px}
+button,select{font:inherit;font-weight:bold;color:var(--ink);cursor:pointer;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:7px 14px}
+button:hover,select:hover{border-color:var(--gold)}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #87d7ff;outline-offset:3px}
+button[aria-pressed=true],#play{background:var(--gold);color:#18152a;border-color:var(--gold)}
+#route button[aria-pressed=true]{background:#b4e7fd;border-color:#b4e7fd}
+#route{margin-left:auto}nav span{color:var(--dim);font-size:13px;margin-right:4px}
+section{position:relative;aspect-ratio:16/9;margin:12px 0 8px;border:1px solid #26304c;background:#0a1020;cursor:pointer;overflow:hidden;border-radius:8px}
+video{position:absolute;inset:0;width:100%;height:100%;display:block}video[hidden]{display:none}
+input{accent-color:var(--gold);flex:1;min-width:80px;cursor:pointer}output{font-size:13px;font-variant-numeric:tabular-nums;color:var(--dim);min-width:72px}
+#play{min-width:86px}#cuts{margin:10px 0;gap:5px}#cuts button{flex:auto;padding:5px 9px;white-space:nowrap}
+#cuts button[aria-pressed=true]{background:#273651;border-color:#677aa6;color:#fdf3d7}
+#comment{color:#ffdfac;font-size:14px;min-height:23px;margin:8px 0}
+footer{color:var(--dim);padding:10px 0;border-top:1px solid var(--line);font-size:13px}
+details{font-size:13px;color:#c4cde0}summary{cursor:pointer;color:#b2d6ff}details p{margin:9px 0}#original{margin-left:auto}
+@media(max-width:900px){main{margin-top:10px}#route{margin-left:0}nav span{display:none}.groups{justify-content:space-between}button,select{padding:6px 9px;font-size:13px}}
+@media(max-width:670px){main{width:96%}header{gap:4px}h1{font-size:18px}header a{display:none}nav{gap:5px;width:100%}nav button{flex:1}button,select{font-size:12px;padding:6px 8px}.row{gap:4px}#play{min-width:64px}input{order:10;width:100%;flex-basis:100%}output{margin-right:auto;min-width:52px}#comment{font-size:13px}}
+</style>
+<main>
+<header><strong>MAGIC CATS</strong><h1>3-3　대마법사 전투 시안</h1><a href="archmage-unity.mp4">Unity 적용 영상 · A+B</a></header>
+<div class="groups">
+<nav id="looks" aria-label="연출 선택"><span>연출</span><button data-look="A">A　별자리 마법진</button><button data-look="B">B　인형술사의 실</button></nav>
+<nav id="route" aria-label="결과 선택"><span>결과</span><button data-path="wave">인형화</button><button data-path="hide">기둥 뒤 회피</button><button data-path="break">주문 취소</button></nav>
+</div>
+<section id="screen" aria-label="왼쪽은 보스 확대, 오른쪽은 전투판 합성 시안"></section>
+<div class="row">
+<button id="play">재생</button><button id="prev" aria-label="이전 프레임">−1</button><button id="next" aria-label="다음 프레임">+1</button>
+<input type="range" min="0" max="269" step="1" value="0" id="seek" aria-label="영상 프레임"><output id="time">0.00 / 9초</output>
+<select id="rate" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select>
+</div>
+<nav id="cuts" aria-label="구간 반복"></nav>
+<p id="comment"></p>
+<footer>시안용 무음 영상 · 구간을 선택하면 반복됩니다.　← → 한 프레임 이동　스페이스 재생·정지<a id="original" href="archmage-B-wave.mp4">선택 영상 열기</a></footer>
+<details><summary>배치와 타이밍 기준</summary>
+<p>3-3의 기둥 네 개와 게임의 시야 판정을 사용했습니다. D3 대마법사와 D7 아스터의 위치는 비교를 위해 고정했습니다. 방패 칸은 A1·H1·A2·H2·A8·B8·H8입니다. 안전 칸과 위험 칸의 표시는 충전 중에만 유지됩니다.</p>
+<p>전투 적용본은 A의 충전 마법진과 B의 인형화를 결합했습니다. <a href="archmage-palette.png">47색과 14색 비교</a> · <a href="archmage-charge-unity.png">실제 충전 화면</a></p>
+<p>첫 적 턴에 별나방 두 마리를 소환하면서 충전도 시작합니다. 다음 두 적 턴까지 남은 횟수를 2와 1로 표시하고, 세 번째 적 턴에 인형화 파동을 발동합니다. 회피 시안은 세 칸 순간이동, 취소 시안은 피해 1과 2를 예시로 사용했습니다.</p>
+<p>대마법사의 동작과 주문을 확인하기 위한 합성 시안입니다. 별나방은 소환 위치에서 대기하고, 나머지 몬스터의 턴과 아스터의 추가 행동은 생략했습니다. 실제 대기 시간은 플레이에 따라 달라집니다.</p>
+</details></main>
+<script>
+const $=s=>document.getElementById(s),clips={},looks=[...document.querySelectorAll('[data-look]')],paths=[...document.querySelectorAll('[data-path]')];
+let look='B',route='wave',clip,part=0,times,names;
+for(const l of ['B','A'])for(const r of ['wave','hide','break']){
+ const v=document.createElement('video');v.preload='auto';v.playsInline=true;v.muted=true;v.hidden=true;
+ v.src='archmage-'+l+'-'+r+'.mp4';v.setAttribute('aria-label',l+'안 '+({wave:'인형화',hide:'회피',break:'취소'})[r]);
+ clips[l+r]=v;$('screen').appendChild(v);
+ v.onended=()=>{if(v===clip){seek(times[part]);play()}};
+}
+function frame(){return Math.min(269,Math.floor((clip?.currentTime||0)*30+.001))}
+function seek(n){clip.currentTime=(Math.max(0,Math.min(269,n))+.12)/30}
+function play(){clip.playbackRate=+$('rate').value;clip.play().catch(()=>{})}
+function toggle(){if(clip.paused)play();else clip.pause()}
+function pressed(){[...$('cuts').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===part))}
+function switchClip(l,r){
+ const n=frame(),running=clip&&!clip.paused;
+ if(clip){clip.pause();clip.hidden=true}
+ if(r!==route)part=0;
+ look=l;route=r;clip=clips[l+r];clip.hidden=false;seek(n);
+ looks.forEach(b=>b.setAttribute('aria-pressed',b.dataset.look===l));paths.forEach(b=>b.setAttribute('aria-pressed',b.dataset.path===r));
+ $('original').href=clip.src;
+ times=r==='break'?[0,0,34,96,148,166,232,270]:[0,0,34,96,162,190,270];
+ names=r==='break'?['전체','준비','소환 · 충전','발동 임박','주문 취소','무력화','회복']:['전체','준비','소환 · 충전','발동 임박','파동 발동',r==='hide'?'회피':'인형화'];
+ $('cuts').replaceChildren();
+ names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{part=i;pressed();seek(times[i]);play()};$('cuts').appendChild(b)});pressed();
+ const messages={wave:'D7에서 파동에 맞으면 아스터가 인형으로 바뀝니다.',hide:'아스터가 D7에서 방패 칸 B8로 순간이동합니다.',break:'피해 1과 2가 누적되면 주문이 끊기고 대마법사가 한 턴을 쉽니다.'};
+ $('comment').textContent=(l==='A'?'별자리가 지팡이에 모여 위험 칸으로 퍼집니다.　':'지팡이 위 금빛 가로대에서 인형을 조종하는 실이 내려옵니다.　')+messages[r];
+ if(running)play()
+}
+function still(n){clip.pause();if(part&&(n<times[part]||n>=times[part+1])){part=0;pressed()}seek(n)}
+looks.forEach(b=>b.onclick=()=>switchClip(b.dataset.look,route));paths.forEach(b=>b.onclick=()=>switchClip(look,b.dataset.path));
+$('play').onclick=$('screen').onclick=toggle;$('prev').onclick=()=>still(frame()-1);$('next').onclick=()=>still(frame()+1);
+$('seek').oninput=e=>still(+e.target.value);$('rate').onchange=()=>clip.playbackRate=+$('rate').value;
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select,summary'))return;
+ if(['Space','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();if(e.code==='Space')toggle();else still(frame()+(e.code==='ArrowRight'?1:-1))}
+});
+function refresh(){
+ const n=frame();
+ if(!clip.paused&&!clip.seeking&&part&&n>=times[part+1])seek(times[part]);
+ $('seek').value=n;$('time').value=(n/30).toFixed(2)+' / 9초';$('play').textContent=clip.paused?'재생':'일시정지';
+ requestAnimationFrame(refresh);
+}
+switchClip(look,route);refresh();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+</script></html>

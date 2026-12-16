@@ -28,11 +28,12 @@ public class FloorObject : MonoBehaviour
     public  bool IsActive => cooldownTurns == 0;
     private const int TrapCooldownTurns = 2;
     private const int TrapTriggerFrame = 1;
-    private const int TrapCooldownFrame = 6;
-    private const int TrapRearmFrame = 7;
+    // Cycle layout: idle, variable-length trigger, cooldown, three rearm frames.
+    // The foreground has one extra frame for the last turn of cooldown.
     private const int TrapFrameCount = 10;
+    private const int SealFrameCount = 19;
+    private const int TrapRearmFrames = 3;
     private const int TrapCellPixels = 72;
-    private const int TrapLastTurnOverlayFrame = TrapFrameCount;
     private const float TrapFramesPerSecond = 20f;
     private enum TrapMotion { None, Trigger, Rearm }
     private TrapMotion trapMotion;
@@ -103,6 +104,8 @@ public class FloorObject : MonoBehaviour
         {
             transform.localScale = visualBaseScale;
             if (trapMotion != TrapMotion.None) UpdateTrapFrame();
+            if (trapFrames.Length == SealFrameCount && !IsActive && trapMotion == TrapMotion.None)
+                PositionSealTimer();
             return;
         }
 
@@ -402,13 +405,26 @@ public class FloorObject : MonoBehaviour
         trapMotionStarted = Time.time;
     }
 
+    private void PositionSealTimer()
+    {
+        if (trapOverlay == null) return;
+        // Move the hourglass clear of the HP bar and player marker while the tile is occupied.
+        bool covered = BoardManager.Instance?.GetTile(GridPos)?.IsOccupied == true;
+        Vector3 target = covered ? new Vector3(-0.28f, 0.18f, 0f) : Vector3.zero;
+        if (trapOverlay.transform.localPosition != target)
+            trapOverlay.transform.localPosition = target;
+    }
+
     private void UpdateTrapFrame()
     {
-        int frame = IsActive ? 0 : TrapCooldownFrame;
+        int frameCount = trapFrames.Length;
+        int rearmFrame = frameCount - TrapRearmFrames;
+        int cooldownFrame = rearmFrame - 1;
+        int frame = IsActive ? 0 : cooldownFrame;
         if (trapMotion != TrapMotion.None)
         {
-            int start = trapMotion == TrapMotion.Trigger ? TrapTriggerFrame : TrapRearmFrame;
-            int end = trapMotion == TrapMotion.Trigger ? TrapCooldownFrame : TrapFrameCount;
+            int start = trapMotion == TrapMotion.Trigger ? TrapTriggerFrame : rearmFrame;
+            int end = trapMotion == TrapMotion.Trigger ? cooldownFrame : frameCount;
             int current = start + Mathf.FloorToInt((Time.time - trapMotionStarted) * TrapFramesPerSecond);
             if (current < end) frame = current;
             else trapMotion = TrapMotion.None;
@@ -416,11 +432,12 @@ public class FloorObject : MonoBehaviour
         if (sr.sprite != trapFrames[frame]) sr.sprite = trapFrames[frame];
 
         if (trapOverlay == null) return;
-        int foregroundFrame = frame == TrapCooldownFrame && cooldownTurns == 1 ? TrapLastTurnOverlayFrame : frame;
+        int foregroundFrame = frame == cooldownFrame && cooldownTurns == 1 ? frameCount : frame;
         if (trapOverlay.sprite != trapOverlayFrames[foregroundFrame])
             trapOverlay.sprite = trapOverlayFrames[foregroundFrame];
         trapOverlay.enabled = frame != 0;
-        float opacity = frame >= TrapTriggerFrame && frame < TrapCooldownFrame && !CombatPresentationSettings.FlashEnabled
+        if (frame != cooldownFrame) trapOverlay.transform.localPosition = Vector3.zero;
+        float opacity = frame >= TrapTriggerFrame && frame < cooldownFrame && !CombatPresentationSettings.FlashEnabled
             ? CombatPresentationSettings.FlashScale : 1f;
         trapOverlay.color = new Color(1f, 1f, 1f, opacity);
     }
@@ -428,7 +445,7 @@ public class FloorObject : MonoBehaviour
     private void BuildTrapOverlay(string trapPath)
     {
         if (trapOverlay != null) return;
-        trapOverlayFrames = UnitSpriteCache.LoadBoardFrames(trapPath + "_Foreground", TrapFrameCount + 1,
+        trapOverlayFrames = UnitSpriteCache.LoadBoardFrames(trapPath + "_Foreground", trapFrames.Length + 1,
             pixelsPerUnit: TrapCellPixels);
         if (trapOverlayFrames == null) return;
 
@@ -457,7 +474,14 @@ public class FloorObject : MonoBehaviour
                 // 새 바닥 오브젝트 전용 이미지 우선, 예전 Units 이미지는 호환 폴백으로 유지한다.
                 int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
                 string trapPath = $"FloorObjects/Stage{stage}/Trap_Stage{stage}";
-                trapFrames ??= UnitSpriteCache.LoadBoardFrames(trapPath + "_Cycle", TrapFrameCount);
+                if (stage == 3)
+                {
+                    // Keep the mark at the same board scale, including the extra margin for crystals.
+                    trapPath += "_Seal";
+                    trapFrames ??= UnitSpriteCache.LoadBoardFrames(trapPath + "_Cycle", SealFrameCount, TrapCellPixels);
+                }
+                else
+                    trapFrames ??= UnitSpriteCache.LoadBoardFrames(trapPath + "_Cycle", TrapFrameCount);
                 if (trapFrames != null)
                 {
                     BuildTrapOverlay(trapPath);
