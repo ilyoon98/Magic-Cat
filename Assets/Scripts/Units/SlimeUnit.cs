@@ -57,6 +57,6 @@ public class SlimeUnit : EnemyUnit
         }
 
         if (spawned > 0)
-            GameUI.Instance?.ShowNotify($"💧 {name} 분열!", 1.0f);
+            GameUI.Instance?.ShowNotify($"💧 {CombatHitSource.GetEnemyName(this)} 분열!", 1.0f);
     }
 }

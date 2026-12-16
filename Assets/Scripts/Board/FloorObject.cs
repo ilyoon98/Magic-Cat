@@ -318,7 +318,7 @@ public class FloorObject : MonoBehaviour
         int    finalDmg  = pendingDmg;
         string finalTag  = wallTag;
         bool   willHit   = pendingDmg > 0;
-        string unitName  = unit.name;
+        string unitName  = unit is EnemyUnit foe ? CombatHitSource.GetEnemyName(foe) : unit.name;
 
         EffectManager.Instance?.PlayFloorTrigger(ElementType.Water, unit, doubled, pushDir, cur);
         unit.StartSmoothKnockback(movePath, () =>

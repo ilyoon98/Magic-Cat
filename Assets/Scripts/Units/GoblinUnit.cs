@@ -22,7 +22,7 @@ public class GoblinUnit : EnemyUnit
         {
             ClearWarning();
             willAttackNextTurn = false;
-            GameUI.Instance?.ShowNotify($"⚠ {name} 공격!", 1.0f);
+            GameUI.Instance?.ShowNotify($"⚠ {CombatHitSource.GetEnemyName(this)} 공격!", 1.0f);
 
             if (IsInAttackRange(player))
             {

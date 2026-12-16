@@ -80,7 +80,7 @@ public class CentaurusUnit : EnemyUnit
         RefreshWarning();
         ShowAttackIntent(true);
 
-        GameUI.Instance?.ShowNotify($"⚡ {name} 돌진 예고!", 1.5f);
+        GameUI.Instance?.ShowNotify($"⚡ {CombatHitSource.GetEnemyName(this)} 돌진 예고!", 1.5f);
     }
 
     // ── 짝수 턴: 예고 있으면 돌진, 없으면 이동 ──────────────────────────
@@ -101,7 +101,7 @@ public class CentaurusUnit : EnemyUnit
         var chargePath = new List<Vector2Int>();
         TraceCharge(direction, false, chargePath, out var target, out var water);
 
-        GameUI.Instance?.ShowNotify($"⚡ {name} 돌진!", 1.0f);
+        GameUI.Instance?.ShowNotify($"⚡ {CombatHitSource.GetEnemyName(this)} 돌진!", 1.0f);
 
         Vector3 chargeEnd = chargePath.Count > 0
             ? BoardManager.Instance.GridToWorld(chargePath[chargePath.Count - 1])

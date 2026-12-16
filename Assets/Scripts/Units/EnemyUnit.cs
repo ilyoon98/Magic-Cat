@@ -241,6 +241,7 @@ public class EnemyUnit : Unit
     protected override void OnHpChanged()
     {
         GetComponent<EnemyHPDisplay>()?.UpdateDisplay();
+        if (IsBoss) GameUI.Instance?.RefreshBossHealth(this);
     }
 
     private protected override void OnDamagePresented(EnemyImpact impact)
@@ -342,7 +343,7 @@ public class EnemyUnit : Unit
             bossCharging       = true;
             willAttackNextTurn = false;
             ClearWarning();
-            GameUI.Instance?.ShowNotify($"⚡ {name} 충전 중...", 1.5f);
+            GameUI.Instance?.ShowNotify($"⚡ {CombatHitSource.GetEnemyName(this)} 충전 중...", 1.5f);
 
             AdvanceOneTileToward(player.GridPos);
             return;

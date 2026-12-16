@@ -59,14 +59,14 @@ public class GolemUnit : EnemyUnit
         ClearAoeDanger();
         RefreshWarning();
         ShowAttackIntent(true);
-        GameUI.Instance?.ShowNotify($"💀 {name} 광역 공격 예고!", 1.5f);
+        GameUI.Instance?.ShowNotify($"💀 {CombatHitSource.GetEnemyName(this)} 광역 공격 예고!", 1.5f);
     }
 
     // ── 턴 3: 5×5 공격 + 벽 발사 ─────────────────────────────────────────────
     private void ExecuteAttackTurn(PlayerUnit player)
     {
         ClearAoeDanger();
-        GameUI.Instance?.ShowNotify($"💀 {name} 광역 공격!", 1.2f);
+        GameUI.Instance?.ShowNotify($"💀 {CombatHitSource.GetEnemyName(this)} 광역 공격!", 1.2f);
 
         bool hitsPlayer = IsInAoeRange(player.GridPos);
         Vector3 quakeTarget = hitsPlayer

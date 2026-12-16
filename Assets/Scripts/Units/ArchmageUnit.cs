@@ -125,7 +125,7 @@ public class ArchmageUnit : EnemyUnit
             GetComponent<StatusEffectHandler>()?.SetStaggerMarker(false);
             AudioManager.Instance?.PlaySFX("SFX_Archmage_Stagger");
             EffectManager.Instance?.PlayBossStagger(transform.position);
-            GameUI.Instance?.ShowNotify($"💫 {name} 무력화 상태!", 1.2f);
+            GameUI.Instance?.ShowNotify($"💫 {CombatHitSource.GetEnemyName(this)} 무력화 상태!", 1.2f);
             return;
         }
 
@@ -174,7 +174,7 @@ public class ArchmageUnit : EnemyUnit
         CollectWaveVisualTiles(exposedVisuals, shelteredVisuals);
         ClearDangerZone();
 
-        GameUI.Instance?.ShowNotify($"💥 {name} 인형화 파동 발동!", 1.5f);
+        GameUI.Instance?.ShowNotify($"💥 {CombatHitSource.GetEnemyName(this)} 인형화 파동 발동!", 1.5f);
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveUnleash");
         AccentAttackOutline(true);
         SetPose(CastPose.Release);
@@ -229,7 +229,7 @@ public class ArchmageUnit : EnemyUnit
         GameUI.Instance?.HideBossCountdown();
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveCancel");
         EffectManager.Instance?.PlayBossCancel(transform.position);
-        GameUI.Instance?.ShowNotify($"⚡ {name} 주문 취소! 무력화!", 1.5f);
+        GameUI.Instance?.ShowNotify($"⚡ {CombatHitSource.GetEnemyName(this)} 주문 취소! 무력화!", 1.5f);
     }
 
     // ── 별나방 소환 ──────────────────────────────────────────────────────

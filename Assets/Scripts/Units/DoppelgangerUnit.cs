@@ -61,7 +61,7 @@ public class DoppelgangerUnit : EnemyUnit
             RevealImitation(player);
             ClearWarning();
             willAttackNextTurn = false;
-            GameUI.Instance?.ShowNotify($"⚠ {name} 공격!", 1.0f);
+            GameUI.Instance?.ShowNotify($"⚠ {CombatHitSource.GetEnemyName(this)} 공격!", 1.0f);
 
             if (IsInAttackRange(player))
             {
@@ -87,7 +87,7 @@ public class DoppelgangerUnit : EnemyUnit
             UpdateFacing(GridPos, player.GridPos);
             RevealImitation(player, arrivedByTeleport: true);
             willAttackNextTurn = true;
-            GameUI.Instance?.ShowNotify($"⚡ {name} 순간이동 — 공격 사선 예고!", 1.2f);
+            GameUI.Instance?.ShowNotify($"⚡ {CombatHitSource.GetEnemyName(this)} 순간이동 — 공격 사선 예고!", 1.2f);
             return;
         }
 

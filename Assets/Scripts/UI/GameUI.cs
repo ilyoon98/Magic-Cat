@@ -11,6 +11,9 @@ public class GameUI : MonoBehaviour
 
     private TurnDisplay turnDisplay;
     private BossWarningOverlay bossWarning;
+    private BossHealthBar bossHealth;
+
+    internal void RefreshBossHealth(EnemyUnit boss) => bossHealth?.Refresh(boss);
     private bool WarningActive => bossWarning != null && bossWarning.isActiveAndEnabled;
     internal static bool BlocksBattleInput => ResultScreen.BlocksGameplayInput
         || SpecialSceneController.Instance?.IsTransitioning == true
@@ -145,6 +148,7 @@ public class GameUI : MonoBehaviour
         BattlePixelStyle.Rule(topPanel.rectTransform,97,0);
         turnDisplay = topPanel.gameObject.AddComponent<TurnDisplay>();
         turnDisplay.Build(topPanel.transform,canvasRect);
+        bossHealth = new BossHealthBar(topPanel.transform);
         enemyCount = BattlePixelStyle.Label(topPanel.transform,"Enemies",Vector2.one,new Vector2(-317,-50),
             new Vector2(202,56),"",27,BattlePixelStyle.Muted,TextAnchor.MiddleCenter);
         BuildRemainingActionPanel(layout);
@@ -402,6 +406,8 @@ public class GameUI : MonoBehaviour
         }
         enemyTrackerRows.Clear();
 
+        EnemyUnit boss = null;
+        string bossName = null;
         var summaries = new List<EnemyTrackerSummary>();
         int total = 0;
         List<EnemyUnit> activeEnemies = EnemyManager.Instance != null
@@ -431,10 +437,16 @@ public class GameUI : MonoBehaviour
                 summaries.Add(summary);
             }
 
+            if (enemy.IsBoss)
+            {
+                boss = enemy;
+                bossName = summary.DisplayName;
+            }
             summary.Count++;
             total++;
         }
 
+        bossHealth?.Bind(boss, bossName);
         enemyCount.text = $"남은 적   {total}";
         enemyTrackerTotalText.text = total == 0 ? "정리 완료" : $"{total}마리";
         enemyTrackerTotalText.color = total == 0
