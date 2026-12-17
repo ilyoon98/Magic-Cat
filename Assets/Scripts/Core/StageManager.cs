@@ -172,7 +172,8 @@ public class StageManager : MonoBehaviour
         var floorPositions = CurrentStage == 3 && CurrentMap == 3 &&
                              bossIndex >= 0 && bossIndex < enemyPositions.Count
             ? PickArchmageFloors(floorTypes, playerPos, enemyPositions[bossIndex], walls, occupied, boardSize)
-            : PickFloorPositions(floorTypes, playerPos, occupied, boardSize);
+            : PickFloorPositions(floorTypes, playerPos, occupied, boardSize,
+                CurrentStage == 3 && CurrentMap == 2 ? enemyPositions : null);
         var layout = new MapLayout { PlayerPosition = playerPos, Walls = walls };
         for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPositions.Count); i++)
             layout.Enemies.Add((enemyTypes[i], enemyPositions[i]));
@@ -290,7 +291,8 @@ public class StageManager : MonoBehaviour
     // 맵 전환 시 이전 위치와 체력을 이어받는다. 함정 때문에 퇴로가 하나로
     // 줄어들면 해당 함정만 같은 셔플의 남은 칸으로 옮긴다. 하트는 통행 가능하다.
     private static List<Vector2Int> PickFloorPositions(List<FloorObject.ObjectType> types,
-        Vector2Int playerPos, HashSet<Vector2Int> occupied, int boardSize)
+        Vector2Int playerPos, HashSet<Vector2Int> occupied, int boardSize,
+        List<Vector2Int> openingTargets)
     {
         var candidates = ShuffledFreeCells(occupied, boardSize);
         int count = Mathf.Min(types.Count, candidates.Count);
@@ -313,6 +315,26 @@ public class StageManager : MonoBehaviour
             while (spare < candidates.Count && Adjacent(candidates[spare])) spare++;
             if (spare == candidates.Count) break;
             candidates[i] = candidates[spare++];
+        }
+        // 3-2는 첫 순간이동으로 회복한 뒤 같은 턴에 마나탄을 쏠 수 있는 칸을 우선한다.
+        // 함정과 적 배치, 난수 소비는 유지한다. 이 전장에는 벽이 없다.
+        if (openingTargets != null)
+        {
+            int heart = types.IndexOf(FloorObject.ObjectType.Heart);
+            if (heart >= 0 && heart < count)
+            {
+                bool InReach(Vector2Int cell) =>
+                    Mathf.Abs(cell.x - playerPos.x) + Mathf.Abs(cell.y - playerPos.y) <= Skill_Teleport.DefaultRange;
+                bool CanShoot(Vector2Int cell) =>
+                    openingTargets.Exists(e => e.x == cell.x || e.y == cell.y);
+                if (!InReach(candidates[heart]) || !CanShoot(candidates[heart]))
+                {
+                    int pick = candidates.FindIndex(spare, cell => InReach(cell) && CanShoot(cell));
+                    if (pick < 0 && !InReach(candidates[heart]))
+                        pick = candidates.FindIndex(spare, InReach);
+                    if (pick >= 0) candidates[heart] = candidates[pick];
+                }
+            }
         }
         return candidates.GetRange(0, count);
     }

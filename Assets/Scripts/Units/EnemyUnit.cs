@@ -174,9 +174,11 @@ public class EnemyUnit : Unit
             int index = Mathf.Clamp((int)((Time.time - intentStartedAt) * 20f), 0, readyFrames.Length - 1);
             poseRenderer.sprite = readyFrames[index];
         }
-        else if (idleFrames != null)
+        else if (idleFrames is { Length: > 0 })
         {
             idlePhase = (idlePhase + Time.deltaTime * (IsInBoardMotion ? 18f : 10f)) % idleFrames.Length;
+            // 전장 전환 중에도 재생 위치가 유효한 프레임을 벗어나면 첫 장부터 재개한다.
+            if (!(idlePhase >= 0f && idlePhase < idleFrames.Length)) idlePhase = 0f;
             poseRenderer.sprite = idleFrames[(int)idlePhase];
         }
     }
@@ -218,8 +220,10 @@ public class EnemyUnit : Unit
     // ── 공격 예고 하이라이트 ──────────────────────────────────────────────
     protected readonly List<Vector2Int> warningTiles = new List<Vector2Int>();
 
+    internal bool IsPreparingStrike => !IsBoss && willAttackNextTurn;
+
     internal bool IsPreparingStrikeAt(Vector2Int cell) =>
-        !IsBoss && willAttackNextTurn && warningTiles.Contains(cell);
+        IsPreparingStrike && warningTiles.Contains(cell);
 
     internal void CancelPreparedStrike()
     {

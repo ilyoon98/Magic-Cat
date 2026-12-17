@@ -116,6 +116,14 @@ public sealed class BalancePlay : MonoBehaviour
                 bool Safe(V v) => !items.Any(f=>f.pos==v && f.type==FloorObject.ObjectType.Trap);
                 var exits = directions.Select(d=>p+d).Where(v=>TileAt(v) && !cells.Contains(v)).ToArray();
                 int axes=0,boss=-1;
+                if(verify && s==3 && m==2)
+                {
+                    var heart=items.Single(f=>f.type==FloorObject.ObjectType.Heart).pos;
+                    var openings=Enumerable.Range(0,64).Select(k=>new V(k%8,k/8))
+                        .Where(v=>!cells.Contains(v) && Safe(v) && Dist(p,v)<=Skill_Teleport.DefaultRange);
+                    if(Dist(p,heart)>Skill_Teleport.DefaultRange || (!Shot(heart) && openings.Any(Shot)))
+                        throw new Exception($"Missed 3-2 recovery opening {i}");
+                }
                 if(s==3 && m==3)
                 {
                     V target=enemies.Single(e=>e.id==11).pos;
@@ -331,15 +339,15 @@ public sealed class BalancePlay : MonoBehaviour
         return ("end",p);
     }
 
-    // Optional paired boss entry test. The only setup damage is on map 2.
-    readonly Dictionary<(int stage,int seed),string> entries = new();
+    // Apply setup damage on the preceding map to test carried HP.
+    readonly Dictionary<(int stage,int map,int seed),string> entries = new();
     int entryHp;
     bool healthStudy;
 
-    void PrepareHealth(int hp)
+    void PrepareHealth(int hp, int destinationMap)
     {
-        if (Stage.CurrentMap!=2 || hp<1 || hp>3 || Hero.currentHp!=3 || Hero.maxHp!=3)
-            throw new InvalidOperationException("Expected a fresh second map and HP 1..3");
+        if (Stage.CurrentMap!=destinationMap-1 || hp<1 || hp>3 || Hero.currentHp!=3 || Hero.maxHp!=3)
+            throw new InvalidOperationException("Expected a fresh preceding map and HP 1..3");
         // Keep the next layout independent of random draws made by hit effects.
         var saved=Random.state;
         if(hp<3) Hero.TakeDamage(3-hp);
@@ -349,16 +357,16 @@ public sealed class BalancePlay : MonoBehaviour
 
     void CheckEntry(StreamWriter boards)
     {
-        if(Stage.CurrentStage!=stage || Stage.CurrentMap!=3 || Hero.currentHp!=entryHp ||
-           Hero.maxHp!=3 || Hero.ActionsUsed!=0 || !Enemies.Any(f=>f.IsBoss))
+        if(Stage.CurrentStage!=stage || Stage.CurrentMap!=map || Hero.currentHp!=entryHp ||
+           Hero.maxHp!=3 || Hero.ActionsUsed!=0 || Enemies.Any(f=>f.IsBoss)!=(map==3))
             throw new Exception($"Entry mismatch {stage}/{seed}/{entryHp}");
         string board=Snapshot(false);
-        if(entries.TryGetValue((stage,seed),out var prior) && prior!=board)
+        if(entries.TryGetValue((stage,map,seed),out var prior) && prior!=board)
             throw new Exception($"Board changed {stage}/{seed}/{entryHp}");
         if(prior==null)
         {
-            entries.Add((stage,seed),board);
-            boards.WriteLine($"{stage},{seed},{board.Replace(',',':')}");
+            entries.Add((stage,map,seed),board);
+            boards.WriteLine($"{stage},{seed},{board.Replace(',',':')},{map}");
             boards.Flush();
         }
     }
@@ -371,7 +379,7 @@ public sealed class BalancePlay : MonoBehaviour
         Game.StartGame(stage);
         for(int i=1;i<map;i++)
         {
-            if(healthStudy && i==2) PrepareHealth(entryHp);
+            if(healthStudy && i==map-1) PrepareHealth(entryHp,map);
             Stage.AdvanceMap();
         }
         if(map==3 && Arg("-skipWarning","0")=="1") GameUI.Instance.HideBossWarning();
@@ -442,8 +450,9 @@ public sealed class BalancePlay : MonoBehaviour
             int exits=directions.Count(d=>SafeStep(pos+d));
             if(lastTurn!=turn)
             {
-                if(stage==3 && map==2 && foes.Count(f=>f is DoppelgangerUnit && f.HasAttackIntent)>1)
-                    throw new Exception($"Overlapping copies {id} turn {turn}");
+                if(stage==3 && map==2 &&
+                   foes.Count(f=>(f is DoppelgangerUnit || f.EnemyIndex==14) && f.HasAttackIntent)>1)
+                    throw new Exception($"Overlapping ranged attacks {id} turn {turn}");
                 if(checkGolem && foes.Any(f=>f is GolemUnit && f.HasAttackIntent)){
                     if(TileAt(pos).IsDanger && exits==0)throw new Exception("trapped "+id+" turn "+turn);
                     Debug.Log("[Window] "+id+" "+turn+" "+(TileAt(pos).IsDanger?"danger":"safe")+" "+exits);
@@ -549,7 +558,7 @@ public sealed class BalancePlay : MonoBehaviour
             Random.InitState(11);
             Game.StartGame(s);
             Stage.AdvanceMap();
-            PrepareHealth(hp);
+            PrepareHealth(hp,3);
             Stage.AdvanceMap();
             GameUI.Instance.HideBossWarning();
             yield return null;
@@ -908,13 +917,14 @@ public sealed class BalancePlay : MonoBehaviour
         if(QaProduct=="CatsJourney17")
         {
             yield return Campaign();
-            if(Arg("-checkStage3","0")=="1") yield return CheckArchmage();
             if(Arg("-entryHp","")=="")
             {
+                if(Arg("-checkStage3","0")=="1") yield return CheckArchmage();
                 EditorApplication.Exit(errors==0?0:1);
                 yield break;
             }
         }
+        if(Arg("-checkStage3","0")=="1") yield return CheckArchmage();
         PlayerPrefs.SetInt("MapClear_S1_M1",0);
         bool verify=Arg("-check","0")=="1";
         checkGolem=Arg("-checkGolem","0")=="1";
@@ -927,7 +937,7 @@ public sealed class BalancePlay : MonoBehaviour
         using var results=new StreamWriter(Path.Combine(Root,prefix+".csv"));
         using var trace=new StreamWriter(Path.Combine(Root,prefix+"-trace.csv"));
         using var boards=healthStudy?new StreamWriter(Path.Combine(Root,prefix+"-boards.csv")):null;
-        boards?.WriteLine("stage,seed,layout");
+        boards?.WriteLine("stage,seed,layout,map");
         results.WriteLine("policy,stage,map,seed,result,turn,hp,killer,initial,seen,left,move,attack,Q,E,inputs,cells,simFrames,firstBossHit,bossCell,startCell,warned,boxed,bossWarnings,overlap,peak,bossHp"+(healthStudy?",entryHp,healed,lost,firstHeal,firstHit":""));
         trace.WriteLine("policy,stage,map,seed,turn,frame,cell,hp,danger,input,aim,enemies,safeSteps"+(healthStudy?",entryHp":""));
         foreach(var value in Arg("-seeds","11").Split(','))
@@ -937,7 +947,7 @@ public sealed class BalancePlay : MonoBehaviour
             seed=int.Parse(value);
             policy=policyName;
             stage=level[0]-'0'; map=level[1]-'0';
-            if(healthStudy && map!=3) throw new Exception("Entry HP requires a boss map");
+            if(healthStudy && map!=3 && !(stage==3 && map==2)) throw new Exception("Entry HP requires a boss map or 3-2");
             if(healthStudy && stage==3 && Focused) continue; // Aster uses the teleport policy.
             if(healthStudy && stage!=3 && policy=="precise" && Arg("-policies","").Split(',').Contains("careful"))
                 continue;

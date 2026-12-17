@@ -213,7 +213,7 @@ public class TurnManager : MonoBehaviour
             yield break;
         }
 
-        RefreshAllEnemyWarnings(prepareSlam: true);
+        RefreshAllEnemyWarnings(afterEnemyTurn: true);
         GameManager.Instance.ChangeState(GameManager.GameState.PlayerTurn);
     }
 
@@ -223,12 +223,20 @@ public class TurnManager : MonoBehaviour
             enemy?.ClearWarning();
     }
 
-    private void RefreshAllEnemyWarnings(bool prepareSlam = false)
+    private void RefreshAllEnemyWarnings(bool afterEnemyTurn = false)
     {
         var enemies = EnemyManager.Instance.GetActiveEnemies();
+        // 3-2에서는 부엉이와 복제체의 사선을 번갈아 예고한다. 다른 적이 사선을
+        // 가리고 있어도 처치 시 열릴 수 있으므로 표시를 만들기 전에 준비 상태로 판단한다.
+        const int chronoOwl = 14;
+        if (afterEnemyTurn && enemies.Exists(e => e != null && e.EnemyIndex == chronoOwl && e.IsPreparingStrike))
+            foreach (var enemy in enemies)
+                if (enemy is DoppelgangerUnit copy && copy.IsPreparingStrike)
+                    copy.CancelPreparedStrike();
+
         foreach (var enemy in enemies)
             enemy?.RefreshWarning();
-        if (prepareSlam)
+        if (afterEnemyTurn)
             foreach (var enemy in enemies)
                 if (enemy is GolemUnit golem) golem.EnsureEscape(player, enemies);
         forecastLayoutVersion = BoardManager.Instance?.ThreatLayoutVersion ?? -1;
