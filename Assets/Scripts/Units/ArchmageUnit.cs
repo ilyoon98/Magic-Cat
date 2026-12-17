@@ -9,7 +9,7 @@ using System.Collections.Generic;
 ///
 /// [충전 사이클]
 ///   · 새 사이클 시작 시 별나방을 소환하고 위험 지역(파동 도달 범위)을 계산해 표시한다.
-///   · 매 플레이어 턴마다 충전이 1씩 줄어든다. 기본 충전 시간은 3턴.
+///   · 충전을 시작하는 적 턴부터 4턴째에 발동한다. 플레이어는 예고를 보고 3턴 동안 대응한다.
 ///   · 충전 중 누적 피해가 staggerThreshold(기본 3) 이상이면 주문이 취소되고
 ///     1턴 동안 무력화된다. TakeDamage 오버라이드로 보스 체력 차감과 동시에 집계한다.
 ///   · 충전이 0에 도달하면 파동을 발동한다 — 위험 지역에 있는 플레이어는
@@ -23,7 +23,7 @@ using System.Collections.Generic;
 public class ArchmageUnit : EnemyUnit
 {
     [Header("인형화 파동")]
-    public int chargeTurnsMax   = 3;
+    public int chargeTurnsMax   = 4;
     public int staggerThreshold = 3;
 
     [Header("별나방 소환")]

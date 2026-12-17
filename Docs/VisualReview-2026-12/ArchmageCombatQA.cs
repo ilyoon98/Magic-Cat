@@ -115,7 +115,7 @@ public static class ArchmageCombatQA
                     if(n==12){
                         UnityEngine.Random.InitState(54);
                         boss.ExecuteTurn(hero);
-                        Assert(Remaining()==2 && aura.enabled && aura.sprite.texture.name=="ArchmageCircle" && aura.sortingOrder<body.sortingOrder,"charge");
+                        Assert(Remaining()==3 && aura.enabled && aura.sprite.texture.name=="ArchmageCircle" && aura.sortingOrder<body.sortingOrder,"charge");
                         int count=0;
                         foreach(var e in EnemyManager.Instance.GetActiveEnemies()) if(e is StarMothUnit && e.IsAlive)count++;
                         Assert(count==2,"moths");
@@ -123,6 +123,10 @@ public static class ArchmageCombatQA
                         for(int x=0;x<8;x++)for(int y=0;y<8;y++)
                             if(Board.GetTile(new Vector2Int(x,y)).IsWaveShelter)shields++;
                         Assert(shields==7 && Board.GetTile(safe).IsWaveShelter && !Board.GetTile(hero.GridPos).IsWaveShelter,"shelter map");
+                    }
+                    if(n==29){
+                        boss.ExecuteTurn(hero);
+                        Assert(Remaining()==2 && aura.enabled,"charge continues");
                     }
                     if(id==1 && n==37)boss.TakeDamage(1);
                     if(n==46){

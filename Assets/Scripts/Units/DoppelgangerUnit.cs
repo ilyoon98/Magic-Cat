@@ -9,7 +9,7 @@ using UnityEngine;
 ///
 /// [AI 행동 우선순위]
 ///   1. 공격 준비 완료 → 공격 실행 (기본 EnemyUnit AI)
-///   2. 플레이어와 사선이 맞음(IsInAttackRange) → 공격 준비 (기본 EnemyUnit AI)
+///   2. 다른 도플갱어가 공격을 예고 중이면 대기한다. 그 외에는 사선이 맞으면 공격 준비.
 ///   3. 사선이 맞지 않음 → moveSpeed(teleportRange) 내에서 플레이어와 사선이 맞는
 ///      빈 칸으로 순간이동. 순간이동한 턴에는 공격하지 않고 사선을 예고한다.
 ///   4. 순간이동 가능한 칸이 없으면 BFS 1칸 이동으로 대체.
@@ -68,6 +68,14 @@ public class DoppelgangerUnit : EnemyUnit
                 Attack(player);
             }
             return;
+        }
+
+        // 한 번에 한 마리만 사선을 예고한다. 이미 예고한 공격은 위에서 그대로 처리한다.
+        if (EnemyManager.Instance != null)
+        {
+            foreach (var enemy in EnemyManager.Instance.GetActiveEnemies())
+                if (enemy is DoppelgangerUnit other && other != this && other.IsAlive && other.willAttackNextTurn)
+                    return;
         }
 
         // ② 플레이어와 사선이 맞음 → 공격 준비 (이동 없음)

@@ -93,7 +93,7 @@ public class PortraitPanel : MonoBehaviour
     private Sprite   starMothHp0Sprite;
     private Sprite   doppelgangerHp0Sprite;
     private readonly Dictionary<string, Sprite> killerHp0Sprites = new Dictionary<string, Sprite>();
-    private int      lowestHpReached  = 3;
+    private int      lastGalleryHp    = 3;
     private int      currentStage     = 1;
 
     private static readonly Color[] SkillRingColors =
@@ -846,11 +846,15 @@ public class PortraitPanel : MonoBehaviour
 
     private void ApplyHpPortrait(int hp)
     {
-        if (hp < lowestHpReached)
+        // 피해로 건너뛴 체력도 회복으로 처음 도달하면 수집할 수 있다.
+        if (hp != lastGalleryHp)
         {
-            lowestHpReached = hp;
-            ProgressManager.UnlockGallery(currentStage, hp);
-            GalleryScreen.Instance?.RefreshAll();
+            lastGalleryHp = hp;
+            if (hp >= 0 && hp < 3 && !ProgressManager.IsGalleryUnlocked(currentStage, hp))
+            {
+                ProgressManager.UnlockGallery(currentStage, hp);
+                GalleryScreen.Instance?.RefreshAll();
+            }
         }
 
         // Refreshes after a hit already see the new HP. Keep the one-shot until it finishes.
@@ -1366,7 +1370,7 @@ public class PortraitPanel : MonoBehaviour
             battlePortraitAnimation = BattlePortraitAnimation.Load(stage);
         }
         currentStage = stage;
-        lowestHpReached = 3;
+        lastGalleryHp = 3;
         defeatPortrait = null;
         defeatPortraitUntil = 0f;
         displayedHp = 0;

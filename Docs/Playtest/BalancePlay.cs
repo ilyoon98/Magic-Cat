@@ -22,10 +22,12 @@ public sealed class BalancePlay : MonoBehaviour
         return i >= 0 ? args[i + 1] : fallback;
     }
 
+    static string QaProduct => Arg("-campaign","")!="" ? "CatsJourney17" : "BalancePlay17";
+
     public static void Run()
     {
         if (!Application.isBatchMode || Application.companyName != "CatsPlayQA" ||
-            Application.productName != "BalancePlay17" || !Root.EndsWith("BalancePlay17"))
+            Application.productName != QaProduct || Path.GetFileName(Root)!=QaProduct)
             throw new InvalidOperationException("Use a separate copy with the QA identity");
         EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
         SessionState.SetBool("BalanceActive", true);
@@ -35,7 +37,7 @@ public sealed class BalancePlay : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
-        if (!SessionState.GetBool("BalanceActive", false) || Application.productName!="BalancePlay17") return;
+        if (!SessionState.GetBool("BalanceActive", false) || Application.productName!=QaProduct) return;
         SessionState.SetBool("BalanceActive", false);
         new GameObject("Play checks").AddComponent<BalancePlay>();
     }
@@ -171,9 +173,11 @@ public sealed class BalancePlay : MonoBehaviour
         bool limited=policy=="limited";
         bool overlook=limited && attention.NextDouble()<.2;
         bool danger=TileAt(p).IsDanger;
-        bool skills=policy=="precise" || limited;
+        bool skills=policy=="precise" || policy=="reserve" || limited;
         bool Ready(int key) => h.GetSkill(key).CanUse() && h.CanUseActionForSkill(h.GetSkill(key));
         bool canWarp=skills && stage==3 && Ready(1);
+        if(policy=="reserve" && !danger && h.GetSkill(1) is Skill_Teleport { Charges: 1 })
+            canWarp=false;
         bool canShoot=h.CanAttack || (skills && ((stage==3 && Ready(2)) || (stage==2 && Ready(1))));
         if(combat && line.Count>0 && (!danger || h.ActionsUsed==0 || !h.CanMove))
         {
@@ -373,6 +377,16 @@ public sealed class BalancePlay : MonoBehaviour
         if(map==3 && Arg("-skipWarning","0")=="1") GameUI.Instance.HideBossWarning();
         yield return null;
         if(healthStudy) CheckEntry(boards);
+        yield return PlayBoard(trace,"",(_,summary)=>results.WriteLine(summary));
+        results.Flush();
+        trace.Flush();
+        Game.ReturnToIdle();
+        yield return null;
+        yield return null;
+    }
+
+    IEnumerator PlayBoard(StreamWriter trace,string run,Action<string,string> report)
+    {
         int priorHp=Hero.currentHp,healed=0,lost=0,firstHeal=0,firstHit=0;
         float start=Time.unscaledTime;
         int moves=0,attacks=0,q=0,e=0,inputs=0;
@@ -428,6 +442,8 @@ public sealed class BalancePlay : MonoBehaviour
             int exits=directions.Count(d=>SafeStep(pos+d));
             if(lastTurn!=turn)
             {
+                if(stage==3 && map==2 && foes.Count(f=>f is DoppelgangerUnit && f.HasAttackIntent)>1)
+                    throw new Exception($"Overlapping copies {id} turn {turn}");
                 if(checkGolem && foes.Any(f=>f is GolemUnit && f.HasAttackIntent)){
                     if(TileAt(pos).IsDanger && exits==0)throw new Exception("trapped "+id+" turn "+turn);
                     Debug.Log("[Window] "+id+" "+turn+" "+(TileAt(pos).IsDanger?"danger":"safe")+" "+exits);
@@ -447,7 +463,7 @@ public sealed class BalancePlay : MonoBehaviour
             var (action,aim)=Focused?ChooseBoss():Choose();
             occupied.Add(pos);
             string board=string.Join("|",foes.Select(f=>$"{f.name}:{f.GridPos.x+8*f.GridPos.y}:{f.currentHp}:{(f.HasAttackIntent?1:0)}"));
-            trace.WriteLine($"{id},{turn},{Time.frameCount},{pos.x+8*pos.y},{h.currentHp},{(TileAt(pos).IsDanger?1:0)},{action},{aim.x+8*aim.y},{board},{exits}"+(healthStudy?$",{entryHp}":""));
+            trace.WriteLine(run+$"{id},{turn},{Time.frameCount},{pos.x+8*pos.y},{h.currentHp},{(TileAt(pos).IsDanger?1:0)},{action},{aim.x+8*aim.y},{board},{exits}"+(healthStudy?$",{entryHp}":""));
             bool ok=true;
             switch(action)
             {
@@ -480,12 +496,8 @@ public sealed class BalancePlay : MonoBehaviour
             if(entryHp+healed-lost!=(Hero?.currentHp??0)) throw new Exception($"HP mismatch {id}");
             summary+=$",{entryHp},{healed},{lost},{firstHeal},{firstHit}";
         }
-        results.WriteLine(summary);
-        results.Flush();trace.Flush();
         Debug.Log("[Balance] "+summary);
-        Game.ReturnToIdle();
-        yield return null;
-        yield return null;
+        report(state,summary);
     }
 
     static string Snapshot(bool includeHealth=true)
@@ -614,6 +626,272 @@ public sealed class BalancePlay : MonoBehaviour
         }
     }
 
+    // Campaign runs always use their own QA product. Only clear progress between full runs.
+    static T Field<T>(object owner,string key) =>
+        (T)owner.GetType().GetField(key,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(owner);
+
+    static IEnumerator Until(Func<bool> condition,string message)
+    {
+        float start=Time.realtimeSinceStartup;
+        while(Time.realtimeSinceStartup-start<30f)
+        {
+            if(condition()) yield break;
+            yield return null;
+        }
+        throw new Exception($"Timeout: {message} {Stage.CurrentStage}/{Stage.CurrentMap} {Game.CurrentState}");
+    }
+
+    static List<string> Collection()
+    {
+        var items=new List<string>();
+        for(int s=1;s<=3;s++)
+        {
+            if(ProgressManager.IsStageUnlocked(s)) items.Add(s+"-intro");
+            if(ProgressManager.IsBackgroundUnlocked(s)) items.Add(s+"-bg");
+            if(ProgressManager.IsClearUnlocked(s)) items.Add(s+"-win");
+            for(int hp=3;hp>=0;hp--)
+                if(ProgressManager.IsStageUnlocked(s) && ProgressManager.IsGalleryUnlocked(s,hp))
+                    items.Add(s+"-hp"+hp);
+            var keys=EnemySpawnManager.Instance.GetUniqueEnemyIndices(s)
+                .Select(k=>Unit.NormalizePlayerKillerKey(EnemyDataTable.Get(k).Name.Replace(" ","")))
+                .Concat(new[]{"Trap"}).Distinct();
+            foreach(var k in keys)
+                if(ProgressManager.IsDefeatUnlocked(s,k)) items.Add(s+"-"+k);
+        }
+        return items;
+    }
+
+    static void CheckGallery(string label)
+    {
+        var gallery=GalleryScreen.Instance;
+        bool hidden=CheatManager.Instance && !CheatManager.Instance.ShowSensitiveImages;
+        if(hidden) CheatManager.Instance.ToggleShowImages();
+        var open=typeof(GalleryScreen).GetMethod("OpenDetail",BindingFlags.NonPublic|BindingFlags.Instance);
+        var items=Collection();
+        for(int s=1;s<=3;s++)
+        {
+            open.Invoke(gallery,new object[]{s});
+            int defeats=Field<int>(gallery,"defeatCount");
+            var unlocked=Field<bool[,]>(gallery,"cellUnlocked");
+            var imgs=Field<UnityEngine.UI.Image[,]>(gallery,"cellImgs");
+            int total=0,missing=0;
+            for(int row=0;row<2;row++)
+            for(int col=0;col<(row==0?4:3+defeats);col++)
+            {
+                if(!unlocked[row,col]) continue;
+                total++;
+                if(!imgs[row,col].sprite) missing++;
+            }
+            if(total!=items.Count(k=>k.StartsWith(s+"-"))) throw new Exception("Gallery mismatch "+s);
+            Debug.Log($"[GalleryAudit] {label} S{s} {total}/{7+defeats} missing={missing} images={CheatManager.Instance?.ShowSensitiveImages}");
+        }
+        gallery.Hide();
+        if(hidden) CheatManager.Instance.ToggleShowImages();
+    }
+
+    // Independent fixture, outside campaign statistics. Keep saved journey progress intact.
+    IEnumerator CheckHealing()
+    {
+        for(int s=1;s<=3;s++)
+        {
+            string key=$"Gallery_S{s}_HP2";
+            bool hadTwo=ProgressManager.IsGalleryUnlocked(s,2);
+            bool hadOne=ProgressManager.IsGalleryUnlocked(s,1);
+            try
+            {
+                Random.InitState(11);
+                Game.StartGame(s);
+                yield return null;
+                PlayerPrefs.DeleteKey(key);
+                Hero.TakeDamage(2);
+                yield return new WaitForSecondsRealtime(.55f);
+                if(Hero.currentHp!=1 || !ProgressManager.IsGalleryUnlocked(s,1) ||
+                    ProgressManager.IsGalleryUnlocked(s,2)) throw new Exception("HP 1 setup failed "+s);
+                var step=directions.First(d=>Free(TileAt(Hero.GridPos+d)));
+                FloorObjectManager.Instance.Spawn(FloorObject.ObjectType.Heart,Hero.GridPos+step);
+                if(!Hero.TryMove(step)) throw new Exception("Could not collect heart "+s);
+                TurnManager.Instance.OnPlayerActed();
+                yield return new WaitForSecondsRealtime(.65f);
+                if(Hero.currentHp!=2) throw new Exception("HP 2 setup failed "+s);
+                if(!ProgressManager.IsGalleryUnlocked(s,2)) throw new Exception("Missing healed HP 2 portrait "+s);
+                Debug.Log($"[HealthArt] S{s} 3-1-2 HP2=True");
+                Game.ReturnToIdle();
+                yield return null;
+                Game.StartGame(s);
+                yield return null;
+                Hero.TakeDamage(1);
+                yield return new WaitForSecondsRealtime(.55f);
+                if(!ProgressManager.IsGalleryUnlocked(s,2)) throw new Exception("Missing damaged HP 2 portrait "+s);
+                Debug.Log($"[HealthArt] S{s} 3-2 HP2=True");
+                Game.ReturnToIdle();
+                yield return null;
+            }
+            finally
+            {
+                if(!hadOne) PlayerPrefs.DeleteKey($"Gallery_S{s}_HP1");
+                if(hadTwo) PlayerPrefs.SetInt(key,1);
+                else PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+    }
+
+    IEnumerator Campaign()
+    {
+        if(Application.productName!="CatsJourney17") throw new InvalidOperationException("QA copy only");
+        healthStudy=true;
+        watchFire=true;
+        var special=SpecialSceneController.Instance;
+        if(Arg("-resumeQA","0")=="1")
+        {
+            CheckGallery("reload");
+            Debug.Log("[Journey] reload "+string.Join("|",Collection()));
+            int cleared=int.Parse(Arg("-expectedMaps","9"));
+            for(int s=1;s<=3;s++)
+            for(int m=1;m<=3;m++)
+            {
+                bool expected=(s-1)*3+m<=cleared;
+                if(ProgressManager.IsMapCleared(s,m)!=expected || (ProgressManager.GetBestMapTurns(s,m)>0)!=expected)
+                    throw new Exception($"Map record mismatch after reload {s}/{m}");
+            }
+            Debug.Log("[Journey] verified map records "+cleared);
+            if(Arg("-checkHealing","0")=="1") yield return CheckHealing();
+            yield break;
+        }
+        using var rows=new StreamWriter(Path.Combine(Root,prefix+".csv")){AutoFlush=true};
+        using var trace=new StreamWriter(Path.Combine(Root,prefix+"-trace.csv")){AutoFlush=true};
+        rows.WriteLine("run,attempt,policy,stage,map,seed,result,turn,hp,killer,initial,seen,left,move,attack,Q,E,inputs,cells,simFrames,firstBossHit,bossCell,startCell,warned,boxed,bossWarnings,overlap,peak,bossHp,entryHp,healed,lost,firstHeal,firstHit,best,artCount,newArt");
+        trace.WriteLine("run,attempt,policy,stage,map,seed,turn,frame,cell,hp,danger,input,aim,enemies,safeSteps,entryHp");
+        foreach(var plan in Arg("-campaign","").Split(','))
+        {
+            string mode=plan.Split('-')[0];
+            seed=int.Parse(plan.Split('-')[1]);
+            ProgressManager.ResetAll();
+            var previous=Collection();
+            if(previous.Count!=2) throw new Exception("Expected fresh QA progress: "+string.Join("|",previous));
+            Random.InitState(seed);
+            TitleScreen.Instance.Hide();
+            special.ShowStageIntro(1);
+            int expectedHp=3;
+            int deaths=0;
+            bool complete=false;
+            int index=0,attempt=0;
+            string initial=null;
+            while(index<9)
+            {
+                stage=index/3+1; map=index%3+1;
+                yield return Until(()=>Game.CurrentState==GameManager.GameState.PlayerTurn &&
+                    !special.IsTransitioning && !GameUI.BlocksBattleInput,"map input");
+                if(Stage.CurrentStage!=stage || Stage.CurrentMap!=map || Hero.currentHp!=expectedHp ||
+                   !ProgressManager.IsStageUnlocked(stage) || !ProgressManager.IsBackgroundUnlocked(stage))
+                    throw new Exception($"Entry {plan} {stage}/{map} expected {expectedHp} got {Hero.currentHp}");
+                if(attempt==0) initial=Snapshot();
+                else if(initial!=Snapshot()) throw new Exception("Retry layout or HP changed");
+                entryHp=Hero.currentHp;
+                attempt++;
+                bool cautious=mode!="casual" || attempt>1;
+                bool focus=stage<3 && attempt%3!=0;
+                policy=focus?(cautious?"careful":"casual"):(cautious?"precise":"limited");
+                if(mode=="collect" && map==3 && attempt==1) policy="idle";
+                if(stage==3 && attempt>=2 && Arg("-reserve","0")=="1") policy="reserve";
+                attention=new System.Random(seed+index*101+attempt);
+                string summary=null,outcome=null;
+                yield return PlayBoard(trace,plan+","+attempt+",",(state,row)=>{summary=row;outcome=state;});
+                if(outcome=="limit")
+                {
+                    rows.WriteLine($"{plan},{attempt},{summary},0,{previous.Count},");
+                    Debug.Log($"[Journey] turn limit {plan} {stage}/{map}");
+                    break;
+                }
+                bool dead=outcome=="dead";
+                bool card=dead || map==3;
+                if(card) yield return Until(()=>Field<bool>(special,"resultAcceptsInput"),"result");
+                else yield return Until(()=>ResultScreen.BlocksGameplayInput,"next map");
+                yield return null;
+                var after=Collection();
+                int best=ProgressManager.GetBestMapTurns(stage,map);
+                if(previous.Except(after).Any() || ProgressManager.IsMapCleared(stage,map)==dead ||
+                   (best>0)==dead || (map==3 && stage<3 && ProgressManager.IsStageUnlocked(stage+1)==dead))
+                    throw new Exception("Progress mismatch "+plan+" "+stage+"/"+map);
+                if(dead && !ProgressManager.IsDefeatUnlocked(stage,Unit.NormalizePlayerKillerKey(GameManager.LastKillerName)))
+                    Debug.LogWarning($"[MissingDefeat] {plan} {stage}/{map} {GameManager.LastKillerName}");
+                rows.WriteLine($"{plan},{attempt},{summary},{best},{after.Count},{string.Join("|",after.Except(previous))}");
+                previous=after;
+                if(dead) deaths++;
+                complete=!dead && index==8;
+                bool leave=complete || (dead && attempt>=6);
+                var button=card ? Field<UnityEngine.UI.Button>(special,leave?"btn2":"btn1")
+                                : Field<UnityEngine.UI.Button>(ResultScreen.Instance,"primaryBtn");
+                if(!button.isActiveAndEnabled || !button.IsInteractable())throw new Exception("Result button disabled");
+                if(!dead)
+                {
+                    expectedHp=map==3?3:Hero.currentHp;
+                    index++;
+                    attempt=0;
+                }
+                button.onClick.Invoke();
+                yield return null;
+                if(leave)
+                {
+                    yield return Until(()=>Game.CurrentState==GameManager.GameState.Idle && !special.IsTransitioning,"title");
+                    break;
+                }
+            }
+            if(Game.CurrentState!=GameManager.GameState.Idle) Game.ReturnToIdle();
+            yield return null;
+            CheckGallery(plan);
+            Debug.Log($"[Journey] {plan} cleared={index} deaths={deaths} gallery={string.Join("|",Collection())}");
+        }
+    }
+
+    // Freeze the moths to test the wave, its forecast and its counters independently.
+    IEnumerator CheckArchmage()
+    {
+        foreach(var test in new[]{"interrupt","shelter","exposed"})
+        {
+            Random.InitState(515);
+            Game.StartGame(3);
+            Stage.AdvanceMap();
+            Stage.AdvanceMap();
+            GameUI.Instance.HideBossWarning();
+            yield return null;
+            EnemyManager.Instance.Reset();
+            FloorObjectManager.Instance.ClearAll();
+            var start=new V(3,1);
+            var shelter=new V(1,0);
+            Hero.ForceMove(start);
+            Hero.StartTurn();
+            var boss=(ArchmageUnit)EnemySpawnManager.Instance.SpawnEnemy(11,new V(3,5));
+            Random.InitState(54);
+            for(int left=3;left>0;left--)
+            {
+                boss.ExecuteTurn(Hero);
+                var timer=Field<UnityEngine.UI.Text>(GameUI.Instance,"bossCastCountText");
+                if(boss.WaveTurnsRemaining!=left || timer.text!=left.ToString() ||
+                   TileAt(start).WaveThreatTurns!=left || TileAt(start).IsDanger!=(left==1) ||
+                   !TileAt(shelter).IsWaveShelter || Enemies.Count(e=>e is StarMothUnit)!=2)
+                    throw new Exception($"Wave forecast {test} {left}");
+                if(test=="interrupt" && left==3) boss.TakeDamage(1);
+                yield return null;
+            }
+            if(test=="interrupt")
+            {
+                boss.TakeDamage(2);
+                if(!boss.IsStaggered || boss.WaveTurnsRemaining!=0 || TileAt(start).IsDanger)
+                    throw new Exception("Charge should break at 3 cumulative damage");
+            }
+            if(test=="shelter" && !Hero.TryUseSkill(1,shelter)) throw new Exception("Q shelter");
+            boss.ExecuteTurn(Hero);
+            if(boss.IsStaggered || boss.WaveTurnsRemaining!=0 || Hero.currentHp!=(test=="exposed"?0:3) ||
+               TileAt(start).IsDanger || TileAt(start).WaveThreatTurns!=0 || TileAt(shelter).IsWaveShelter)
+                throw new Exception("Wave result "+test);
+            Debug.Log($"[Stage3] {test} HP={Hero.currentHp}");
+            Game.ReturnToIdle();
+            yield return null;
+            yield return null;
+        }
+    }
+
     IEnumerator Start()
     {
         deadline=Time.realtimeSinceStartup+1800;
@@ -627,6 +905,16 @@ public sealed class BalancePlay : MonoBehaviour
         yield return null;
         yield return null;
         TitleScreen.Instance.Hide();
+        if(QaProduct=="CatsJourney17")
+        {
+            yield return Campaign();
+            if(Arg("-checkStage3","0")=="1") yield return CheckArchmage();
+            if(Arg("-entryHp","")=="")
+            {
+                EditorApplication.Exit(errors==0?0:1);
+                yield break;
+            }
+        }
         PlayerPrefs.SetInt("MapClear_S1_M1",0);
         bool verify=Arg("-check","0")=="1";
         checkGolem=Arg("-checkGolem","0")=="1";
