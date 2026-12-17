@@ -160,8 +160,16 @@ public class StageManager : MonoBehaviour
         occupied.Add(playerPos);
 
         var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
-        var enemyPositions = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize);
-        var floorPositions = PickRandomPositions(floorTypes.Count, occupied, boardSize);
+        const int golemId = 6, archmageId = 11;
+        int bossIndex = (CurrentStage, CurrentMap) switch
+        {
+            (2, 3) => enemyTypes.IndexOf(golemId),
+            (3, 3) => enemyTypes.IndexOf(archmageId),
+            _ => -1
+        };
+        var enemyPositions = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize,
+            bossIndex, CurrentStage);
+        var floorPositions = PickFloorPositions(floorTypes, playerPos, occupied, boardSize);
         var layout = new MapLayout { PlayerPosition = playerPos, Walls = walls };
         for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPositions.Count); i++)
             layout.Enemies.Add((enemyTypes[i], enemyPositions[i]));
@@ -226,13 +234,41 @@ public class StageManager : MonoBehaviour
         GameUI.Instance?.Refresh();
     }
 
+    // 맵 전환 시 이전 위치와 체력을 이어받는다. 함정 때문에 퇴로가 하나로
+    // 줄어들면 해당 함정만 같은 셔플의 남은 칸으로 옮긴다. 하트는 통행 가능하다.
+    private static List<Vector2Int> PickFloorPositions(List<FloorObject.ObjectType> types,
+        Vector2Int playerPos, HashSet<Vector2Int> occupied, int boardSize)
+    {
+        var candidates = ShuffledFreeCells(occupied, boardSize);
+        int count = Mathf.Min(types.Count, candidates.Count);
+        bool Adjacent(Vector2Int p) => (p - playerPos).sqrMagnitude == 1;
+        const int minimumSafeExits = 2;
+        int safeExits = 0;
+        foreach (var cell in candidates)
+            if (Adjacent(cell)) safeExits++;
+
+        int spare = count;
+        for (int i = 0; i < count; i++)
+        {
+            if (types[i] != FloorObject.ObjectType.Trap || !Adjacent(candidates[i])) continue;
+            if (safeExits > minimumSafeExits)
+            {
+                safeExits--;
+                continue;
+            }
+
+            while (spare < candidates.Count && Adjacent(candidates[spare])) spare++;
+            if (spare == candidates.Count) break;
+            candidates[i] = candidates[spare++];
+        }
+        return candidates.GetRange(0, count);
+    }
+
     // ── 랜덤 위치 생성 헬퍼 ──────────────────────────────────────────────
 
-    /// <summary>보드 안에서 아무 빈 칸 count개 랜덤 선택</summary>
-    private static List<Vector2Int> PickRandomPositions(int count, HashSet<Vector2Int> occupied, int boardSize = 8)
+    /// <summary>점유되지 않은 칸을 중복 없이 섞어 반환한다.</summary>
+    private static List<Vector2Int> ShuffledFreeCells(HashSet<Vector2Int> occupied, int boardSize)
     {
-        var result = new List<Vector2Int>();
-
         // 무작위 재시도 방식은 보드가 거의 찼을 때 빈칸을 놓치거나 안전 횟수를
         // 소진할 수 있다. 가능한 칸을 한 번 수집한 뒤 섞어서 필요한 만큼 꺼낸다.
         var candidates = new List<Vector2Int>();
@@ -249,6 +285,13 @@ public class StageManager : MonoBehaviour
             (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
         }
 
+        return candidates;
+    }
+
+    private static List<Vector2Int> PickRandomPositions(int count, HashSet<Vector2Int> occupied, int boardSize)
+    {
+        var candidates = ShuffledFreeCells(occupied, boardSize);
+        var result = new List<Vector2Int>();
         int takeCount = Mathf.Min(count, candidates.Count);
         for (int i = 0; i < takeCount; i++)
         {
@@ -307,7 +350,7 @@ public class StageManager : MonoBehaviour
     /// </summary>
     private static List<Vector2Int> PickEnemyPositions(
         int count, Vector2Int playerPos, HashSet<Vector2Int> occupied,
-        int minDist = 4, int boardSize = 8)
+        int minDist, int boardSize, int bossIndex = -1, int stage = 0)
     {
         var result = new List<Vector2Int>();
 
@@ -327,6 +370,38 @@ public class StageManager : MonoBehaviour
         {
             int j = Random.Range(0, i + 1);
             (farCandidates[i], farCandidates[j]) = (farCandidates[j], farCandidates[i]);
+        }
+
+        // 기존 셔플 순서를 유지하고, 보스가 불리한 위치에 배정될 때만 한 번 교환한다.
+        if (bossIndex >= 0 && bossIndex < farCandidates.Count)
+        {
+            // 골렘은 세 턴에 한 칸만 이동한다. 한 변의 끝에서 끝보다 먼 경우에만
+            // 최대 거리 안쪽 두 줄에서 다시 골라, 첫 강타가 코앞에 떨어지지 않게 한다.
+            int Distance(Vector2Int p)
+            {
+                var offset = p - playerPos;
+                return Mathf.Abs(offset.x) + Mathf.Abs(offset.y);
+            }
+
+            // 대마법사가 기둥과 보드 끝 사이에 끼면 한 축의 공격이 완전히 막힌다.
+            bool Open(Vector2Int p) => IsInsideBoard(p, boardSize) && !occupied.Contains(p);
+            bool BothAxes(Vector2Int p) =>
+                (Open(p + Vector2Int.left) || Open(p + Vector2Int.right)) &&
+                (Open(p + Vector2Int.up) || Open(p + Vector2Int.down));
+
+            int replacement = -1;
+            var bossPos = farCandidates[bossIndex];
+            if (stage == 2 && Distance(bossPos) > boardSize - 1)
+            {
+                replacement = farCandidates.FindIndex(p =>
+                    Distance(p) >= boardSize - 2 && Distance(p) <= boardSize - 1);
+            }
+            else if (stage == 3 && !BothAxes(bossPos) && count < farCandidates.Count)
+                replacement = farCandidates.FindIndex(count, BothAxes);
+
+            if (replacement >= 0)
+                (farCandidates[bossIndex], farCandidates[replacement]) =
+                    (farCandidates[replacement], farCandidates[bossIndex]);
         }
 
         foreach (var p in farCandidates)
@@ -477,7 +552,7 @@ public class StageManager : MonoBehaviour
         // Stage 1: Goblin(1) / Orc(2) / Centaurus(3) / BriarHound(13)
         (1, 1) => new List<int> { 1, 2, 13 },          // 고블린 1 + 오크 1 + 가시 사냥개 1
         (1, 2) => new List<int> { 1, 1, 2, 13 },       // 고블린 2 + 오크 1 + 가시 사냥개 1
-        (1, 3) => new List<int> { 3, 2, 2 },          // 켄타우로스 1 + 오크 2
+        (1, 3) => new List<int> { 3, 2, 1 },          // 켄타우로스 + 오크 + 고블린
         // Stage 2: Slime(4) / Golem(6) / Eyeball(7) / ShadowHand(8) / EclipseMarten(12)
         (2, 1) => new List<int> { 4, 4, 8, 12 },
         (2, 2) => new List<int> { 4, 4, 7, 7, 8, 12 },
