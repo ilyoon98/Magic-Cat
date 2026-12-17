@@ -218,6 +218,15 @@ public class EnemyUnit : Unit
     // ── 공격 예고 하이라이트 ──────────────────────────────────────────────
     protected readonly List<Vector2Int> warningTiles = new List<Vector2Int>();
 
+    internal bool IsPreparingStrikeAt(Vector2Int cell) =>
+        !IsBoss && willAttackNextTurn && warningTiles.Contains(cell);
+
+    internal void CancelPreparedStrike()
+    {
+        willAttackNextTurn = false;
+        ClearWarning();
+    }
+
     // ── 스프라이트 방향 ──────────────────────────────────────────────────
     private int  _facingDir     = 1;    // 1 = 오른쪽, -1 = 왼쪽
     private bool _initialPlaced = false;

@@ -213,7 +213,7 @@ public class TurnManager : MonoBehaviour
             yield break;
         }
 
-        RefreshAllEnemyWarnings();
+        RefreshAllEnemyWarnings(prepareSlam: true);
         GameManager.Instance.ChangeState(GameManager.GameState.PlayerTurn);
     }
 
@@ -223,10 +223,14 @@ public class TurnManager : MonoBehaviour
             enemy?.ClearWarning();
     }
 
-    private void RefreshAllEnemyWarnings()
+    private void RefreshAllEnemyWarnings(bool prepareSlam = false)
     {
-        foreach (var enemy in EnemyManager.Instance.GetActiveEnemies())
+        var enemies = EnemyManager.Instance.GetActiveEnemies();
+        foreach (var enemy in enemies)
             enemy?.RefreshWarning();
+        if (prepareSlam)
+            foreach (var enemy in enemies)
+                if (enemy is GolemUnit golem) golem.EnsureEscape(player, enemies);
         forecastLayoutVersion = BoardManager.Instance?.ThreatLayoutVersion ?? -1;
     }
 }

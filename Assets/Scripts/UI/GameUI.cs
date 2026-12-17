@@ -82,6 +82,7 @@ public class GameUI : MonoBehaviour
     private Text tileInfoTitle;
     private Text tileInfoBody;
     private Vector2 tileInfoScreenPosition;
+    private float tileInfoGap;
 
     // 인게임 메뉴 패널
     private GameObject inGameMenuPanel;
@@ -617,7 +618,7 @@ public class GameUI : MonoBehaviour
         tileInfoPanel.SetActive(false);
     }
 
-    public void ShowTileInfo(string title, string body, Vector2 screenPosition)
+    public void ShowTileInfo(string title, string body, Vector2 screenPosition, bool clearTile = false)
     {
         if (tileInfoPanel == null || canvasRect == null) return;
         if (string.IsNullOrWhiteSpace(title)) { HideTileInfo(); return; }
@@ -625,6 +626,7 @@ public class GameUI : MonoBehaviour
         tileInfoTitle.text = title;
         tileInfoBody.text = body ?? "";
         tileInfoScreenPosition = screenPosition;
+        tileInfoGap = clearTile ? 60f : 24f;
         tileInfoPanel.SetActive(true);
         tileInfoPanel.transform.SetAsLastSibling();
         PositionTileInfo();
@@ -642,7 +644,7 @@ public class GameUI : MonoBehaviour
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
             canvasRect, tileInfoScreenPosition, camera, out Vector2 anchor)) return;
 
-        const float pointerGap = 24f;
+        float pointerGap = tileInfoGap;
         const float edgeGap = 18f;
         const float panelGap = 12f;
         Vector2 size = tileInfoRect.rect.size;

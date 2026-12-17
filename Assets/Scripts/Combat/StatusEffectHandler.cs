@@ -51,12 +51,14 @@ public class StatusEffectHandler : MonoBehaviour
     }
 
     // ── 화상 ──────────────────────────────────────────────────────────────
+    internal int PreviewBurnDamage(int damagePerTurn) => Mathf.Max(burnDamage, damagePerTurn);
+
     public void ApplyBurn(int damagePerTurn, int turns)
     {
         int previousDamage = burnDamage;
         int previousTurns = burnTurns;
         // 데미지·턴 모두 더 강한 쪽을 유지 — 약한 화상이 강한 화상을 덮어쓰지 않게 한다.
-        burnDamage = Mathf.Max(burnDamage, damagePerTurn);
+        burnDamage = PreviewBurnDamage(damagePerTurn);
         burnTurns  = Mathf.Max(burnTurns,  turns);
         if (burnTurns > 0 && (burnDamage != previousDamage || burnTurns != previousTurns))
             SetStatusMarker(UnitStatusDisplay.Kind.Burn, true);

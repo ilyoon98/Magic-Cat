@@ -19,6 +19,8 @@ public class PlayerInputController : MonoBehaviour
     private static PlayerInputController _instance;
 
     private PlayerUnit  player;
+    private StatusEffectHandler playerEffects;
+    private FloorObject inspectedFire;
     private TurnManager turnManager;
     private readonly BattleGamepadInput gamepadInput = new BattleGamepadInput();
     private BattleTargetCursor targetCursor;
@@ -57,6 +59,7 @@ public class PlayerInputController : MonoBehaviour
     {
         _instance   = this;
         player      = p;
+        playerEffects = p.GetComponent<StatusEffectHandler>();
         turnManager = TurnManager.Instance;
         GameUI.Instance?.SetEndTurnInput(false);
     }
@@ -536,7 +539,7 @@ public class PlayerInputController : MonoBehaviour
 
         if (hover != lastHover && (isMoveTile || canShowAtk) && !IsAimOverHud())
             GameUI.Instance?.particles?.World(BoardManager.Instance.GridToWorld(hover) + Vector3.down*.31f,
-                canShowAtk ? StarLayout.Gold : StarLayout.Mint,8);
+                canShowAtk || inspectedFire != null ? StarLayout.Gold : StarLayout.Mint,8);
         var prevTile = hover != lastHover ? BoardManager.Instance.GetTile(lastHover) : null;
         if (prevTile != null)
         {
@@ -571,7 +574,8 @@ public class PlayerInputController : MonoBehaviour
         if (!gamepadAiming)
         {
             bool crossingPlayer = hover == player.GridPos && moveTiles.Count > 0 && targetCursor?.IsVisible == true;
-            if (!IsPointerOverHud() && (isMoveTile || crossingPlayer)) ShowTargetCursor(hover, previewsMove: true);
+            if (!IsPointerOverHud() && inspectedFire == null && (isMoveTile || crossingPlayer))
+                ShowTargetCursor(hover, previewsMove: true);
             else HideTargetCursor();
         }
 
@@ -1299,7 +1303,7 @@ public class PlayerInputController : MonoBehaviour
     {
         var mouse = Mouse.current;
         var board = BoardManager.Instance;
-        if ((!gamepadAiming && mouse == null) || board == null)
+        if ((!gamepadAiming && mouse == null) || board == null || IsAimOverHud())
         {
             ClearTileInspector();
             return;
@@ -1315,6 +1319,8 @@ public class PlayerInputController : MonoBehaviour
 
         string title = null;
         string body = null;
+        FloorObject floorObject = tile.IsOccupied ? null : FloorObjectManager.Instance?.GetAt(pos);
+        FocusFire(floorObject != null && floorObject.IsFireFloor ? floorObject : null);
 
         if (tile.OccupiedUnit is EnemyUnit enemy)
         {
@@ -1329,11 +1335,17 @@ public class PlayerInputController : MonoBehaviour
         }
         else
         {
-            FloorObject floorObject = FloorObjectManager.Instance?.GetAt(pos);
             if (floorObject != null)
             {
                 title = floorObject.InfoTitle;
                 body = floorObject.InfoDescription;
+                if (inspectedFire != null && playerEffects != null)
+                {
+                    bool conductive = playerEffects.IsConductive;
+                    int damage = playerEffects.PreviewBurnDamage(FloorObject.FireDamage(conductive));
+                    if (damage >= player.currentHp) title += " · <color=#FF9978>치명적</color>";
+                    body = $"적 턴 시작 시 화상 피해 {damage}" + (conductive ? " (전도)" : "");
+                }
                 if (tile.IsWaveShelter) body += "\n방패 표시 · 파동을 피하는 칸";
             }
             else if (tile.IsWall)
@@ -1374,7 +1386,7 @@ public class PlayerInputController : MonoBehaviour
         if (signature == lastTileInfoSignature) return;
 
         Vector2 screenPosition;
-        if (gamepadAiming)
+        if (gamepadAiming || inspectedFire != null)
         {
             var camera = Camera.main;
             if (camera == null) { ClearTileInspector(); return; }
@@ -1386,11 +1398,20 @@ public class PlayerInputController : MonoBehaviour
         }
 
         lastTileInfoSignature = signature;
-        GameUI.Instance?.ShowTileInfo(title, body, screenPosition);
+        GameUI.Instance?.ShowTileInfo(title, body, screenPosition, clearTile: inspectedFire != null);
+    }
+
+    private void FocusFire(FloorObject floor)
+    {
+        if (inspectedFire == floor) return;
+        if (inspectedFire != null) inspectedFire.FireFocused = false;
+        inspectedFire = floor;
+        if (inspectedFire != null) inspectedFire.FireFocused = true;
     }
 
     private void ClearTileInspector()
     {
+        FocusFire(null);
         if (lastTileInfoSignature == null) return;
         lastTileInfoSignature = null;
         GameUI.Instance?.HideTileInfo();

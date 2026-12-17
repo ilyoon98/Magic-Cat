@@ -22,6 +22,14 @@ public class FloorObject : MonoBehaviour
     public ObjectType  Type    { get; private set; }
     public ElementType Element { get; private set; }
     public Vector2Int  GridPos { get; private set; }
+    internal bool IsFireFloor => Type == ObjectType.Element && Element == ElementType.Fire;
+    internal bool FireFocused { get; set; }
+    // Two matched two-second loops, idle then focused. Keep the phase on hover.
+    private const int FireLoopFrames = 30;
+    private Sprite[] fireFrames;
+    private Tile fireTile;
+
+    internal static int FireDamage(bool conductive) => conductive ? 2 : 1;
 
     // Trap 쿨다운
     private int  cooldownTurns = 0;
@@ -116,6 +124,18 @@ public class FloorObject : MonoBehaviour
     {
         if (sr == null || sr.sprite == null) return;
 
+        if (fireFrames != null)
+        {
+            int frame = Mathf.FloorToInt(Time.time * 15f) % FireLoopFrames;
+            Sprite next = fireFrames[frame + (FireFocused ? FireLoopFrames : 0)];
+            if (sr.sprite != next) sr.sprite = next;
+            // Leave the outer lane visible for enemy warnings and targeting paths.
+            bool shared = fireTile != null && (fireTile.IsDanger ||
+                (fireTile.CurrentHighlight != Tile.HighlightType.None && fireTile.CurrentHighlight != Tile.HighlightType.Move));
+            transform.localScale = Vector3.one * (shared ? .68f : .975f);
+            return;
+        }
+
         if (Type == ObjectType.Trap && trapFrames != null)
         {
             transform.localScale = FloorScale;
@@ -188,6 +208,7 @@ public class FloorObject : MonoBehaviour
             return false;
         }
 
+        EffectManager.Instance?.PlayHeartPickup(unit.transform.position);
         GameUI.Instance?.ShowNotify("회복 아이템 획득  ♥ +1", 0.9f);
         FloorObjectManager.Instance?.Remove(this);
         return true;
@@ -245,15 +266,15 @@ public class FloorObject : MonoBehaviour
 
         // 전도 소비 → 효과 2배 여부
         bool doubled = seh.ConsumeConductive();
-        int  mult    = doubled ? 2 : 1;
 
         switch (Element)
         {
             case ElementType.Fire:
                 // 화상: 1데미지 × 1턴 (전도 시 2데미지 × 1턴)
-                seh.ApplyBurn(1 * mult, 1);
+                int damage = FireDamage(doubled);
+                seh.ApplyBurn(damage, 1);
                 EffectManager.Instance?.PlayFloorTrigger(Element, unit, doubled);
-                Debug.Log($"[원소바닥] 불 — {unit.name} 화상 {1 * mult}×1턴" + (doubled ? " (전도!)" : ""));
+                Debug.Log($"[원소바닥] 불 — {unit.name} 화상 {damage}×1턴" + (doubled ? " (전도!)" : ""));
                 break;
 
             case ElementType.Wood:
@@ -540,6 +561,18 @@ public class FloorObject : MonoBehaviour
 
             case ObjectType.Element:
             {
+                if (IsFireFloor)
+                {
+                    fireFrames = UnitSpriteCache.LoadBoardFrames("FloorObjects/Shared/Element_Fire_Cycle", FireLoopFrames * 2);
+                    if (fireFrames != null)
+                    {
+                        fireTile = BoardManager.Instance?.GetTile(GridPos);
+                        sr.sprite = fireFrames[0];
+                        sr.color = Color.white;
+                        SetVisualScale(.975f);
+                        break;
+                    }
+                }
                 Sprite elementSprite = UnitSpriteCache.LoadSprite(
                     $"FloorObjects/Shared/Element_{Element}");
                 if (elementSprite != null)

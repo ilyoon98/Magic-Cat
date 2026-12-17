@@ -121,6 +121,20 @@ public sealed class BalancePlay : MonoBehaviour
                     bool Open(V v)=>TileAt(v) && !walls.Contains(v);
                     if(Open(target+V.left)||Open(target+V.right)) axes++;
                     if(Open(target+V.up)||Open(target+V.down)) axes++;
+                    if(verify)
+                    {
+                        var heart=items.Single(f=>f.type==FloorObject.ObjectType.Heart).pos;
+                        var traps=items.Where(f=>f.type==FloorObject.ObjectType.Trap).ToList();
+                        if(Dist(heart,p)>Skill_Teleport.DefaultRange || traps.Count!=2 ||
+                           traps.Any(f=>Dist(f.pos,p)<=1 || f.pos.x==target.x || f.pos.y==target.y))
+                            throw new Exception($"Archmage floor mismatch {i}");
+                        var free=Enumerable.Range(0,64).Select(k=>new V(k%8,k/8))
+                            .Where(v=>!cells.Contains(v)).ToList();
+                        var shots=free.Where(Shot).ToList();
+                        int Gap(V v)=>shots.Min(at=>Dist(v,at));
+                        int best=free.Where(v=>Safe(v) && Dist(v,p)<=Skill_Teleport.DefaultRange).Min(Gap);
+                        if(Gap(heart)!=best) throw new Exception($"Missed opening shot {i}");
+                    }
                 }
                 if(verify && (exits.Count(Safe)<2 || (boss>=0 && axes!=2)))
                     throw new Exception($"Unsafe layout {s}/{m}/{i}");
@@ -219,7 +233,10 @@ public sealed class BalancePlay : MonoBehaviour
     bool Focused => policy=="careful" || policy=="casual";
     // A cooling trap can rearm under a stationary hero. Treat it as a poor place to end a turn.
     bool TrapFloor(V v) => Floor(v)?.Type==FloorObject.ObjectType.Trap;
-    bool SafeStep(V v) => Free(TileAt(v)) && !Trap(v) && !TileAt(v).IsDanger;
+    bool watchFire;
+    bool AvoidFire(V v) => watchFire && Floor(v) is
+        { Type: FloorObject.ObjectType.Element, Element: FloorObject.ElementType.Fire };
+    bool SafeStep(V v) => Free(TileAt(v)) && !Trap(v) && !TileAt(v).IsDanger && !AvoidFire(v);
 
     // Boss tests use the warning and available actions shown on the current board.
     // Prefer finishing a telegraphing enemy or hitting several targets in one line.
@@ -254,6 +271,7 @@ public sealed class BalancePlay : MonoBehaviour
             {
                 bool ignore=v!=p && missed;
                 if(!ignore && TileAt(v).IsDanger) return -1000;
+                if(!ignore && AvoidFire(v)) return -600;
                 if(!ignore && TrapFloor(v)) return Trap(v)?-450:-180;
                 int value=0;
                 if(h.currentHp<h.maxHp && Floor(v)?.Type==FloorObject.ObjectType.Heart) value+=100;
@@ -309,15 +327,53 @@ public sealed class BalancePlay : MonoBehaviour
         return ("end",p);
     }
 
-    IEnumerator Fight(StreamWriter results, StreamWriter trace)
+    // Optional paired boss entry test. The only setup damage is on map 2.
+    readonly Dictionary<(int stage,int seed),string> entries = new();
+    int entryHp;
+    bool healthStudy;
+
+    void PrepareHealth(int hp)
+    {
+        if (Stage.CurrentMap!=2 || hp<1 || hp>3 || Hero.currentHp!=3 || Hero.maxHp!=3)
+            throw new InvalidOperationException("Expected a fresh second map and HP 1..3");
+        // Keep the next layout independent of random draws made by hit effects.
+        var saved=Random.state;
+        if(hp<3) Hero.TakeDamage(3-hp);
+        Random.state=saved;
+        if(Hero.currentHp!=hp) throw new InvalidOperationException("Setup damage failed");
+    }
+
+    void CheckEntry(StreamWriter boards)
+    {
+        if(Stage.CurrentStage!=stage || Stage.CurrentMap!=3 || Hero.currentHp!=entryHp ||
+           Hero.maxHp!=3 || Hero.ActionsUsed!=0 || !Enemies.Any(f=>f.IsBoss))
+            throw new Exception($"Entry mismatch {stage}/{seed}/{entryHp}");
+        string board=Snapshot(false);
+        if(entries.TryGetValue((stage,seed),out var prior) && prior!=board)
+            throw new Exception($"Board changed {stage}/{seed}/{entryHp}");
+        if(prior==null)
+        {
+            entries.Add((stage,seed),board);
+            boards.WriteLine($"{stage},{seed},{board.Replace(',',':')}");
+            boards.Flush();
+        }
+    }
+
+    IEnumerator Fight(StreamWriter results, StreamWriter trace, StreamWriter boards)
     {
         attention=new System.Random(seed);
         PlayerPrefs.SetInt("MapClear_S1_M1",0);
         Random.InitState(seed);
         Game.StartGame(stage);
-        for(int i=1;i<map;i++) Stage.AdvanceMap();
+        for(int i=1;i<map;i++)
+        {
+            if(healthStudy && i==2) PrepareHealth(entryHp);
+            Stage.AdvanceMap();
+        }
         if(map==3 && Arg("-skipWarning","0")=="1") GameUI.Instance.HideBossWarning();
         yield return null;
+        if(healthStudy) CheckEntry(boards);
+        int priorHp=Hero.currentHp,healed=0,lost=0,firstHeal=0,firstHit=0;
         float start=Time.unscaledTime;
         int moves=0,attacks=0,q=0,e=0,inputs=0;
         string id=$"{policy},{stage},{map},{seed}";
@@ -339,6 +395,21 @@ public sealed class BalancePlay : MonoBehaviour
         {
             var h=Hero;
             var foes=Enemies;
+            if(h && priorHp!=h.currentHp)
+            {
+                int delta=h.currentHp-priorHp;
+                if(delta>0)
+                {
+                    healed+=delta;
+                    if(firstHeal==0) firstHeal=turn;
+                }
+                else
+                {
+                    lost-=delta;
+                    if(firstHit==0) firstHit=turn;
+                }
+                priorHp=h.currentHp;
+            }
             peak=Math.Max(peak,foes.Count);
             foreach(var foe in foes) if(foe) seen.Add(foe.GetInstanceID());
             if(firstBossHit==0 && foes.Any(f=>f && f.IsBoss && f.currentHp<f.maxHp)) firstBossHit=turn;
@@ -357,6 +428,10 @@ public sealed class BalancePlay : MonoBehaviour
             int exits=directions.Count(d=>SafeStep(pos+d));
             if(lastTurn!=turn)
             {
+                if(checkGolem && foes.Any(f=>f is GolemUnit && f.HasAttackIntent)){
+                    if(TileAt(pos).IsDanger && exits==0)throw new Exception("trapped "+id+" turn "+turn);
+                    Debug.Log("[Window] "+id+" "+turn+" "+(TileAt(pos).IsDanger?"danger":"safe")+" "+exits);
+                }
                 lastTurn=turn;
                 if(TileAt(pos).IsDanger)
                 {
@@ -372,7 +447,7 @@ public sealed class BalancePlay : MonoBehaviour
             var (action,aim)=Focused?ChooseBoss():Choose();
             occupied.Add(pos);
             string board=string.Join("|",foes.Select(f=>$"{f.name}:{f.GridPos.x+8*f.GridPos.y}:{f.currentHp}:{(f.HasAttackIntent?1:0)}"));
-            trace.WriteLine($"{id},{turn},{Time.frameCount},{pos.x+8*pos.y},{h.currentHp},{(TileAt(pos).IsDanger?1:0)},{action},{aim.x+8*aim.y},{board},{exits}");
+            trace.WriteLine($"{id},{turn},{Time.frameCount},{pos.x+8*pos.y},{h.currentHp},{(TileAt(pos).IsDanger?1:0)},{action},{aim.x+8*aim.y},{board},{exits}"+(healthStudy?$",{entryHp}":""));
             bool ok=true;
             switch(action)
             {
@@ -400,6 +475,11 @@ public sealed class BalancePlay : MonoBehaviour
         string summary=$"{id},{state},{turn},{Hero?.currentHp??0},{killer},{spawns},{seen.Count},{left},{moves},{attacks},{q},{e},{inputs},{occupied.Count},{Time.frameCount-firstFrame},{firstBossHit},{bossCell},{startCell}";
         int bossHp=Enemies.Where(f=>f && f.IsBoss).Sum(f=>f.currentHp);
         summary+=$",{warned},{boxed},{bossWarnings},{overlap},{peak},{bossHp}";
+        if(healthStudy)
+        {
+            if(entryHp+healed-lost!=(Hero?.currentHp??0)) throw new Exception($"HP mismatch {id}");
+            summary+=$",{entryHp},{healed},{lost},{firstHeal},{firstHit}";
+        }
         results.WriteLine(summary);
         results.Flush();trace.Flush();
         Debug.Log("[Balance] "+summary);
@@ -408,7 +488,7 @@ public sealed class BalancePlay : MonoBehaviour
         yield return null;
     }
 
-    static string Snapshot()
+    static string Snapshot(bool includeHealth=true)
     {
         var cells=new List<string>();
         for(int x=0;x<8;x++) for(int y=0;y<8;y++)
@@ -419,7 +499,7 @@ public sealed class BalancePlay : MonoBehaviour
             if(t.OccupiedUnit is EnemyUnit foe) cells.Add($"{foe.EnemyIndex} {pos} {foe.currentHp}");
             if(Floor(pos)) cells.Add($"{Floor(pos).Type} {pos}");
         }
-        return $"{Hero.GridPos} {Hero.currentHp} "+string.Join("|",cells);
+        return $"{Hero.GridPos} "+(includeHealth?Hero.currentHp+" ":"")+string.Join("|",cells);
     }
 
     IEnumerator Retries()
@@ -448,9 +528,96 @@ public sealed class BalancePlay : MonoBehaviour
         }
     }
 
+    // Separate fixture checks, never part of a scored combat.
+    IEnumerator CheckRetryHp()
+    {
+        for(int s=1;s<=3;s++)
+        for(int hp=1;hp<=2;hp++)
+        {
+            Random.InitState(11);
+            Game.StartGame(s);
+            Stage.AdvanceMap();
+            PrepareHealth(hp);
+            Stage.AdvanceMap();
+            GameUI.Instance.HideBossWarning();
+            yield return null;
+            if(Hero.currentHp!=hp) throw new Exception($"Health changed {s}/{hp}");
+            string initial=Snapshot();
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass==0) { Hero.Heal(3); Game.Pause(); }
+                else Hero.TakeDamage(hp);
+                if(Game.CurrentState!=(pass==0?GameManager.GameState.Paused:GameManager.GameState.GameOver)
+                   || !Game.TryRetryCurrentMap()) throw new Exception($"Cannot retry {s}/{hp}/{pass}");
+                GameUI.Instance.HideBossWarning();
+                yield return null;
+                if(Snapshot()!=initial || Stage.CurrentMap!=3 || Stage.CurrentStage!=s ||
+                   Hero.currentHp!=hp || Hero.maxHp!=3 || Game.CurrentState!=GameManager.GameState.PlayerTurn)
+                    throw new Exception($"Retry mismatch {s}/{hp}/{pass}");
+                Debug.Log($"[Balance] entry retry OK {s}/3 hp={hp} pass={pass}");
+            }
+            Game.ReturnToIdle();
+            yield return null;
+            yield return null;
+        }
+    }
+
+    bool checkGolem;
+
+    IEnumerator CheckGaps(){
+        const BindingFlags privateInstance=BindingFlags.NonPublic|BindingFlags.Instance;
+        var turn=typeof(GolemUnit).GetField("giantTurn",privateInstance);
+        var aim=typeof(EnemyUnit).GetField("willAttackNextTurn",privateInstance);
+        var refresh=typeof(TurnManager).GetMethod("RefreshAllEnemyWarnings",privateInstance);
+        var gap=typeof(GolemUnit).GetField("slamGap",privateInstance);
+        foreach(var test in new[]{"wall","blocked","overlap","normal","trap","decline"}){
+            Random.InitState(11);
+            Game.StartGame(2);Stage.AdvanceMap();Stage.AdvanceMap();GameUI.Instance.HideBossWarning();
+            yield return null;
+            EnemyManager.Instance.Reset();WallManager.Instance.ClearAll();FloorObjectManager.Instance.ClearAll();
+            var p=new V(3,4);var end=new V(3,3);Hero.ForceMove(p);
+            var boss=(GolemUnit)EnemySpawnManager.Instance.SpawnEnemy(6,new V(1,3));
+            turn.SetValue(boss,2);
+            if(test!="normal"){
+                WallManager.Instance.PlaceWall(new V(3,5));
+                WallManager.Instance.PlaceWall(new V(2,4));
+                if(test=="trap")FloorObjectManager.Instance.Spawn(FloorObject.ObjectType.Trap,new V(4,4));
+                else WallManager.Instance.PlaceWall(new V(4,4));
+            }
+            if(test=="wall"||test=="decline")WallManager.Instance.PlaceWall(new V(2,3));
+            if(test=="blocked")WallManager.Instance.PlaceWall(end);
+            if(test=="overlap"){
+                var eye=EnemySpawnManager.Instance.SpawnEnemy(7,new V(5,3));
+                aim.SetValue(eye,true);
+            }
+            for(int i=0;i<20;i++)yield return null;
+            refresh.Invoke(TurnManager.Instance,new object[]{true});
+            var safe=test=="normal"?new V(4,4):test=="blocked"?p:end;
+            if(TileAt(safe).IsDanger|| (test=="normal"&&gap.GetValue(boss)!=null))throw new Exception("bad forecast "+test);
+            if(test!="blocked"&&!TileAt(p).IsDanger)throw new Exception("origin not threatened "+test);
+            if(test!="blocked"&&test!="decline"){
+                if(!Hero.TryMove(safe-p))throw new Exception("move rejected "+test);
+                TurnManager.Instance.OnPlayerActed();
+            }
+            for(int i=0;i<24;i++)yield return null;
+            if(TileAt(safe).IsDanger)throw new Exception("moved gap "+test);
+            if(!TileAt(new V(1,2)).IsDanger)throw new Exception("lost slam "+test);
+            int hp=Hero.currentHp;
+            TurnManager.Instance.SkipTurn();
+            yield return null;
+            for(int i=0;i<250 && Game.CurrentState==GameManager.GameState.EnemyTurn;i++) yield return null;
+            if(Game.CurrentState==GameManager.GameState.EnemyTurn)throw new Exception("enemy timeout "+test);
+            if(test=="decline"?Hero.currentHp>=hp:Hero.currentHp!=hp)throw new Exception($"wrong damage {test} {hp}->{Hero.currentHp}");
+            if(test=="wall"&&!TileAt(new V(2,3)).IsWall)throw new Exception("wall moved");
+            Debug.Log($"[GapTest] PASS {test} {hp}->{Hero.currentHp}");
+            Game.ReturnToIdle();yield return null;yield return null;
+        }
+    }
+
     IEnumerator Start()
     {
-        deadline=Time.realtimeSinceStartup+900;
+        deadline=Time.realtimeSinceStartup+1800;
+        Application.SetStackTraceLogType(LogType.Log,StackTraceLogType.None);
         Application.logMessageReceived+=(msg,stack,kind)=>{
             if(stack.Contains("UnityEditor.Search.SearchDatabase")) return;
             if(kind==LogType.Exception || kind==LogType.Error || kind==LogType.Assert) errors++;
@@ -462,12 +629,19 @@ public sealed class BalancePlay : MonoBehaviour
         TitleScreen.Instance.Hide();
         PlayerPrefs.SetInt("MapClear_S1_M1",0);
         bool verify=Arg("-check","0")=="1";
-        Layouts(int.Parse(Arg("-layouts","1024")),verify);
+        checkGolem=Arg("-checkGolem","0")=="1";
+        healthStudy=Arg("-entryHp","")!="";
+        watchFire=Arg("-watchFire","0")=="1";
+        int layouts=int.Parse(Arg("-layouts","1024"));
+        if(layouts>0) Layouts(layouts,verify);
+        if(verify && healthStudy) yield return CheckRetryHp();
         if(verify) yield return Retries();
         using var results=new StreamWriter(Path.Combine(Root,prefix+".csv"));
         using var trace=new StreamWriter(Path.Combine(Root,prefix+"-trace.csv"));
-        results.WriteLine("policy,stage,map,seed,result,turn,hp,killer,initial,seen,left,move,attack,Q,E,inputs,cells,simFrames,firstBossHit,bossCell,startCell,warned,boxed,bossWarnings,overlap,peak,bossHp");
-        trace.WriteLine("policy,stage,map,seed,turn,frame,cell,hp,danger,input,aim,enemies,safeSteps");
+        using var boards=healthStudy?new StreamWriter(Path.Combine(Root,prefix+"-boards.csv")):null;
+        boards?.WriteLine("stage,seed,layout");
+        results.WriteLine("policy,stage,map,seed,result,turn,hp,killer,initial,seen,left,move,attack,Q,E,inputs,cells,simFrames,firstBossHit,bossCell,startCell,warned,boxed,bossWarnings,overlap,peak,bossHp"+(healthStudy?",entryHp,healed,lost,firstHeal,firstHit":""));
+        trace.WriteLine("policy,stage,map,seed,turn,frame,cell,hp,danger,input,aim,enemies,safeSteps"+(healthStudy?",entryHp":""));
         foreach(var value in Arg("-seeds","11").Split(','))
         foreach(var policyName in Arg("-policies","precise,limited,fixed,evade,idle").Split(','))
         foreach(var level in Arg("-maps","11,12,13,21,22,23,31,32,33").Split(','))
@@ -475,8 +649,32 @@ public sealed class BalancePlay : MonoBehaviour
             seed=int.Parse(value);
             policy=policyName;
             stage=level[0]-'0'; map=level[1]-'0';
-            yield return Fight(results,trace);
+            if(healthStudy && map!=3) throw new Exception("Entry HP requires a boss map");
+            if(healthStudy && stage==3 && Focused) continue; // Aster uses the teleport policy.
+            if(healthStudy && stage!=3 && policy=="precise" && Arg("-policies","").Split(',').Contains("careful"))
+                continue;
+            foreach(var hp in Arg("-entryHp","3").Split(','))
+            {
+                entryHp=int.Parse(hp);
+                yield return Fight(results,trace,boards);
+            }
         }
+        // Run passive controls after the scored fights so their animation timing stays independent.
+        if(healthStudy && Arg("-controlSeeds","")!="")
+        {
+            foreach(var value in Arg("-controlSeeds","").Split(','))
+            foreach(var policyName in new[]{"idle","fixed","evade"})
+            foreach(var level in Arg("-maps","33").Split(','))
+            foreach(var hp in Arg("-entryHp","3").Split(','))
+            {
+                stage=level[0]-'0'; map=level[1]-'0';
+                seed=int.Parse(value);
+                policy=policyName;
+                entryHp=int.Parse(hp);
+                yield return Fight(results,trace,boards);
+            }
+        }
+        if(checkGolem) yield return CheckGaps();
         Debug.Log("[Balance] complete");
         EditorApplication.Exit(errors==0?0:1);
     }

@@ -7,7 +7,8 @@ using UnityEngine;
 public class Skill_Teleport : SkillBase
 {
     public int maxCharges    = 2;
-    public int teleportRange = 3;
+    internal const int DefaultRange = 3;
+    public int teleportRange = DefaultRange;
     public int rechargeEveryNTurns = 2;
 
     private int charges;

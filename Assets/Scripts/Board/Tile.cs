@@ -424,9 +424,11 @@ public class Tile : MonoBehaviour
         return WithAlpha(highlightColor, type == HighlightType.TeleportTarget ? 0.32f : 0.19f);
     }
 
-    private void RefreshTeleportLandingMark()
+    internal void RefreshTeleportLandingMark()
     {
-        bool visible = (IsTeleportHighlight(CurrentHighlight) || CurrentHighlight == HighlightType.Move) && !IsWall;
+        // Fire already has its own animated movement corners.
+        bool move = CurrentHighlight == HighlightType.Move && FloorObjectManager.Instance?.GetAt(GridPos)?.IsFireFloor != true;
+        bool visible = (IsTeleportHighlight(CurrentHighlight) || move) && !IsWall;
         if (visible && teleportLandingMark == null)
         {
             teleportLandingMark = AddFootSprite("StepCorners",GetDangerMarkerSprite(),5,1f,1f);

@@ -37,6 +37,7 @@ public class FloorObjectManager : MonoBehaviour
             : Vector3.one * 0.6f;
 
         objects[pos] = obj;
+        if (obj.IsFireFloor) BoardManager.Instance.GetTile(pos)?.RefreshTeleportLandingMark();
         BoardManager.Instance?.NotifyLayoutChanged();
         return obj;
     }
@@ -69,6 +70,7 @@ public class FloorObjectManager : MonoBehaviour
         if (objects.TryGetValue(obj.GridPos, out var current) && current == obj)
         {
             objects.Remove(obj.GridPos);
+            if (obj.IsFireFloor) BoardManager.Instance?.GetTile(obj.GridPos)?.RefreshTeleportLandingMark();
             ReleaseEarthWall(obj);
             BoardManager.Instance?.NotifyLayoutChanged();
         }

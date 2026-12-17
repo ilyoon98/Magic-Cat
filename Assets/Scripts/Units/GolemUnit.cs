@@ -23,6 +23,10 @@ public class GolemUnit : EnemyUnit
     protected override string AttackIntentName => "광역 공격";
     private const float SlamWindup = 0.15f;
     private int giantTurn = 0;
+    // Chosen once per warning. The opening stays put when the player moves.
+    private Vector2Int? slamGap;
+    private static readonly Vector2Int[] Steps =
+        { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
     private readonly Dictionary<Vector2Int, Vector2Int> wallRoutes = new();
     private readonly List<SpriteRenderer> routeMarks = new();
 
@@ -56,6 +60,7 @@ public class GolemUnit : EnemyUnit
     // ── 턴 2: 5×5 경고 ──────────────────────────────────────────────────────
     private void ExecuteWarningTurn()
     {
+        slamGap = null;
         ClearAoeDanger();
         RefreshWarning();
         ShowAttackIntent(true);
@@ -68,7 +73,7 @@ public class GolemUnit : EnemyUnit
         ClearAoeDanger();
         GameUI.Instance?.ShowNotify($"💀 {CombatHitSource.GetEnemyName(this)} 광역 공격!", 1.2f);
 
-        bool hitsPlayer = IsInAoeRange(player.GridPos);
+        bool hitsPlayer = IsInAoeRange(player.GridPos) && player.GridPos != slamGap;
         Vector3 quakeTarget = hitsPlayer
             ? player.transform.position
             : transform.position + Vector3.down * 0.8f;
@@ -106,8 +111,59 @@ public class GolemUnit : EnemyUnit
     private List<Vector2Int> GetLaunchWalls(WallManager walls)
     {
         var positions = walls.GetWallPositions();
-        positions.RemoveAll(pos => !IsInAoeRange(pos));
+        positions.RemoveAll(pos => !IsInAoeRange(pos) ||
+            (slamGap.HasValue && LaunchCrosses(pos, slamGap.Value)));
         return positions;
+    }
+
+    private bool LaunchCrosses(Vector2Int wall, Vector2Int cell)
+    {
+        Vector2Int delta = cell - wall;
+        Vector2Int direction = GridUtil.SnapToCardinal(wall - GridPos);
+        int distance = Mathf.Abs(delta.x) + Mathf.Abs(delta.y);
+        return distance > 0 && delta == direction * distance;
+    }
+
+    // Evaluate the whole board after all enemy intents have been refreshed.
+    internal void EnsureEscape(PlayerUnit player, List<EnemyUnit> enemies)
+    {
+        if (giantTurn % 3 != 2 || !IsAlive || slamGap.HasValue) return;
+        var board = BoardManager.Instance;
+        var origin = player.GridPos;
+        if (!board.GetTile(origin).IsDanger) return;
+
+        // When all neighbors are obstructed, leave the player's current square clear.
+        Vector2Int gap = origin;
+        int bestCost = int.MaxValue;
+        var walls = WallManager.Instance;
+        var launchWalls = walls != null ? GetLaunchWalls(walls) : null;
+        foreach (var step in Steps)
+        {
+            var cell = origin + step;
+            var tile = board.GetTile(cell);
+            if (tile == null || tile.IsWall || tile.IsOccupied) continue;
+            var floor = FloorObjectManager.Instance?.GetAt(cell);
+            if (floor != null && (floor.Type == FloorObject.ObjectType.Trap || floor.IsFireFloor)) continue;
+            if (!tile.IsDanger) return;
+
+            // Prefer opening a single edge tile over interrupting walls or another attacker.
+            int cost = 0;
+            foreach (var enemy in enemies)
+                if (enemy != null && enemy.IsPreparingStrikeAt(cell)) cost += 100;
+            if (launchWalls != null)
+                foreach (var wall in launchWalls)
+                    if (LaunchCrosses(wall, cell)) cost += 10;
+            var offset = cell - GridPos;
+            cost -= Mathf.Abs(offset.x) + Mathf.Abs(offset.y);
+            if (cost >= bestCost) continue;
+            bestCost = cost;
+            gap = cell;
+        }
+
+        slamGap = gap;
+        foreach (var enemy in enemies)
+            if (enemy != null && enemy.IsPreparingStrikeAt(gap)) enemy.CancelPreparedStrike();
+        RefreshWarning();
     }
 
     // ── 5×5 사각 범위 확인 ──────────────────────────────────────────────────
@@ -125,7 +181,7 @@ public class GolemUnit : EnemyUnit
             if (dx == 0 && dy == 0) continue;
             Vector2Int pos = GridPos + new Vector2Int(dx, dy);
             Tile tile = BoardManager.Instance.GetTile(pos);
-            if (tile != null && !tile.IsWall) danger.Add(pos);
+            if (tile != null && !tile.IsWall && pos != slamGap) danger.Add(pos);
         }
     }
 

@@ -107,6 +107,31 @@ public partial class EffectManager : MonoBehaviour, IEnemyPresentationEffects
         PlayPrefab(palette?.heal, pos, 1.38f, 1.3f);
         SpawnFallback(pos, FallbackFxStyle.Heal);
     }
+
+    // Heart pickups keep the normal heal feedback. The wings only appear on collection.
+    internal void PlayHeartPickup(Vector3 position)
+    {
+        var frames = UnitSpriteCache.LoadBoardFrames("Effects/HeartPickup", 16, 56);
+        if (frames != null) StartCoroutine(AnimateHeartPickup(position, frames));
+    }
+
+    private IEnumerator AnimateHeartPickup(Vector3 position, Sprite[] frames)
+    {
+        var wings = AcquireMark(frames[0], 8);
+        bool reduced = CombatPresentationSettings.Density == 0;
+        wings.transform.SetPositionAndRotation(position, Quaternion.identity);
+        wings.transform.localScale = Vector3.one * (reduced ? .85f : 1f);
+        wings.color = new Color(1f, 1f, 1f, reduced ? .65f : 1f);
+        float elapsed = 0f;
+        while (elapsed * 24f < frames.Length)
+        {
+            wings.sprite = frames[(int)(elapsed * 24f)];
+            yield return null;
+            if (Time.timeScale > 0f) elapsed += Time.unscaledDeltaTime;
+        }
+        ReleasePooledObject(wings.gameObject, attackStreakPool, MaxSpritePoolSize);
+    }
+
     public void PlayFireHit(Vector3 pos)    => Spawn(palette?.fire, pos, FallbackFxStyle.Fire);
     public void PlayWaterHit(Vector3 pos)   => Spawn(palette?.water, pos, FallbackFxStyle.Water, 1.18f);
     public void PlayEarthHit(Vector3 pos)   => Spawn(palette?.earth, pos, FallbackFxStyle.Earth);

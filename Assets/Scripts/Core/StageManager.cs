@@ -169,7 +169,10 @@ public class StageManager : MonoBehaviour
         };
         var enemyPositions = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize,
             bossIndex, CurrentStage);
-        var floorPositions = PickFloorPositions(floorTypes, playerPos, occupied, boardSize);
+        var floorPositions = CurrentStage == 3 && CurrentMap == 3 &&
+                             bossIndex >= 0 && bossIndex < enemyPositions.Count
+            ? PickArchmageFloors(floorTypes, playerPos, enemyPositions[bossIndex], walls, occupied, boardSize)
+            : PickFloorPositions(floorTypes, playerPos, occupied, boardSize);
         var layout = new MapLayout { PlayerPosition = playerPos, Walls = walls };
         for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPositions.Count); i++)
             layout.Enemies.Add((enemyTypes[i], enemyPositions[i]));
@@ -232,6 +235,56 @@ public class StageManager : MonoBehaviour
 
         PortraitPanel.Instance?.SetStage(CurrentStage);
         GameUI.Instance?.Refresh();
+    }
+
+    // 3-3은 대마법사가 이동하지 않는다. 고정된 공격 축에 포획진이 재장전되지 않게
+    // 하고, 첫 이동으로 하트를 먹으며 바로 사격할 수 있는 자리를 우선한다.
+    private static List<Vector2Int> PickArchmageFloors(List<FloorObject.ObjectType> types,
+        Vector2Int player, Vector2Int boss, List<Vector2Int> walls, HashSet<Vector2Int> occupied, int boardSize)
+    {
+        var cells = ShuffledFreeCells(occupied, boardSize);
+        int count = Mathf.Min(types.Count, cells.Count);
+        bool OnAxis(Vector2Int p) => p.x == boss.x || p.y == boss.y;
+        int Distance(Vector2Int a, Vector2Int b) =>
+            Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
+        bool CanShoot(Vector2Int p)
+        {
+            if (!OnAxis(p)) return false;
+            var step = GridUtil.SnapToCardinal(boss - p);
+            for (var at = p + step; at != boss; at += step)
+                if (walls.Contains(at)) return false;
+            return true;
+        }
+
+        // 같은 셔플의 미사용 칸 안에서만 교환해 중복과 추가 난수 소비를 막는다.
+        for (int i = 0; i < count; i++)
+        {
+            int pick;
+            if (types[i] == FloorObject.ObjectType.Heart)
+            {
+                // 즉시 사격할 수 없으면 사격선까지 가장 적게 이동하는 하트 칸을 고른다.
+                var firingCells = cells.FindAll(CanShoot);
+                int bestDistance = int.MaxValue;
+                pick = -1;
+                for (int j = i; j < cells.Count && bestDistance > 0; j++)
+                {
+                    var cell = cells[j];
+                    if (Distance(player, cell) > Skill_Teleport.DefaultRange) continue;
+                    int gap = boardSize * 2;
+                    foreach (var shot in firingCells)
+                        gap = Mathf.Min(gap, Distance(cell, shot));
+                    if (gap >= bestDistance) continue;
+                    bestDistance = gap;
+                    pick = j;
+                }
+            }
+            else if (types[i] == FloorObject.ObjectType.Trap)
+                pick = cells.FindIndex(i, p => !OnAxis(p) && (p - player).sqrMagnitude > 1);
+            else continue;
+
+            if (pick >= 0) (cells[i], cells[pick]) = (cells[pick], cells[i]);
+        }
+        return cells.GetRange(0, count);
     }
 
     // 맵 전환 시 이전 위치와 체력을 이어받는다. 함정 때문에 퇴로가 하나로
