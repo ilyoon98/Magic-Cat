@@ -54,14 +54,14 @@ public class Skill_BlackMagic : SkillBase
             FirePenetratingLine(caster, dir, perpOffset: perpA, damage: caster.attackDamage * 2, empowered: true);
             FirePenetratingLine(caster, dir, perpOffset: perpB, damage: caster.attackDamage * 2, empowered: true);
 
-            GameUI.Instance?.ShowNotify("⬛ 흑마법 강화 — 광폭 관통!", 1.5f);
+            GameUI.Instance?.ShowNotify("흑마법 강화  ·  광폭 관통!", 1.5f);
             bw.OnEmpoweredSkillUsed(BlackWhitePlayerUnit.Mode.Black);
         }
         else
         {
             // 일반: 직선 관통
             FirePenetratingLine(caster, dir, damage: caster.attackDamage, empowered: false);
-            GameUI.Instance?.ShowNotify("⬛ 흑마법 — 직선 관통!", 1.0f);
+            GameUI.Instance?.ShowNotify("흑마법  ·  직선 관통!", 1.0f);
         }
 
         // 4. 게이지 충전 (강화가 아닐 때만)

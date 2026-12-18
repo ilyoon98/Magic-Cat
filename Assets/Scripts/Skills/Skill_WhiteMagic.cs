@@ -61,12 +61,12 @@ public class Skill_WhiteMagic : SkillBase
 
         if (empowered)
         {
-            GameUI.Instance?.ShowNotify($"⬜ 백마법 강화 — 신성 지역 {placed}칸!", 1.5f);
+            GameUI.Instance?.ShowNotify($"백마법 강화  ·  신성 지역 {placed}칸!", 1.5f);
             bw.OnEmpoweredSkillUsed(BlackWhitePlayerUnit.Mode.White);
         }
         else
         {
-            GameUI.Instance?.ShowNotify($"⬜ 백마법 — 신성 지역 {placed}칸!", 1.0f);
+            GameUI.Instance?.ShowNotify($"백마법  ·  신성 지역 {placed}칸!", 1.0f);
             bw.AddGauge(BlackWhitePlayerUnit.Mode.White, BlackWhitePlayerUnit.GaugeStep);
         }
 

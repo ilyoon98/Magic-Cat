@@ -21,7 +21,7 @@ public class PortraitPanel : MonoBehaviour
     private readonly Image[] heartLossGlows = new Image[3];
     private readonly Image[] lostHeartImages = new Image[3];
     private readonly float[] heartLossStarted = { -1f, -1f, -1f };
-    private static readonly Color EmptyHeart = new Color(0.31f, 0.37f, 0.46f, 0.84f);
+    private static readonly Color EmptyHeart = new Color32(91, 113, 139, 255);
     private const float HeartLossDuration = 0.48f;
     private int displayedHp;
     private Image elementHalo;
@@ -71,8 +71,8 @@ public class PortraitPanel : MonoBehaviour
 
     // ── 흑/백 게이지 UI (2스테이지 전용) ────────────────────────────────
     private GameObject gaugeRoot;
-    private Image whiteFill;          // 백마법 채움 (오른쪽 ← 중앙)
-    private Image blackFill;          // 흑마법 채움 (왼쪽 → 중앙)
+    private Image whiteFill;          // 백마법 채움 (중앙 → 오른쪽)
+    private Image blackFill;          // 흑마법 채움 (왼쪽 ← 중앙)
     private Image whiteEndGlow;       // 바 오른쪽 끝 강화 이펙트 (백 Gauge>=100)
     private Image blackEndGlow;       // 바 왼쪽 끝 강화 이펙트 (흑 Gauge<=0)
     private Text gaugeStateText;      // 현재 기울기와 강화까지 남은 행동을 설명
@@ -156,6 +156,7 @@ public class PortraitPanel : MonoBehaviour
 
     // topBar = GameUI가 미리 생성해서 넘겨주는 TopPanel의 Transform
     private Text heroName, hpValue, resourceLabel;
+    internal RectTransform Vitals { get; private set; }
     private readonly Image[] slots = new Image[2];
     private readonly float[] selection = new float[2];
     private void RefreshSelection()
@@ -184,7 +185,9 @@ public class PortraitPanel : MonoBehaviour
         ringTurn = portraitRing.GetComponent<RuneTurn>();
         BuildBigPortrait(side);
         BuildLeftSkillBar(actions);
-        BuildGaugeBar(side);
+        Vitals = BattlePixelStyle.Plate(side, "Vitals", new Vector2(.5f, 0f),
+            new Vector2(0, 111), new Vector2(422, 222), BattlePixelStyle.Panel).rectTransform;
+        BuildGaugeBar(Vitals);
         BuildTopBarInfo(topBar,side);
         RefreshPortraitLayout();
     }
@@ -197,12 +200,12 @@ public class PortraitPanel : MonoBehaviour
             new Vector2(476,64),"",36,BattlePixelStyle.Paper,TextAnchor.MiddleLeft);
         charNameText = StarLayout.TextAt(side,"Class",0,373,382,46,"",25,StarLayout.Mint);
         heroName = StarLayout.TextAt(side,"Hero",0,313,382,74,"",52,BattlePixelStyle.Paper);
-        StarLayout.TextAt(side,"HealthLabel",-130,-221,65,52,"HP",28,BattlePixelStyle.Muted);
-        hpValue = StarLayout.TextAt(side,"Health",128,-221,100,55,"",31,BattlePixelStyle.Paper);
-        var hp = StarLayout.Box(side,"HealthRow",0,-221,167,51,Color.clear);
+        StarLayout.TextAt(Vitals,"HealthLabel",-151,66,65,52,"HP",28,BattlePixelStyle.Muted);
+        hpValue = StarLayout.TextAt(Vitals,"Health",144,66,94,55,"",34,BattlePixelStyle.Paper);
+        var hp = StarLayout.Box(Vitals,"HealthRow",-7,66,192,58,Color.clear);
         BuildHpDisplay(hp.transform);
-        BattlePixelStyle.Rule(side,682,20);
-        var strip = StarLayout.Box(side,"Resource",0,-338,374,88,Color.clear).rectTransform;
+        BattlePixelStyle.Rule(Vitals,88,20);
+        var strip = StarLayout.Box(Vitals,"Resource",0,-41,374,88,Color.clear).rectTransform;
         resourceLabel = StarLayout.TextAt(strip,"ResourceLabel",-33,0,304,60,"",26,BattlePixelStyle.Paper,TextAnchor.MiddleLeft);
         elementHalo = MakeIcon(strip,"ElementHalo",new Vector2(.76f,.5f),52);
         elementHalo.sprite = AtlasUI.Get(AtlasUI.Shape.Seal);
@@ -334,6 +337,17 @@ public class PortraitPanel : MonoBehaviour
         BuildSkillIconSlot(actions,1,"E",277);
     }
 
+    internal void SetSkillKeys(string first, string second)
+    {
+        for (int i = 0; i < skillKeyTxts.Length; i++)
+        {
+            var label = skillKeyTxts[i];
+            if (label == null) continue;
+            label.text = i == 0 ? first : second;
+            label.fontSize = label.text.Length > 1 ? 28 : 34;
+        }
+    }
+
     private void BuildSkillIconSlot(Transform parent, int idx, string key, float top)
     {
         var slot = BattlePixelStyle.Plate(parent, $"Skill{key}Slot", new Vector2(0.5f, 1f),
@@ -380,7 +394,7 @@ public class PortraitPanel : MonoBehaviour
 
     // ── 흑/백 슬라이더 게이지 바 (2스테이지 전용) ──────────────────────
     //
-    //  [⬜ 백 | ← whiteFill | CENTER | blackFill → | 흑 ⬛]
+    //  [흑 | ← blackFill | CENTER | whiteFill → | 백]
     //
     //  Gauge=50  : 양쪽 fill=0 (중앙만 보임)
     //  Gauge<50  : blackFill  grows left from center  (50-Gauge)/50
@@ -431,25 +445,15 @@ public class PortraitPanel : MonoBehaviour
         UITheme.StyleText(gaugeStateText);
         gaugeStateText.raycastTarget = false;
 
-        // ── 레이블: 백(왼쪽) + 강화 글로우 ─────────────────────────────────
+        // 강화 배경은 글자 뒤에서만 밝힌다.
+        whiteEndGlow = MakeBarHalf(gaugeRoot.transform, "WhiteEndGlow",
+            new Vector2(0.91f, 0.04f), new Vector2(0.99f, 0.48f), Color.clear);
+        blackEndGlow = MakeBarHalf(gaugeRoot.transform, "BlackEndGlow",
+            new Vector2(0.01f, 0.04f), new Vector2(0.09f, 0.48f), Color.clear);
         MakeGaugeLabel(gaugeRoot.transform, "LabelWhite", "백",
-            new Vector2(0.91f, 0f), new Vector2(0.99f, 0.52f),
-            new Color(0.70f, 0.85f, 1.00f));
-
-        // 백 강화 이펙트 — 레이블과 같은 영역에 겹쳐서 표시
-        whiteEndGlow = MakeEndGlow(gaugeRoot.transform, "WhiteEndGlow",
-            new Vector2(0.91f, 0.04f), new Vector2(0.99f, 0.48f),
-            new Color(0.55f, 0.88f, 1.00f, 0f));   // 초기 투명
-
-        // ── 레이블: 흑(왼쪽) + 강화 글로우 ───────────────────────────────
+            new Vector2(0.91f, 0f), new Vector2(0.99f, 0.52f), new Color(0.78f, 0.91f, 1f));
         MakeGaugeLabel(gaugeRoot.transform, "LabelBlack", "흑",
-            new Vector2(0.01f, 0f), new Vector2(0.09f, 0.52f),
-            new Color(0.78f, 0.48f, 1.00f));
-
-        // 흑 강화 이펙트
-        blackEndGlow = MakeEndGlow(gaugeRoot.transform, "BlackEndGlow",
-            new Vector2(0.01f, 0.04f), new Vector2(0.09f, 0.48f),
-            new Color(0.80f, 0.30f, 1.00f, 0f));   // 초기 투명
+            new Vector2(0.01f, 0f), new Vector2(0.09f, 0.52f), new Color(0.89f, 0.72f, 1f));
 
         // ── 바 본체 영역 (10% ~ 90%) ────────────────────────────────────────
         var barArea = new GameObject("BarArea");
@@ -463,20 +467,16 @@ public class PortraitPanel : MonoBehaviour
             new Vector2(.5f, 0f), new Vector2(1f, 1f),
             new Color(0.12f, 0.18f, 0.35f)); // 어두운 파랑
 
-        // 백 채움: 중앙에서 오른쪽으로 채움 (Origin=Left)
-        whiteFill = MakeBarFill(whiteBg.transform, "WhiteFill",
-            new Color(0.40f, 0.70f, 1.00f),          // 밝은 파랑
-            Image.OriginHorizontal.Left);
+        whiteFill = MakeBarHalf(whiteBg.transform, "WhiteFill",
+            Vector2.zero, Vector2.up, new Color(0.40f, 0.70f, 1f));
 
         // ── 왼쪽 절반 배경 (흑마법 영역) ──────────────────────────────────
         var blackBg = MakeBarHalf(barArea.transform, "BlackBG",
             new Vector2(0f, 0f), new Vector2(.5f, 1f),
             new Color(0.15f, 0.05f, 0.25f)); // 어두운 보라
 
-        // 흑 채움: 중앙에서 왼쪽으로 채움 (Origin=Right)
-        blackFill = MakeBarFill(blackBg.transform, "BlackFill",
-            new Color(0.60f, 0.15f, 0.90f),          // 밝은 보라
-            Image.OriginHorizontal.Right);
+        blackFill = MakeBarHalf(blackBg.transform, "BlackFill",
+            Vector2.right, Vector2.one, new Color(0.60f, 0.15f, 0.90f));
 
         // ── 중앙 마커 ────────────────────────────────────────────────────────
         // 두 번의 마법 사용으로 끝에 닿는 규칙을 눈금만으로 이해할 수 있게 한다.
@@ -516,18 +516,17 @@ public class PortraitPanel : MonoBehaviour
         gaugeCursorImage.color = UITheme.FrostText;
         gaugeCursorImage.raycastTarget = false;
 
-        // ── 초기 fill 0 (Gauge=50, 중앙) ────────────────────────────────────
-        whiteFill.fillAmount = 0f;
-        blackFill.fillAmount = 0f;
-
         gaugeRoot.SetActive(false); // SetStage(2) 시 활성화
     }
 
     private void ApplyAnimatedGaugeVisual(float gauge)
     {
         float clamped = Mathf.Clamp(gauge, 0f, 100f);
-        whiteFill.fillAmount = clamped > 50f ? (clamped - 50f) / 50f : 0f;
-        blackFill.fillAmount = clamped < 50f ? (50f - clamped) / 50f : 0f;
+        // 스프라이트 없는 단색 Image는 fillAmount가 적용되지 않으므로 실제 폭을 조절한다.
+        float whiteStrength = Mathf.InverseLerp(50f, 100f, clamped);
+        float blackStrength = Mathf.InverseLerp(50f, 0f, clamped);
+        whiteFill.rectTransform.anchorMax = new Vector2(whiteStrength, 1f);
+        blackFill.rectTransform.anchorMin = new Vector2(1f - blackStrength, 0f);
 
         if (gaugeCursor != null)
         {
@@ -543,8 +542,6 @@ public class PortraitPanel : MonoBehaviour
             gaugeCursor.localScale = Vector3.one * pulse;
         }
 
-        float whiteStrength = Mathf.InverseLerp(50f, 100f, clamped);
-        float blackStrength = Mathf.InverseLerp(50f, 0f, clamped);
         if (gaugeCursorImage != null)
         {
             Color neutral = new Color(0.92f, 0.96f, 1f, 1f);
@@ -555,12 +552,12 @@ public class PortraitPanel : MonoBehaviour
 
         if (whiteEndGlow != null)
         {
-            float alpha = Mathf.InverseLerp(92f, 100f, clamped) * 0.80f;
+            float alpha = Mathf.InverseLerp(92f, 100f, clamped) * 0.24f;
             whiteEndGlow.color = new Color(0.55f, 0.88f, 1f, alpha);
         }
         if (blackEndGlow != null)
         {
-            float alpha = Mathf.InverseLerp(8f, 0f, clamped) * 0.80f;
+            float alpha = Mathf.InverseLerp(8f, 0f, clamped) * 0.28f;
             blackEndGlow.color = new Color(0.80f, 0.30f, 1f, alpha);
         }
     }
@@ -586,24 +583,6 @@ public class PortraitPanel : MonoBehaviour
         return img;
     }
 
-    private Image MakeBarFill(Transform parent, string name,
-                               Color fillColor, Image.OriginHorizontal origin)
-    {
-        var go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        var rt = go.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
-        var img = go.AddComponent<Image>();
-        img.color      = fillColor;
-        img.type       = Image.Type.Filled;
-        img.fillMethod = Image.FillMethod.Horizontal;
-        img.fillOrigin = (int)origin;
-        img.fillAmount = 0f;
-        img.raycastTarget = false;
-        return img;
-    }
-
     private void MakeGaugeLabel(Transform parent, string name, string text,
                                  Vector2 anchorMin, Vector2 anchorMax, Color color)
     {
@@ -620,21 +599,6 @@ public class PortraitPanel : MonoBehaviour
         txt.font      = UITheme.BodyFont;
         UITheme.StyleText(txt);
         txt.raycastTarget = false;
-    }
-
-    /// <summary>바 끝 강화 이펙트용 반투명 Image (레이블 위에 겹쳐 표시)</summary>
-    private Image MakeEndGlow(Transform parent, string name,
-                               Vector2 anchorMin, Vector2 anchorMax, Color initColor)
-    {
-        var go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        var rt = go.AddComponent<RectTransform>();
-        rt.anchorMin = anchorMin; rt.anchorMax = anchorMax;
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
-        var img = go.AddComponent<Image>();
-        img.color = initColor;
-        img.raycastTarget = false;
-        return img;
     }
 
     // ── 우측 대형 초상화 ──────────────────────────────────────────────────
@@ -809,7 +773,7 @@ public class PortraitPanel : MonoBehaviour
                 skillIconImgs[i].color  = sp != null ? Color.white : new Color(0.5f, 0.55f, 0.6f);
             }
 
-            // 강화 아이콘 (없으면 null — 링 색상으로만 표현)
+            // 강화 아이콘이 없으면 기본 아이콘과 강화 문구를 사용한다.
             string empPath = $"SkillIcons/Stage{stage}/Stage{stage}_{keys[i]}_Empowered";
             skillIconEmpoweredSprites[i] = LoadSprite(empPath);
         }
@@ -1112,6 +1076,7 @@ public class PortraitPanel : MonoBehaviour
 
 
         displayedHp = player.currentHp;
+        hpValue.color = displayedHp == 1 ? BattlePixelStyle.Warning : BattlePixelStyle.Paper;
         Color filledHeart = displayedHp <= 1 ? new Color(1f, 0.36f, 0.40f)
             : displayedHp == 2 ? new Color(1f, 0.58f, 0.45f) : new Color(1f,.54f,.54f);
         for (int i = 0; i < hpHearts.Length; i++)
@@ -1172,17 +1137,6 @@ public class PortraitPanel : MonoBehaviour
                         : new Color(0.82f, 0.54f, 1f);
                 }
             }
-
-            // ── 스킬 아이콘 강화 표현 (링 색상 + 아이콘 교체 + 이름 텍스트) ───
-            // [0]=Q=흑마법
-            ApplyEmpoweredSkillVisual(0, player.GetSkill(1), bwGauge.BlackEmpowered,
-                new Color(0.85f, 0.25f, 1.00f), // 강화 링 색상: 밝은 보라
-                "<color=#CC44FF>✦</color>");
-
-            // [1]=E=백마법
-            ApplyEmpoweredSkillVisual(1, player.GetSkill(2), bwGauge.WhiteEmpowered,
-                new Color(0.45f, 0.92f, 1.00f), // 강화 링 색상: 밝은 하늘
-                "<color=#44CCFF>✦</color>");
         }
     }
 
@@ -1249,42 +1203,6 @@ public class PortraitPanel : MonoBehaviour
         elementHalo.enabled = currentElementImage.enabled;
     }
 
-    /// <summary>
-    /// 강화 상태일 때 스킬 슬롯 시각 효과를 적용한다.
-    ///   · empowered=true  → 링 색상 변경 + 아이콘 스프라이트 교체 + 이름 "강화!" 표시
-    ///   · empowered=false → 기본 아이콘으로 복원 (링/이름은 RefreshSkillIcon이 담당)
-    /// </summary>
-    private void ApplyEmpoweredSkillVisual(int idx, SkillBase skill, bool empowered,
-                                            Color empoweredRingColor, string empoweredLabel)
-    {
-        if (empowered)
-        {
-            int cd = skill?.DisplayCooldown ?? 1;
-
-            // 링: 쿨타임 없을 때만 강화 색상으로 덮어쓰기
-            if (skillFillRings[idx] != null && cd <= 0)
-                skillFillRings[idx].color = empoweredRingColor;
-
-            // 아이콘: 강화 스프라이트가 있으면 교체
-            if (skillIconImgs[idx] != null)
-            {
-                if (skillIconEmpoweredSprites[idx] != null)
-                    skillIconImgs[idx].sprite = skillIconEmpoweredSprites[idx];
-                if (cd <= 0) skillIconImgs[idx].color = Color.white;
-            }
-
-            // 이름 텍스트: 쿨타임 없을 때만 강화 레이블 표시
-            if (skillNameTxts[idx] != null && cd <= 0)
-                skillNameTxts[idx].text = $"{skill?.skillName}\n{empoweredLabel}";
-        }
-        else
-        {
-            // 강화 해제 → 기본 아이콘으로 복원 (링/이름은 이미 RefreshSkillIcon이 설정)
-            if (skillIconImgs[idx] != null && skillIconBaseSprites[idx] != null)
-                skillIconImgs[idx].sprite = skillIconBaseSprites[idx];
-        }
-    }
-
     private void RefreshSkillIcon(int idx, SkillBase skill, PlayerUnit player)
     {
         if (skill == null)
@@ -1332,6 +1250,11 @@ public class PortraitPanel : MonoBehaviour
             ? (int)elemental.CurrentElement + 1 : 0;
         bool usable = inPlayerTurn && cd <= 0 && hasAction;
         skillMotion[idx]?.SetProgress(fillAmt, identity, usable);
+        bool empowered = player is BlackWhitePlayerUnit mage
+            && (idx == 0 ? mage.BlackEmpowered : mage.WhiteEmpowered);
+        if (player is BlackWhitePlayerUnit && skillIconImgs[idx] != null)
+            skillIconImgs[idx].sprite = empowered && skillIconEmpoweredSprites[idx] != null
+                ? skillIconEmpoweredSprites[idx] : skillIconBaseSprites[idx];
 
         if (skillNameTxts[idx] != null)
         {
@@ -1342,6 +1265,9 @@ public class PortraitPanel : MonoBehaviour
                 : cd > 0 ? $"{displayName}\n<color=#F1BF7A>{cd}턴</color>"
                 : skill.IsFree ? $"{displayName}\n<color=#80EEDB>행동 소모 없음</color>"
                 : !hasAction ? $"{displayName}\n사용 완료"
+                : empowered && usable ? displayName + (idx == 0
+                    ? "\n<color=#E3A4FF>강화  최대 3줄</color>"
+                    : "\n<color=#83E3FF>강화  최대 9칸</color>")
                 : skill is Skill_ArcaneBlast ? $"{displayName}\n관통 2 · 잔상 1"
                 : maxCd>0 ? $"{displayName}\n쿨타임 {maxCd}턴" : displayName;
         }

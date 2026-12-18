@@ -25,6 +25,7 @@ public class PlayerInputController : MonoBehaviour
     private readonly BattleGamepadInput gamepadInput = new BattleGamepadInput();
     private BattleTargetCursor targetCursor;
     private bool gamepadAiming;
+    private Gamepad hintDevice;
     private Vector2Int gamepadAimCell = new Vector2Int(-1, -1);
     private Vector2Int lastMoveDirection = Vector2Int.up;
 
@@ -61,7 +62,9 @@ public class PlayerInputController : MonoBehaviour
         player      = p;
         playerEffects = p.GetComponent<StatusEffectHandler>();
         turnManager = TurnManager.Instance;
-        GameUI.Instance?.SetEndTurnInput(false);
+        gamepadAiming = false;
+        hintDevice = null;
+        GameUI.Instance?.SetBattleInput(null);
     }
 
     // ── 이동 가능 타일 하이라이트 ─────────────────────────────────────────
@@ -149,6 +152,9 @@ public class PlayerInputController : MonoBehaviour
         if (picker != null && picker.ConsumedThisFrame) return;
         if (picker != null && picker.IsOpen)
         {
+            if (Keyboard.current?.anyKey.wasPressedThisFrame == true || HasDesktopCommand() || Gamepad.current == null)
+                SetGamepadAiming(false);
+            else if (pad.HasBattleInput) SetGamepadAiming(true);
             if (!canUseBoardInput) picker.Close();
             else if (player.HasActedThisTurn && (pad.EndTurn || Keyboard.current?.spaceKey.wasPressedThisFrame == true))
             {
@@ -392,9 +398,14 @@ public class PlayerInputController : MonoBehaviour
 
     private void SetGamepadAiming(bool active)
     {
+        var device = active ? Gamepad.current : null;
+        if (hintDevice != device)
+        {
+            hintDevice = device;
+            GameUI.Instance?.SetBattleInput(device);
+        }
         if (gamepadAiming == active) return;
         gamepadAiming = active;
-        GameUI.Instance?.SetEndTurnInput(active);
         ClearTileInspector();
         if (active)
         {
@@ -1351,7 +1362,7 @@ public class PlayerInputController : MonoBehaviour
             else if (tile.IsWall)
             {
                 title = "장애물";
-                body = "이동과 공격 경로를 막습니다.";
+                body = "이동과 공격을 막습니다.";
             }
             else if (tile.IsWaveShelter)
             {
@@ -1385,17 +1396,10 @@ public class PlayerInputController : MonoBehaviour
         string signature = $"{pos.x}:{pos.y}|{title}|{body}";
         if (signature == lastTileInfoSignature) return;
 
-        Vector2 screenPosition;
-        if (gamepadAiming || inspectedFire != null)
-        {
-            var camera = Camera.main;
-            if (camera == null) { ClearTileInspector(); return; }
-            screenPosition = camera.WorldToScreenPoint(board.GridToWorld(pos));
-        }
-        else
-        {
-            screenPosition = mouse.position.ReadValue();
-        }
+        // 같은 칸 안에서 마우스를 움직여도 툴팁이 해당 칸을 가리지 않도록 한다.
+        var camera = Camera.main;
+        if (camera == null) { ClearTileInspector(); return; }
+        Vector2 screenPosition = camera.WorldToScreenPoint(board.GridToWorld(pos));
 
         lastTileInfoSignature = signature;
         GameUI.Instance?.ShowTileInfo(title, body, screenPosition, clearTile: inspectedFire != null);

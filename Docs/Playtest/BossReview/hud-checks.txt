@@ -1,0 +1,181 @@
+[HUD] s1-1280-720-125 IconRoot0 width=52.34
+[HUD] s1-1280-720-125 IconRoot1 width=52.34
+[HUD] S1 Q/E/Space
+[HUD] s1-1024-768-125 IconRoot0 width=41.87
+[HUD] s1-1024-768-125 IconRoot1 width=41.87
+[HUD] S1 Q/E/Space
+[HUD] s1-1920-1080-125 IconRoot0 width=78.51
+[HUD] s1-1920-1080-125 IconRoot1 width=78.51
+[HUD] S1 Q/E/Space
+[HUD] s1-2560-1080-125 IconRoot0 width=78.51
+[HUD] s1-2560-1080-125 IconRoot1 width=78.51
+[HUD] S1 Q/E/Space
+[HUD] s1-1280-800-125 IconRoot0 width=52.34
+[HUD] s1-1280-800-125 IconRoot1 width=52.34
+[HUD] S1 Q/E/Space
+[HUD] s1-1640-922-125 IconRoot0 width=67.02
+[HUD] s1-1640-922-125 IconRoot1 width=67.02
+[HUD] S1 Q/E/Space
+[HUD] s1-1280-720-100 IconRoot0 width=47.45
+[HUD] s1-1280-720-100 IconRoot1 width=47.45
+[HUD] S1 Q/E/Space
+[HUD] s1-1024-768-100 IconRoot0 width=41.05
+[HUD] s1-1024-768-100 IconRoot1 width=41.05
+[HUD] S1 Q/E/Space
+[HUD] s1-1920-1080-100 IconRoot0 width=71.18
+[HUD] s1-1920-1080-100 IconRoot1 width=71.18
+[HUD] S1 Q/E/Space
+[HUD] s1-2560-1080-100 IconRoot0 width=76.98
+[HUD] s1-2560-1080-100 IconRoot1 width=76.98
+[HUD] S1 Q/E/Space
+[HUD] s1-1280-800-100 IconRoot0 width=47.50
+[HUD] s1-1280-800-100 IconRoot1 width=47.50
+[HUD] S1 Q/E/Space
+[HUD] s1-1640-922-100 IconRoot0 width=60.76
+[HUD] s1-1640-922-100 IconRoot1 width=60.76
+[HUD] S1 Q/E/Space
+[HUD] s1-1280-720-112 IconRoot0 width=50.00
+[HUD] s1-1280-720-112 IconRoot1 width=50.00
+[HUD] S1 Q/E/Space
+[HUD] s1-1024-768-112 IconRoot0 width=41.87
+[HUD] s1-1024-768-112 IconRoot1 width=41.87
+[HUD] S1 Q/E/Space
+[HUD] s1-1920-1080-112 IconRoot0 width=75.00
+[HUD] s1-1920-1080-112 IconRoot1 width=75.00
+[HUD] S1 Q/E/Space
+[HUD] s1-2560-1080-112 IconRoot0 width=78.51
+[HUD] s1-2560-1080-112 IconRoot1 width=78.51
+[HUD] S1 Q/E/Space
+[HUD] s1-1280-800-112 IconRoot0 width=52.30
+[HUD] s1-1280-800-112 IconRoot1 width=52.30
+[HUD] S1 Q/E/Space
+[HUD] s1-1640-922-112 IconRoot0 width=64.04
+[HUD] s1-1640-922-112 IconRoot1 width=64.04
+[HUD] S1 Q/E/Space
+[HUD] S1 LB/RB/X
+[HUD] S1 Q/E/Space
+[HUD] S1 LB/RB/X
+[HUD] S1 Q/E/Space
+[HUD] PASS S1
+[HUD] s2-1280-720-125 IconRoot0 width=52.34
+[HUD] s2-1280-720-125 IconRoot1 width=52.34
+[HUD] S2 Q/E/Space
+[HUD] s2-1024-768-125 IconRoot0 width=41.87
+[HUD] s2-1024-768-125 IconRoot1 width=41.87
+[HUD] S2 Q/E/Space
+[HUD] s2-1920-1080-125 IconRoot0 width=78.51
+[HUD] s2-1920-1080-125 IconRoot1 width=78.51
+[HUD] S2 Q/E/Space
+[HUD] s2-2560-1080-125 IconRoot0 width=78.51
+[HUD] s2-2560-1080-125 IconRoot1 width=78.51
+[HUD] S2 Q/E/Space
+[HUD] s2-1280-800-125 IconRoot0 width=52.34
+[HUD] s2-1280-800-125 IconRoot1 width=52.34
+[HUD] S2 Q/E/Space
+[HUD] s2-1640-922-125 IconRoot0 width=67.02
+[HUD] s2-1640-922-125 IconRoot1 width=67.02
+[HUD] S2 Q/E/Space
+[HUD] s2-1280-720-100 IconRoot0 width=47.45
+[HUD] s2-1280-720-100 IconRoot1 width=47.45
+[HUD] S2 Q/E/Space
+[HUD] s2-1024-768-100 IconRoot0 width=41.05
+[HUD] s2-1024-768-100 IconRoot1 width=41.05
+[HUD] S2 Q/E/Space
+[HUD] s2-1920-1080-100 IconRoot0 width=71.18
+[HUD] s2-1920-1080-100 IconRoot1 width=71.18
+[HUD] S2 Q/E/Space
+[HUD] s2-2560-1080-100 IconRoot0 width=76.98
+[HUD] s2-2560-1080-100 IconRoot1 width=76.98
+[HUD] S2 Q/E/Space
+[HUD] s2-1280-800-100 IconRoot0 width=47.50
+[HUD] s2-1280-800-100 IconRoot1 width=47.50
+[HUD] S2 Q/E/Space
+[HUD] s2-1640-922-100 IconRoot0 width=60.76
+[HUD] s2-1640-922-100 IconRoot1 width=60.76
+[HUD] S2 Q/E/Space
+[HUD] s2-1280-720-112 IconRoot0 width=50.00
+[HUD] s2-1280-720-112 IconRoot1 width=50.00
+[HUD] S2 Q/E/Space
+[HUD] s2-1024-768-112 IconRoot0 width=41.87
+[HUD] s2-1024-768-112 IconRoot1 width=41.87
+[HUD] S2 Q/E/Space
+[HUD] s2-1920-1080-112 IconRoot0 width=75.00
+[HUD] s2-1920-1080-112 IconRoot1 width=75.00
+[HUD] S2 Q/E/Space
+[HUD] s2-2560-1080-112 IconRoot0 width=78.51
+[HUD] s2-2560-1080-112 IconRoot1 width=78.51
+[HUD] S2 Q/E/Space
+[HUD] s2-1280-800-112 IconRoot0 width=52.30
+[HUD] s2-1280-800-112 IconRoot1 width=52.30
+[HUD] S2 Q/E/Space
+[HUD] s2-1640-922-112 IconRoot0 width=64.04
+[HUD] s2-1640-922-112 IconRoot1 width=64.04
+[HUD] S2 Q/E/Space
+[HUD] S2 LB/RB/X
+[HUD] S2 Q/E/Space
+[HUD] gauge 50 black=0.00 white=0.00
+[HUD] gauge 25 black=81.43 white=0.00
+[HUD] gauge 0 black=163.02 white=0.00
+[HUD] gauge 50 black=0.16 white=0.00
+[HUD] gauge 75 black=0.00 white=81.43
+[HUD] gauge 100 black=0.00 white=163.02
+[HUD] PASS S2
+[HUD] s3-1280-720-125 IconRoot0 width=52.34
+[HUD] s3-1280-720-125 IconRoot1 width=52.34
+[HUD] S3 Q/E/Space
+[HUD] s3-1024-768-125 IconRoot0 width=41.87
+[HUD] s3-1024-768-125 IconRoot1 width=41.87
+[HUD] S3 Q/E/Space
+[HUD] s3-1920-1080-125 IconRoot0 width=78.51
+[HUD] s3-1920-1080-125 IconRoot1 width=78.51
+[HUD] S3 Q/E/Space
+[HUD] s3-2560-1080-125 IconRoot0 width=78.51
+[HUD] s3-2560-1080-125 IconRoot1 width=78.51
+[HUD] S3 Q/E/Space
+[HUD] s3-1280-800-125 IconRoot0 width=52.34
+[HUD] s3-1280-800-125 IconRoot1 width=52.34
+[HUD] S3 Q/E/Space
+[HUD] s3-1640-922-125 IconRoot0 width=67.02
+[HUD] s3-1640-922-125 IconRoot1 width=67.02
+[HUD] S3 Q/E/Space
+[HUD] s3-1280-720-100 IconRoot0 width=47.45
+[HUD] s3-1280-720-100 IconRoot1 width=47.45
+[HUD] S3 Q/E/Space
+[HUD] s3-1024-768-100 IconRoot0 width=41.05
+[HUD] s3-1024-768-100 IconRoot1 width=41.05
+[HUD] S3 Q/E/Space
+[HUD] s3-1920-1080-100 IconRoot0 width=71.18
+[HUD] s3-1920-1080-100 IconRoot1 width=71.18
+[HUD] S3 Q/E/Space
+[HUD] s3-2560-1080-100 IconRoot0 width=76.98
+[HUD] s3-2560-1080-100 IconRoot1 width=76.98
+[HUD] S3 Q/E/Space
+[HUD] s3-1280-800-100 IconRoot0 width=47.50
+[HUD] s3-1280-800-100 IconRoot1 width=47.50
+[HUD] S3 Q/E/Space
+[HUD] s3-1640-922-100 IconRoot0 width=60.76
+[HUD] s3-1640-922-100 IconRoot1 width=60.76
+[HUD] S3 Q/E/Space
+[HUD] s3-1280-720-112 IconRoot0 width=50.00
+[HUD] s3-1280-720-112 IconRoot1 width=50.00
+[HUD] S3 Q/E/Space
+[HUD] s3-1024-768-112 IconRoot0 width=41.87
+[HUD] s3-1024-768-112 IconRoot1 width=41.87
+[HUD] S3 Q/E/Space
+[HUD] s3-1920-1080-112 IconRoot0 width=75.00
+[HUD] s3-1920-1080-112 IconRoot1 width=75.00
+[HUD] S3 Q/E/Space
+[HUD] s3-2560-1080-112 IconRoot0 width=78.51
+[HUD] s3-2560-1080-112 IconRoot1 width=78.51
+[HUD] S3 Q/E/Space
+[HUD] s3-1280-800-112 IconRoot0 width=52.30
+[HUD] s3-1280-800-112 IconRoot1 width=52.30
+[HUD] S3 Q/E/Space
+[HUD] s3-1640-922-112 IconRoot0 width=64.04
+[HUD] s3-1640-922-112 IconRoot1 width=64.04
+[HUD] S3 Q/E/Space
+[HUD] S3 LB/RB/X
+[HUD] S3 Q/E/Space
+[HUD] S3 L1/R1/□
+[HUD] S3 Q/E/Space
+[HUD] PASS S3

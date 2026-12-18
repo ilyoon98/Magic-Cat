@@ -52,7 +52,7 @@ internal sealed class ElementPicker : MonoBehaviour
             bool selected = i == (int)caster.CurrentElement;
             choices[i].image.color = selected ? Color.Lerp(Tints[i], StarLayout.Gold, .28f) : Color.Lerp(BattlePixelStyle.Selected, Tints[i], .52f);
             int cooldown = placement?.CooldownFor((Element)i) ?? 0;
-            states[i].text = cooldown > 0 ? $"Q · {cooldown}턴" : selected ? "장착 중" : "";
+            states[i].text = cooldown > 0 ? $"설치까지 {cooldown}턴" : selected ? "장착 중" : "";
         }
         transform.SetAsLastSibling();
         openedAt = Time.unscaledTime;

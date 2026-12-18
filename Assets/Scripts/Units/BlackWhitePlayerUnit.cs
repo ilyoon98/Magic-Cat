@@ -221,13 +221,13 @@ public class BlackWhitePlayerUnit : PlayerUnit
         {
             Gauge = Mathf.Max(0f, Gauge - amount);
             if (Gauge <= 0f)
-                GameUI.Instance?.ShowNotify("⬛ 흑 게이지 MAX — 강화 준비!", 1.2f);
+                GameUI.Instance?.ShowNotify("흑마법 강화 준비  ·  최대 3줄 관통", 1.2f);
         }
         else if (mode == Mode.White)
         {
             Gauge = Mathf.Min(100f, Gauge + amount);
             if (Gauge >= 100f)
-                GameUI.Instance?.ShowNotify("⬜ 백 게이지 MAX — 강화 준비!", 1.2f);
+                GameUI.Instance?.ShowNotify("백마법 강화 준비  ·  신성 지역 최대 9칸", 1.2f);
         }
         GameUI.Instance?.Refresh();
     }

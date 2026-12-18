@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -79,6 +80,8 @@ public class GameUI : MonoBehaviour
     private RectTransform canvasRect;
     private GameObject tileInfoPanel;
     private RectTransform tileInfoRect;
+    private RectTransform topBar;
+    private readonly Rect[] blocked = new Rect[5]; // 이동, 조준, 행동, 보스 경고, 체력·자원
     private Text tileInfoTitle;
     private Text tileInfoBody;
     private Vector2 tileInfoScreenPosition;
@@ -146,6 +149,7 @@ public class GameUI : MonoBehaviour
         var topPanel = MakePanel(layout, "TopPanel", Vector2.up, Vector2.one,
             new Vector2(0,-50), new Vector2(0,100), BattlePixelStyle.Ink);
         topPanel.raycastTarget = false;
+        topBar = topPanel.rectTransform;
         BattlePixelStyle.Rule(topPanel.rectTransform,97,0);
         turnDisplay = topPanel.gameObject.AddComponent<TurnDisplay>();
         turnDisplay.Build(topPanel.transform,canvasRect);
@@ -158,7 +162,7 @@ public class GameUI : MonoBehaviour
         portrait.Build(layout,topPanel.transform,leftActionPanel);
         endTurnButton = StarLayout.Action(leftActionPanel,"EndTurnBtn","턴 종료",0,-213,346,80,31);
         endTurnLabel = endTurnButton.GetComponentInChildren<Text>();
-        SetEndTurnInput(false);
+        SetBattleInput(null);
         endTurnButton.navigation = new Navigation { mode = Navigation.Mode.None };
         endTurnButton.onClick.AddListener(() => TurnManager.Instance?.SkipTurn());
         var menuBtn = StarLayout.Action(topPanel.transform,"MenuBtn","메뉴",0,0,182,66,31);
@@ -200,10 +204,18 @@ public class GameUI : MonoBehaviour
         ElementPicker.Build(canvas.transform);
     }
 
-    internal void SetEndTurnInput(bool gamepad)
+    internal void SetBattleInput(Gamepad pad)
     {
-        if (endTurnLabel != null)
-            endTurnLabel.text = gamepad ? "턴 종료   [패드]" : "턴 종료   [Space]";
+        var (first, second, end) = pad switch
+        {
+            null => ("Q", "E", "Space"),
+            UnityEngine.InputSystem.DualShock.DualShockGamepad => ("L1", "R1", "□"),
+            _ when pad.leftShoulder.shortDisplayName == "L" && pad.buttonWest.shortDisplayName == "Y"
+                => ("L", "R", "Y"),
+            _ => ("LB", "RB", "X")
+        };
+        PortraitPanel.Instance?.SetSkillKeys(first, second);
+        if (endTurnLabel != null) endTurnLabel.text = $"턴 종료   [{end}]";
     }
 
     internal StarParticles particles { get; private set; }
@@ -604,16 +616,14 @@ public class GameUI : MonoBehaviour
         MakeHudAccent(panel.transform, "InspectorAccent", UITheme.RuneCyan);
 
         tileInfoTitle = MakeText(panel.transform, "InspectorTitle",
-            new Vector2(0f, 0.56f), new Vector2(1f, 1f),
-            new Vector2(22f, -4f), new Vector2(-44f, -10f),
+            Vector2.up, Vector2.one, new Vector2(0, -26), new Vector2(-36, 36),
             "", 25, UITheme.FrostText, TextAnchor.MiddleLeft);
         tileInfoTitle.font = UITheme.StrongFont;
         tileInfoTitle.raycastTarget = false;
 
         tileInfoBody = MakeText(panel.transform, "InspectorBody",
-            new Vector2(0f, 0f), new Vector2(1f, 0.60f),
-            new Vector2(22f, 5f), new Vector2(-44f, -10f),
-            "", 20, UITheme.MutedText, TextAnchor.UpperLeft);
+            Vector2.zero, Vector2.one, new Vector2(0, -17), new Vector2(-36, -58),
+            "", 20, BattlePixelStyle.Muted, TextAnchor.UpperLeft);
         tileInfoBody.raycastTarget = false;
         tileInfoPanel.SetActive(false);
     }
@@ -623,8 +633,18 @@ public class GameUI : MonoBehaviour
         if (tileInfoPanel == null || canvasRect == null) return;
         if (string.IsNullOrWhiteSpace(title)) { HideTileInfo(); return; }
 
-        tileInfoTitle.text = title;
-        tileInfoBody.text = body ?? "";
+        body ??= "";
+        if (tileInfoTitle.text != title || tileInfoBody.text != body)
+        {
+            tileInfoTitle.text = title;
+            tileInfoBody.text = body;
+            // 폭을 먼저 정한 뒤 실제 줄바꿈 높이를 쓴다. 좌우 여백 18, 위 46, 아래 12.
+            float width = Mathf.Max(tileInfoTitle.preferredWidth, tileInfoBody.preferredWidth);
+            tileInfoRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Clamp(Mathf.Ceil(width) + 40f, 212f, 380f));
+            float height = body.Length == 0 ? 52f : 60f + Mathf.Ceil(tileInfoBody.preferredHeight);
+            tileInfoRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        }
         tileInfoScreenPosition = screenPosition;
         tileInfoGap = clearTile ? 60f : 24f;
         tileInfoPanel.SetActive(true);
@@ -644,67 +664,100 @@ public class GameUI : MonoBehaviour
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
             canvasRect, tileInfoScreenPosition, camera, out Vector2 anchor)) return;
 
-        float pointerGap = tileInfoGap;
         const float edgeGap = 18f;
-        const float panelGap = 12f;
+        const float gap = 12f;
         Vector2 size = tileInfoRect.rect.size;
         Rect bounds = canvasRect.rect;
-        Vector2 center = bounds.center;
         float minX = bounds.xMin + edgeGap;
         float maxX = Mathf.Max(minX, bounds.xMax - edgeGap - size.x);
-        float maxY = bounds.yMax - edgeGap;
-        float minY = Mathf.Min(maxY, bounds.yMin + edgeGap + size.y);
-        float x = anchor.x + pointerGap;
-        if (x > maxX) x = anchor.x - pointerGap - size.x;
-        x = Mathf.Clamp(x, minX, maxX);
-        float y = Mathf.Clamp(anchor.y - pointerGap, minY, maxY);
+        float minY = bounds.yMin + edgeGap;
+        float maxY = Mathf.Max(minY, CanvasBounds(topBar).yMin - gap - size.y);
 
-        Rect cast = default;
-        if (bossCastPanel != null && bossCastPanel.activeSelf)
+        int count = 0;
+        float tileGap = tileInfoGap;
+        if (TryGetMoveArea(camera, out Rect moves, out Vector2 gridOrigin))
         {
-            var bossRect = (RectTransform)bossCastPanel.transform;
-            Vector2 bossMin = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.min));
-            Vector2 bossMax = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.max));
-            cast = Rect.MinMaxRect(bossMin.x - panelGap, bossMin.y - panelGap,
-                bossMax.x + panelGap, bossMax.y + panelGap);
-            if (new Rect(x, y - size.y, size.x, size.y).Overlaps(cast))
+            blocked[count++] = moves;
+            // 이동 영역은 세 칸 너비다. 조준한 칸 하나도 온전히 남긴다.
+            tileGap = Mathf.Max(tileGap, moves.width / 6f);
+        }
+        blocked[count++] = new Rect(anchor - Vector2.one * tileGap, Vector2.one * (2 * tileGap));
+        blocked[count++] = CanvasBounds(leftActionPanel);
+        if (bossCastPanel.activeSelf) blocked[count++] = CanvasBounds((RectTransform)bossCastPanel.transform);
+        var vitals = PortraitPanel.Instance.Vitals;
+        blocked[count++] = CanvasBounds(vitals);
+        Rect portrait = CanvasBounds((RectTransform)vitals.parent);
+
+        // 기본 위치와 보호 영역의 네 변을 조합하면 패널 사이의 빈 공간도 찾을 수 있다.
+        // 화면에 들어오는 후보 중 커서와 가깝고 초상화가 보이는 위치를 먼저 쓴다.
+        Vector2 preferred = anchor - new Vector2(size.x * .5f, size.y + tileGap + gap);
+        Vector2 best = new Vector2(Mathf.Clamp(preferred.x, minX, maxX), Mathf.Clamp(preferred.y, minY, maxY));
+        float bestScore = float.PositiveInfinity;
+        float cell = moves.width / 3f;
+        for (int i = 0; i <= count * 2; i++)
+        {
+            float x = i == 0 ? preferred.x : (i % 2 == 1 ? blocked[(i-1)/2].xMin - gap - size.x
+                                                     : blocked[(i-1)/2].xMax + gap);
+            x = Mathf.Clamp(x, minX, maxX);
+            for (int j = 0; j <= count * 2; j++)
             {
-                // 카운트다운 아래 오른쪽 여백을 써서 툴팁이 보드 쪽으로 퍼지지 않게 한다.
-                if (cast.yMin >= minY)
+                float y = j == 0 ? preferred.y : (j % 2 == 1 ? blocked[(j-1)/2].yMin - gap - size.y
+                                                              : blocked[(j-1)/2].yMax + gap);
+                y = Mathf.Clamp(y, minY, maxY);
+                var candidate = new Rect(x, y, size.x, size.y);
+                float score = (candidate.center - anchor).sqrMagnitude;
+                if (candidate.Overlaps(portrait)) score += size.sqrMagnitude;
+                if (score >= bestScore) continue;
+                bool clear = true;
+                for (int k = 0; k < count; k++)
                 {
-                    x = Mathf.Clamp(Mathf.Max(x, bossMax.x - size.x), minX, maxX);
-                    y = cast.yMin;
+                    if (!candidate.Overlaps(blocked[k])) continue;
+                    clear = false;
+                    break;
                 }
-                else if (cast.xMin - size.x >= minX) x = cast.xMin - size.x;
-                else if (cast.yMax + size.y <= maxY) y = cast.yMax + size.y;
-                else if (cast.xMax <= maxX) x = cast.xMax;
-                else if (tileInfoPanel.transform.GetSiblingIndex() > bossRect.GetSiblingIndex())
-                    tileInfoPanel.transform.SetSiblingIndex(bossRect.GetSiblingIndex());
+                if (!clear) continue;
+                // 같은 거리라면 적이나 함정, 안전 칸을 덮지 않는 쪽을 선택한다.
+                if (cell > 0 && CoversBoardContent(candidate, gridOrigin, cell))
+                    score += 6f * cell * cell;
+                if (score >= bestScore) continue;
+                bestScore = score;
+                best = candidate.position;
             }
         }
-
-        // 툴팁이 플레이어 주변을 덮으면, 커서와 파동 카운트다운을 피해 옆으로 밀어낸다.
-        if (TryGetMoveArea(camera, out Rect moves) && new Rect(x, y - size.y, size.x, size.y).Overlaps(moves))
-        {
-            bool Fits(float left, float top) =>
-                left >= minX && left <= maxX && top >= minY && top <= maxY &&
-                (cast.width == 0f || !new Rect(left, top - size.y, size.x, size.y).Overlaps(cast));
-
-            float right = Mathf.Max(moves.xMax + panelGap, anchor.x + pointerGap);
-            float left = Mathf.Min(moves.xMin - panelGap, anchor.x - pointerGap) - size.x;
-            float below = Mathf.Min(moves.yMin - panelGap, anchor.y - pointerGap);
-            float above = Mathf.Max(moves.yMax + panelGap, anchor.y + pointerGap) + size.y;
-            if (Fits(right, y) && (!Fits(left, y) || right - x <= x - left)) x = right;
-            else if (Fits(left, y)) x = left;
-            else if (Fits(x, below)) y = below;
-            else if (Fits(x, above)) y = above;
-        }
-        tileInfoRect.anchoredPosition = new Vector2(x, y) - center;
+        tileInfoRect.anchoredPosition = best + Vector2.up * size.y - bounds.center;
     }
 
-    private bool TryGetMoveArea(Camera uiCamera, out Rect area)
+    private Rect CanvasBounds(RectTransform rect)
+    {
+        Vector2 min = canvasRect.InverseTransformPoint(rect.TransformPoint(rect.rect.min));
+        Vector2 max = canvasRect.InverseTransformPoint(rect.TransformPoint(rect.rect.max));
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
+
+    private static bool CoversBoardContent(Rect candidate, Vector2 origin, float cell)
+    {
+        var board = BoardManager.Instance;
+        var floors = FloorObjectManager.Instance;
+        // 전체 보드 대신 툴팁 아래에 놓이는 타일만 검사한다. 테두리의 작은 겹침은 허용한다.
+        int left = Mathf.Max(0, Mathf.FloorToInt((candidate.xMin - origin.x) / cell + .1f));
+        int right = Mathf.Min(board.Width - 1, Mathf.FloorToInt((candidate.xMax - origin.x) / cell - .1f));
+        int bottom = Mathf.Max(0, Mathf.FloorToInt((candidate.yMin - origin.y) / cell + .1f));
+        int top = Mathf.Min(board.Height - 1, Mathf.FloorToInt((candidate.yMax - origin.y) / cell - .1f));
+        for (int y = bottom; y <= top; y++)
+        for (int x = left; x <= right; x++)
+        {
+            var pos = new Vector2Int(x,y);
+            var tile = board.GetTile(pos);
+            if (tile != null && (tile.IsOccupied || tile.IsDanger || tile.IsWaveShelter ||
+                                 tile.WaveThreatTurns > 0 || floors?.GetAt(pos) != null)) return true;
+        }
+        return false;
+    }
+
+    private bool TryGetMoveArea(Camera uiCamera, out Rect area, out Vector2 gridOrigin)
     {
         area = default;
+        gridOrigin = default;
         var board = BoardManager.Instance;
         var player = TurnManager.Instance?.GetPlayer();
         var worldCamera = Camera.main;
@@ -718,6 +771,7 @@ public class GameUI : MonoBehaviour
             !RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,
                 worldCamera.WorldToScreenPoint(origin + span), uiCamera, out var max)) return false;
         area = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        gridOrigin = area.center - ((Vector2)player.GridPos + Vector2.one * .5f) * (area.width / 3f);
         return true;
     }
 
