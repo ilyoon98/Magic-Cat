@@ -659,30 +659,66 @@ public class GameUI : MonoBehaviour
         x = Mathf.Clamp(x, minX, maxX);
         float y = Mathf.Clamp(anchor.y - pointerGap, minY, maxY);
 
+        Rect cast = default;
         if (bossCastPanel != null && bossCastPanel.activeSelf)
         {
             var bossRect = (RectTransform)bossCastPanel.transform;
             Vector2 bossMin = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.min));
             Vector2 bossMax = canvasRect.InverseTransformPoint(bossRect.TransformPoint(bossRect.rect.max));
-            var reserved = Rect.MinMaxRect(bossMin.x - panelGap, bossMin.y - panelGap,
+            cast = Rect.MinMaxRect(bossMin.x - panelGap, bossMin.y - panelGap,
                 bossMax.x + panelGap, bossMax.y + panelGap);
-            if (new Rect(x, y - size.y, size.x, size.y).Overlaps(reserved))
+            if (new Rect(x, y - size.y, size.x, size.y).Overlaps(cast))
             {
                 // 카운트다운 아래 오른쪽 여백을 써서 툴팁이 보드 쪽으로 퍼지지 않게 한다.
-                if (reserved.yMin >= minY)
+                if (cast.yMin >= minY)
                 {
                     x = Mathf.Clamp(Mathf.Max(x, bossMax.x - size.x), minX, maxX);
-                    y = reserved.yMin;
+                    y = cast.yMin;
                 }
-                else if (reserved.xMin - size.x >= minX) x = reserved.xMin - size.x;
-                else if (reserved.yMax + size.y <= maxY) y = reserved.yMax + size.y;
-                else if (reserved.xMax <= maxX) x = reserved.xMax;
+                else if (cast.xMin - size.x >= minX) x = cast.xMin - size.x;
+                else if (cast.yMax + size.y <= maxY) y = cast.yMax + size.y;
+                else if (cast.xMax <= maxX) x = cast.xMax;
                 else if (tileInfoPanel.transform.GetSiblingIndex() > bossRect.GetSiblingIndex())
                     tileInfoPanel.transform.SetSiblingIndex(bossRect.GetSiblingIndex());
             }
         }
 
+        // 툴팁이 플레이어 주변을 덮으면, 커서와 파동 카운트다운을 피해 옆으로 밀어낸다.
+        if (TryGetMoveArea(camera, out Rect moves) && new Rect(x, y - size.y, size.x, size.y).Overlaps(moves))
+        {
+            bool Fits(float left, float top) =>
+                left >= minX && left <= maxX && top >= minY && top <= maxY &&
+                (cast.width == 0f || !new Rect(left, top - size.y, size.x, size.y).Overlaps(cast));
+
+            float right = Mathf.Max(moves.xMax + panelGap, anchor.x + pointerGap);
+            float left = Mathf.Min(moves.xMin - panelGap, anchor.x - pointerGap) - size.x;
+            float below = Mathf.Min(moves.yMin - panelGap, anchor.y - pointerGap);
+            float above = Mathf.Max(moves.yMax + panelGap, anchor.y + pointerGap) + size.y;
+            if (Fits(right, y) && (!Fits(left, y) || right - x <= x - left)) x = right;
+            else if (Fits(left, y)) x = left;
+            else if (Fits(x, below)) y = below;
+            else if (Fits(x, above)) y = above;
+        }
         tileInfoRect.anchoredPosition = new Vector2(x, y) - center;
+    }
+
+    private bool TryGetMoveArea(Camera uiCamera, out Rect area)
+    {
+        area = default;
+        var board = BoardManager.Instance;
+        var player = TurnManager.Instance?.GetPlayer();
+        var worldCamera = Camera.main;
+        if (board == null || player == null || worldCamera == null) return false;
+
+        // 보드와 HUD의 배율은 다를 수 있어, 실제 타일 간격을 캔버스 좌표로 환산한다.
+        Vector3 origin = board.GridToWorld(player.GridPos);
+        Vector3 span = (board.GridToWorld(player.GridPos + Vector2Int.one) - origin) * 1.5f;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,
+                worldCamera.WorldToScreenPoint(origin - span), uiCamera, out var min) ||
+            !RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,
+                worldCamera.WorldToScreenPoint(origin + span), uiCamera, out var max)) return false;
+        area = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        return true;
     }
 
     public void HideTileInfo()
@@ -1146,7 +1182,7 @@ public class GameUI : MonoBehaviour
 
 /// <summary>런타임 생성 버튼에 가벼운 호버·클릭·주의 펄스를 더한다.</summary>
 public class UIButtonFeedback : MonoBehaviour,
-    IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler,
+    IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler,
     ISelectHandler, IDeselectHandler, ISubmitHandler
 {
     private RectTransform rect;
@@ -1200,9 +1236,14 @@ public class UIButtonFeedback : MonoBehaviour,
     public void OnPointerEnter(PointerEventData e)
     {
         hovered = true;
-        if (button != null && button.navigation.mode == Navigation.Mode.Explicit && button.GetComponent<MenuFocusOutline>() != null)
-            MenuFocusOutline.Select(button);
         Flash(false);
+    }
+    public void OnPointerMove(PointerEventData e)
+    {
+        // 메뉴가 정지된 커서 아래 열려도 키보드·패드의 첫 선택을 유지한다.
+        if (e.delta != Vector2.zero && !selected && button != null &&
+            button.navigation.mode == Navigation.Mode.Explicit && button.GetComponent<MenuFocusOutline>() != null)
+            MenuFocusOutline.Select(button);
     }
     public void OnPointerExit(PointerEventData e) { hovered = pressed = false; }
     public void OnPointerDown(PointerEventData e) { pressed = true; Flash(true); }

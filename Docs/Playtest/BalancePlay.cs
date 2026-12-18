@@ -116,13 +116,14 @@ public sealed class BalancePlay : MonoBehaviour
                 bool Safe(V v) => !items.Any(f=>f.pos==v && f.type==FloorObject.ObjectType.Trap);
                 var exits = directions.Select(d=>p+d).Where(v=>TileAt(v) && !cells.Contains(v)).ToArray();
                 int axes=0,boss=-1;
-                if(verify && s==3 && m==2)
+                if(verify && ((s==1 && m==3) || (s==3 && m==2)))
                 {
+                    int range=s==1?1:Skill_Teleport.DefaultRange;
                     var heart=items.Single(f=>f.type==FloorObject.ObjectType.Heart).pos;
                     var openings=Enumerable.Range(0,64).Select(k=>new V(k%8,k/8))
-                        .Where(v=>!cells.Contains(v) && Safe(v) && Dist(p,v)<=Skill_Teleport.DefaultRange);
-                    if(Dist(p,heart)>Skill_Teleport.DefaultRange || (!Shot(heart) && openings.Any(Shot)))
-                        throw new Exception($"Missed 3-2 recovery opening {i}");
+                        .Where(v=>!cells.Contains(v) && Safe(v) && Dist(p,v)<=range);
+                    if(Dist(p,heart)>range || (!Shot(heart) && openings.Any(Shot)))
+                        throw new Exception($"Missed {s}-{m} recovery opening {i}");
                 }
                 if(s==3 && m==3)
                 {
@@ -901,6 +902,42 @@ public sealed class BalancePlay : MonoBehaviour
         }
     }
 
+    // Replay the last decision in collect-15 without changing any autoplay policy.
+    // D5, D8 and D3 match the player, boss and last moth on the recorded turn.
+    IEnumerator CheckWaveFinish()
+    {
+        Random.InitState(15);
+        Game.StartGame(3);
+        Stage.AdvanceMap();
+        Stage.AdvanceMap();
+        GameUI.Instance.HideBossWarning();
+        yield return null;
+        EnemyManager.Instance.Reset();
+        FloorObjectManager.Instance.ClearAll();
+        var start=new V(3,3);
+        var target=new V(3,0);
+        Hero.ForceMove(start);
+        Hero.StartTurn();
+        var boss=(ArchmageUnit)EnemySpawnManager.Instance.SpawnEnemy(11,target);
+        var moth=EnemySpawnManager.Instance.SpawnEnemy(9,new V(3,5));
+        if(moth.currentHp>1) moth.TakeDamage(moth.currentHp-1);
+        boss.mothSpawnPerCycle=0;
+        boss.TakeDamage(boss.currentHp-3);
+        for(int i=0;i<3;i++) boss.ExecuteTurn(Hero);
+        if(!TileAt(start).IsDanger || boss.WaveTurnsRemaining!=1 || !Hero.TryUseSkill(2,target))
+            throw new Exception("Final wave setup or E failed");
+        TurnManager.Instance.OnPlayerActed();
+        yield return Until(()=>boss && boss.currentHp==1 && !SkillProjectile.HasActiveProjectiles,"E hit");
+        if(!Hero.CanAttack || !Hero.TryAttackToward(target)) throw new Exception("Finishing attack unavailable");
+        TurnManager.Instance.OnPlayerActed();
+        yield return Until(()=>!boss || !boss.IsAlive,"final attack");
+        if(TileAt(start).WaveThreatTurns!=0 || Hero.currentHp!=3)
+            throw new Exception("Wave survived the caster");
+        Debug.Log("[Stage3] collect-15 final wave E + attack PASS");
+        Game.ReturnToIdle();
+        yield return null;
+    }
+
     IEnumerator Start()
     {
         deadline=Time.realtimeSinceStartup+1800;
@@ -925,6 +962,7 @@ public sealed class BalancePlay : MonoBehaviour
             }
         }
         if(Arg("-checkStage3","0")=="1") yield return CheckArchmage();
+        if(Arg("-checkWaveFinish","0")=="1") yield return CheckWaveFinish();
         PlayerPrefs.SetInt("MapClear_S1_M1",0);
         bool verify=Arg("-check","0")=="1";
         checkGolem=Arg("-checkGolem","0")=="1";

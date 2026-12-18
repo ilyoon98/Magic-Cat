@@ -1,0 +1,10 @@
+stage,mode,frames,first,last,loopsAfter,rate,channels
+1,entry,126,0,47,0,48000,2
+1,retry,48,0,23,0,48000,2
+1,interrupt,33,0,10,0,48000,2
+2,entry,126,0,47,0,48000,2
+2,retry,48,0,23,0,48000,2
+2,interrupt,33,0,10,0,48000,2
+3,entry,126,0,47,0,48000,2
+3,retry,48,0,23,0,48000,2
+3,interrupt,33,0,10,0,48000,2

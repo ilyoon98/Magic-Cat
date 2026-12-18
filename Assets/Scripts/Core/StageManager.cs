@@ -169,11 +169,16 @@ public class StageManager : MonoBehaviour
         };
         var enemyPositions = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize,
             bossIndex, CurrentStage);
+        int openingRange = (CurrentStage, CurrentMap) switch
+        {
+            (1, 3) => 1,
+            (3, 2) => Skill_Teleport.DefaultRange,
+            _ => 0
+        };
         var floorPositions = CurrentStage == 3 && CurrentMap == 3 &&
                              bossIndex >= 0 && bossIndex < enemyPositions.Count
             ? PickArchmageFloors(floorTypes, playerPos, enemyPositions[bossIndex], walls, occupied, boardSize)
-            : PickFloorPositions(floorTypes, playerPos, occupied, boardSize,
-                CurrentStage == 3 && CurrentMap == 2 ? enemyPositions : null);
+            : PickFloorPositions(floorTypes, playerPos, occupied, boardSize, enemyPositions, openingRange);
         var layout = new MapLayout { PlayerPosition = playerPos, Walls = walls };
         for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPositions.Count); i++)
             layout.Enemies.Add((enemyTypes[i], enemyPositions[i]));
@@ -292,7 +297,7 @@ public class StageManager : MonoBehaviour
     // 줄어들면 해당 함정만 같은 셔플의 남은 칸으로 옮긴다. 하트는 통행 가능하다.
     private static List<Vector2Int> PickFloorPositions(List<FloorObject.ObjectType> types,
         Vector2Int playerPos, HashSet<Vector2Int> occupied, int boardSize,
-        List<Vector2Int> openingTargets)
+        List<Vector2Int> openingTargets, int openingRange)
     {
         var candidates = ShuffledFreeCells(occupied, boardSize);
         int count = Mathf.Min(types.Count, candidates.Count);
@@ -314,24 +319,26 @@ public class StageManager : MonoBehaviour
 
             while (spare < candidates.Count && Adjacent(candidates[spare])) spare++;
             if (spare == candidates.Count) break;
-            candidates[i] = candidates[spare++];
+            // 함정을 옮겨 비운 칸도 하트 후보로 남겨 둔다.
+            (candidates[i], candidates[spare]) = (candidates[spare], candidates[i]);
+            spare++;
         }
-        // 3-2는 첫 순간이동으로 회복한 뒤 같은 턴에 마나탄을 쏠 수 있는 칸을 우선한다.
-        // 함정과 적 배치, 난수 소비는 유지한다. 이 전장에는 벽이 없다.
-        if (openingTargets != null)
+        // 1-3은 한 걸음, 3-2는 첫 순간이동으로 회복하고 같은 턴에 공격할 수 있는 칸을 우선한다.
+        // 두 전장에는 벽이 없어 같은 행이나 열이면 사격할 수 있다.
+        if (openingRange > 0)
         {
             int heart = types.IndexOf(FloorObject.ObjectType.Heart);
             if (heart >= 0 && heart < count)
             {
                 bool InReach(Vector2Int cell) =>
-                    Mathf.Abs(cell.x - playerPos.x) + Mathf.Abs(cell.y - playerPos.y) <= Skill_Teleport.DefaultRange;
+                    Mathf.Abs(cell.x - playerPos.x) + Mathf.Abs(cell.y - playerPos.y) <= openingRange;
                 bool CanShoot(Vector2Int cell) =>
                     openingTargets.Exists(e => e.x == cell.x || e.y == cell.y);
                 if (!InReach(candidates[heart]) || !CanShoot(candidates[heart]))
                 {
-                    int pick = candidates.FindIndex(spare, cell => InReach(cell) && CanShoot(cell));
+                    int pick = candidates.FindIndex(count, cell => InReach(cell) && CanShoot(cell));
                     if (pick < 0 && !InReach(candidates[heart]))
-                        pick = candidates.FindIndex(spare, InReach);
+                        pick = candidates.FindIndex(count, InReach);
                     if (pick >= 0) candidates[heart] = candidates[pick];
                 }
             }
