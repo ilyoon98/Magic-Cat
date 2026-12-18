@@ -13,6 +13,8 @@ public class EnemyManager : MonoBehaviour
     /// 여러 적이 동시에 사망해도 체크는 1회만 실행.
     /// </summary>
     private bool _mapClearCheckPending = false;
+    private float enemyDefeatPresentationEndAt;
+    public bool IsAwaitingMapClear => _mapClearCheckPending && activeEnemies.Count == 0;
 
     private void Awake()
     {
@@ -25,22 +27,25 @@ public class EnemyManager : MonoBehaviour
         if (!activeEnemies.Contains(enemy))
         {
             activeEnemies.Add(enemy);
-            GameUI.Instance?.RefreshEnemyTracker();
+            if (_mapClearCheckPending) GameUI.Instance?.Refresh();
+            else GameUI.Instance?.RefreshEnemyTracker();
         }
     }
 
     public void OnEnemyDefeated(EnemyUnit enemy)
     {
         activeEnemies.Remove(enemy);
+        enemyDefeatPresentationEndAt = Mathf.Max(enemyDefeatPresentationEndAt, enemy.EnemyDefeatPresentationEndAt);
         Debug.Log($"[EnemyManager] 적 처치. 남은: {activeEnemies.Count}");
-        GameUI.Instance?.RefreshEnemyTracker();
-
         // 1프레임 지연 후 체크 — 슬라임 분열 등 사망 직후 스폰이 완료된 뒤 판정
         if (activeEnemies.Count == 0 && !_mapClearCheckPending)
         {
             _mapClearCheckPending = true;
+            TurnManager.Instance?.GetPlayer()?.GetComponent<PlayerInputController>()?.ClearBoardPreviews();
             StartCoroutine(CheckMapClearNextFrame());
         }
+        GameUI.Instance?.Refresh();
+        GameManager.Instance?.RefreshCombatPressure();
     }
 
     private IEnumerator CheckMapClearNextFrame()
@@ -48,6 +53,8 @@ public class EnemyManager : MonoBehaviour
         yield return null; // 이번 프레임의 분열 스폰 등 완료 대기
         // 마지막 적의 사망 페이드가 보인 뒤 클리어 화면으로 전환한다.
         yield return new WaitForSeconds(0.32f);
+        while (activeEnemies.Count == 0 && (SkillProjectile.HasActiveProjectiles || Time.time < enemyDefeatPresentationEndAt))
+            yield return null;
         _mapClearCheckPending = false;
 
         if (activeEnemies.Count != 0) yield break;
@@ -92,16 +99,13 @@ public class EnemyManager : MonoBehaviour
                 }
 
                 float impactWait = 0f;
-                while (Unit.HasPendingAttackImpacts && impactWait < 0.8f)
+                while (EnemyAttackQueue.HasPending && impactWait < 0.8f)
                 {
                     impactWait += Time.deltaTime;
                     yield return null;
                 }
 
                 if (player == null || !player.IsAlive) break;
-
-                // 연속 행동을 구분할 최소 호흡. 여러 적이 있어도 턴이 늘어지지 않는 길이다.
-                yield return new WaitForSeconds(0.055f);
             }
         }
     }
@@ -130,9 +134,17 @@ public class EnemyManager : MonoBehaviour
         // 뒤늦게 실행되지 않도록 보류 중인 코루틴까지 함께 정리한다.
         StopAllCoroutines();
         _mapClearCheckPending = false;
+        enemyDefeatPresentationEndAt = 0f;
 
-        foreach (var e in activeEnemies)
-            if (e != null) Destroy(e.gameObject);
+        foreach (var enemy in activeEnemies)
+        {
+            if (enemy == null) continue;
+            enemy.ClearWarning();
+            Tile tile = BoardManager.Instance?.GetTile(enemy.GridPos);
+            if (tile?.OccupiedUnit == enemy) tile.ClearUnit();
+            enemy.gameObject.SetActive(false);
+            Destroy(enemy.gameObject);
+        }
         activeEnemies.Clear();
         GameUI.Instance?.RefreshEnemyTracker();
     }

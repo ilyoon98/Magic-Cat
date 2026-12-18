@@ -9,11 +9,36 @@ public class TitleScreen : MonoBehaviour
     public static TitleScreen Instance { get; private set; }
 
     private GameObject panel;
+    private Button startButton;
+    private Selectable lastFocusedButton;
+    private HomeMagic aurora, meteor, tide, twins, atlas;
+    private float homeStarted;
 
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+    }
+
+    private void Update()
+    {
+        if (panel == null || !panel.activeInHierarchy || SettingsPanel.IsOpen || HowToPlayPanel.IsOpen) return;
+
+        int density = CombatPresentationSettings.Density;
+        float elapsed = Time.unscaledTime - homeStarted;
+        float sky = density == 0 ? -1 : Mathf.Repeat(elapsed, 4.8f);
+        float cycle = density == 0 ? -1 : Mathf.Repeat(elapsed, density == 1 ? 7.2f : 5.6f);
+        aurora.Sample(sky, 4.8f, density == 2 ? .84f : .64f);
+        meteor.Sample(cycle - 1.6f, 1.08f);
+        tide.Sample(cycle - .25f, 1.42f);
+        twins.Sample(cycle - 2.15f, 1.52f);
+        atlas.Sample(cycle - 3.94f, 1.58f);
+
+        var current = MenuFocusOutline.Current;
+        if (MenuFocusOutline.IsWithin(current, panel))
+            lastFocusedButton = current;
+        else if (!MenuFocusOutline.CanSelect(current))
+            RestoreFocus();
     }
 
     public void Build(Canvas canvas)
@@ -30,166 +55,83 @@ public class TitleScreen : MonoBehaviour
         var bg = panel.AddComponent<Image>();
         UITheme.ApplyScreen(bg);
 
-        // 화면의 기억점: 잉크 배경에 크게 잠긴 마도서 이니셜 한 글자
-        var backdropMark = MakeText(panel.transform, "BackdropMark",
-            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(360f, 35f), new Vector2(720f, 760f),
-            "M", 620, new Color(0.20f, 0.72f, 0.78f, 0.045f), TextAnchor.MiddleCenter);
-        backdropMark.font = UITheme.DisplayFont;
+        StarLayout.Backdrop(panel.transform, StageArt.Home);
+        StarParticles.BuildAmbient(panel.transform);
+        var page = StarLayout.Page(panel.transform);
+        aurora = HomeMagic.Aurora(page);
+        meteor = HomeMagic.Meteor(page);
+        StarLayout.TextAt(page, "Eyebrow", -560, 411, 530, 60, "고양이 마법 전술", 32, StarLayout.Gold, TextAnchor.MiddleLeft);
+        BuildLogo(page);
+        void Shadow(float x, float y, float width)
+        {
+            var shadow = StarLayout.Box(page, "Shadow", x, y, width, 72, new Color(.01f,.025f,.085f,.92f));
+            shadow.sprite = UnitSpriteCache.SoftGlowSprite;
+        }
+        Shadow(35, -359, 326);
+        Shadow(640, -359, 326);
+        Shadow(326, -410, 410);
+        twins = HomeMagic.Spell(StarLayout.Hero(page, 2, 35, -150, 3), 2);
+        atlas = HomeMagic.Spell(StarLayout.Hero(page, 3, 640, -150, 3), 3);
+        tide = HomeMagic.Spell(StarLayout.Hero(page, 1, 326, -136, 4), 1);
+        string[] names = { "StartButton", "HowToPlayButton", "GalleryButton", "SettingsButton", "QuitButton" };
+        string[] labels = { "게임 시작", "전술 교본", "그림 모음", "설정", "게임 종료" };
+        AtlasUI.Shape[] marks = { AtlasUI.Shape.Spell, AtlasUI.Shape.Paper, AtlasUI.Shape.Moon, AtlasUI.Shape.Sun, AtlasUI.Shape.Expand };
+        var controls = new Button[names.Length];
+        for(int i = 0; i < controls.Length; i++)
+        {
+            var b = StarLayout.Action(page,names[i],labels[i],-565, i==0 ? 12 : 2-82*i,520,i==0 ? 88 : 70,i==0 ? 38 : 31,i==0);
+            StarLayout.Icon(b.transform, marks[i], -204, 0, 34, i==0 ? BattlePixelStyle.Ink : BattlePixelStyle.Muted);
+            controls[i] = b;
+        }
+        for(int i = 0; i < controls.Length; i++)
+            MenuFocusOutline.Connect(controls[i], up: i>0 ? controls[i-1] : null, down: i<4 ? controls[i+1] : null);
+        startButton = controls[0];
+        startButton.onClick.AddListener(OnStartClicked);
+        controls[1].onClick.AddListener(() => HowToPlayPanel.Instance?.Show());
+        controls[2].onClick.AddListener(() => { Hide(); GalleryScreen.Instance?.Show(); });
+        controls[3].onClick.AddListener(() => SettingsPanel.Instance?.Show());
+        controls[4].onClick.AddListener(() => Application.Quit());
+        Show();
+    }
 
-        MakeText(panel.transform, "Eyebrow",
-            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(390f, 270f), new Vector2(720f, 48f),
-            "고양이 마법 전술", 27, UITheme.RuneCyan, TextAnchor.MiddleLeft);
-
-        // ── 제목 텍스트 ───────────────────────────────────────────────────
-        var titleText = MakeText(panel.transform, "Title",
-            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(390f, 100f), new Vector2(760f, 290f),
-            "MAGIC\nCATS",
-            112, UITheme.FrostText, TextAnchor.MiddleLeft);
-        titleText.font = UITheme.DisplayFont;
-
-        // ── 서브타이틀 ────────────────────────────────────────────────────
-        MakeText(panel.transform, "Subtitle",
-            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(390f, -85f), new Vector2(730f, 70f),
-            "세 명의 마법사 · 아홉 개의 전장\n두 번의 행동으로 다음 수를 완성하세요.",
-            25, UITheme.MutedText, TextAnchor.MiddleLeft);
-
-        // ── 조작 안내 ─────────────────────────────────────────────────────
-        MakeText(panel.transform, "Controls",
-            new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(390f, 105f), new Vector2(760f, 130f),
-            "이동  WASD / 방향키     공격  마우스\n스킬  Q · E     턴 종료  Space     스크린샷  F12     개발 패널  F1",
-            22, new Color(0.54f, 0.68f, 0.73f), TextAnchor.MiddleLeft);
-
-        // ── 게임 시작 버튼 ────────────────────────────────────────────────
-        var btnGo = new GameObject("StartButton");
-        btnGo.transform.SetParent(panel.transform, false);
-        var brt = btnGo.AddComponent<RectTransform>();
-        brt.anchorMin = new Vector2(1f, 0.5f);
-        brt.anchorMax = new Vector2(1f, 0.5f);
-        brt.anchoredPosition = new Vector2(-360f, 180f);
-        brt.sizeDelta = new Vector2(430f, 104f);
-        var btnImg = btnGo.AddComponent<Image>();
-        btnImg.color = new Color(0.2f, 0.5f, 0.95f);
-        var btn = btnGo.AddComponent<Button>();
-        UITheme.PrepareButton(btn, UITheme.RuneCyan);
-        btn.onClick.AddListener(OnStartClicked);
-        var startLabel = MakeText(btnGo.transform, "StartLabel",
-            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "전장 선택", 34, Color.white, TextAnchor.MiddleCenter);
-        UITheme.FitButtonLabel(startLabel, 22, 34, 36f, 12f);
-
-        // ── 갤러리 버튼 ───────────────────────────────────────────────────
-        var galGo = new GameObject("GalleryButton");
-        galGo.transform.SetParent(panel.transform, false);
-        var grt = galGo.AddComponent<RectTransform>();
-        grt.anchorMin = new Vector2(1f, 0.5f);
-        grt.anchorMax = new Vector2(1f, 0.5f);
-        grt.anchoredPosition = new Vector2(-360f, 70f);
-        grt.sizeDelta = new Vector2(430f, 88f);
-        var galImg = galGo.AddComponent<Image>();
-        galImg.color = new Color(0.45f, 0.25f, 0.65f);
-        var galBtn = galGo.AddComponent<Button>();
-        UITheme.PrepareButton(galBtn, new Color(0.42f, 0.34f, 0.68f));
-        galBtn.onClick.AddListener(() => { Hide(); GalleryScreen.Instance?.Show(); });
-        var galleryLabel = MakeText(galGo.transform, "GalleryLabel",
-            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "기록 갤러리", 29, Color.white, TextAnchor.MiddleCenter);
-        UITheme.FitButtonLabel(galleryLabel, 20, 29, 34f, 10f);
-
-        // ── 게임 방법 버튼 ───────────────────────────────────────────────
-        var guideGo = new GameObject("HowToPlayButton");
-        guideGo.transform.SetParent(panel.transform, false);
-        var guideRt = guideGo.AddComponent<RectTransform>();
-        guideRt.anchorMin = guideRt.anchorMax = new Vector2(1f, 0.5f);
-        guideRt.anchoredPosition = new Vector2(-360f, -30f);
-        guideRt.sizeDelta = new Vector2(430f, 82f);
-        guideGo.AddComponent<Image>();
-        var guideBtn = guideGo.AddComponent<Button>();
-        UITheme.PrepareButton(guideBtn, new Color(0.20f, 0.42f, 0.54f));
-        guideBtn.onClick.AddListener(() => HowToPlayPanel.Instance?.Show());
-        var guideLabel = MakeText(guideGo.transform, "HowToPlayLabel",
-            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "게임 방법", 27, Color.white, TextAnchor.MiddleCenter);
-        UITheme.FitButtonLabel(guideLabel, 19, 27, 34f, 10f);
-
-        // ── 설정 버튼 ─────────────────────────────────────────────────────
-        var settGo = new GameObject("SettingsButton");
-        settGo.transform.SetParent(panel.transform, false);
-        var srt = settGo.AddComponent<RectTransform>();
-        srt.anchorMin = new Vector2(1f, 0.5f);
-        srt.anchorMax = new Vector2(1f, 0.5f);
-        srt.anchoredPosition = new Vector2(-360f, -130f);
-        srt.sizeDelta = new Vector2(430f, 82f);
-        var settImg = settGo.AddComponent<Image>();
-        settImg.color = new Color(0.22f, 0.35f, 0.45f);
-        var settBtn = settGo.AddComponent<Button>();
-        UITheme.PrepareButton(settBtn, new Color(0.24f, 0.48f, 0.56f));
-        settBtn.onClick.AddListener(() => SettingsPanel.Instance?.Show());
-        var settingsLabel = MakeText(settGo.transform, "SettingsLabel",
-            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "소리와 설정", 29, Color.white, TextAnchor.MiddleCenter);
-        UITheme.FitButtonLabel(settingsLabel, 20, 29, 34f, 10f);
-
-        // ── 게임 종료 버튼 ────────────────────────────────────────────────
-        var quitGo = new GameObject("QuitButton");
-        quitGo.transform.SetParent(panel.transform, false);
-        var qrt = quitGo.AddComponent<RectTransform>();
-        qrt.anchorMin = new Vector2(1f, 0.5f);
-        qrt.anchorMax = new Vector2(1f, 0.5f);
-        qrt.anchoredPosition = new Vector2(-360f, -230f);
-        qrt.sizeDelta = new Vector2(430f, 82f);
-        var quitImg = quitGo.AddComponent<Image>();
-        quitImg.color = new Color(0.45f, 0.12f, 0.12f);
-        var quitBtn = quitGo.AddComponent<Button>();
-        UITheme.PrepareButton(quitBtn, new Color(0.42f, 0.16f, 0.18f));
-        quitBtn.onClick.AddListener(() => Application.Quit());
-        var quitLabel = MakeText(quitGo.transform, "QuitLabel",
-            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            "게임 종료", 29, Color.white, TextAnchor.MiddleCenter);
-        UITheme.FitButtonLabel(quitLabel, 20, 29, 34f, 10f);
-
-        AudioManager.Instance?.PlayBGM("BGM_Title");
+    private static void BuildLogo(Transform page)
+    {
+        string[] words = { "MAGIC", "CATS" };
+        for (int i = 0; i < 2; i++)
+        {
+            float y = i == 0 ? 305 : 153;
+            StarLayout.TextAt(page,"LogoShadow", -559, y-9, 582, 168, words[i], i==0 ? 145 : 157,
+                new Color32(103,58,49,255), TextAnchor.MiddleLeft);
+            StarLayout.TextAt(page,"Logo", -559, y, 582, 168, words[i], i==0 ? 145 : 157,
+                StarLayout.Gold, TextAnchor.MiddleLeft);
+        }
     }
 
     private void OnStartClicked()
     {
-        panel.SetActive(false);
+        Hide();
         StageSelectScreen.Instance?.Show();
     }
 
     // 외부에서 타이틀로 돌아올 때 사용
     public void Show()
     {
+        homeStarted = Time.unscaledTime;
         panel.SetActive(true);
+        RestoreFocus();
         AudioManager.Instance?.PlayBGM("BGM_Title");
     }
-    public void Hide() => panel.SetActive(false);
 
-    // ── 헬퍼 ─────────────────────────────────────────────────────────────
-    private Text MakeText(Transform parent, string name,
-        Vector2 anchorMin, Vector2 anchorMax,
-        Vector2 anchoredPos, Vector2 sizeDelta,
-        string content, int fontSize, Color color, TextAnchor alignment)
+    public void Hide()
     {
-        var go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        var rt = go.AddComponent<RectTransform>();
-        rt.anchorMin        = anchorMin;
-        rt.anchorMax        = anchorMax;
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta        = sizeDelta;
-        var txt = go.AddComponent<Text>();
-        txt.text      = content;
-        txt.fontSize  = fontSize;
-        txt.color     = color;
-        txt.alignment = alignment;
-        txt.font      = UITheme.BodyFont;
-        txt.supportRichText = true;
-        UITheme.StyleText(txt, fontSize >= 32);
-        return txt;
+        var current = MenuFocusOutline.Current;
+        if (MenuFocusOutline.IsWithin(current, panel))
+            lastFocusedButton = current;
+        MenuFocusOutline.ClearWithin(panel);
+        panel.SetActive(false);
     }
+
+    private void RestoreFocus() => MenuFocusOutline.Select(
+        MenuFocusOutline.CanSelect(lastFocusedButton) ? lastFocusedButton : startButton);
+
 }

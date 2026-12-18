@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>별빛 성채 · 표본 포획진</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1020;color:#f7f1e9;margin:0;font:15px/1.55 'Malgun Gothic',sans-serif}
+main{width:min(1320px,95vw);margin:auto;padding:clamp(14px,3vh,36px) 0}
+header,nav,.bar,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:20px}h1{font-size:clamp(23px,2.1vw,34px);letter-spacing:-.05em;line-height:1.3;margin:0}
+small{font-weight:700;color:#f9ca86;font-size:12px;letter-spacing:.1em}a{color:#cfdeff;text-underline-offset:4px}
+button,select{padding:8px 14px;border:1px solid #3a4664;color:#c6d4ef;background:#17213a;cursor:pointer;font:inherit;font-weight:700;border-radius:5px}
+button:hover,select:hover{border-color:#a7c7fc}button[aria-pressed=true]{color:#11172a;background:var(--ink,#ffe0a9);border-color:transparent}
+nav{margin:0 0 14px}.grow{flex:1}#phase{font-weight:700;color:#f9d393}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+article{border-top:3px solid var(--ink);background:#141e35;overflow:hidden}
+h2{margin:0;padding:12px 15px;color:var(--ink);font-size:18px}
+p{color:#bec9df;margin:0;padding:13px 15px}canvas{display:block;width:100%;image-rendering:pixelated}
+#full{max-height:clamp(220px,calc(100vh - 372px),64vh);width:auto;max-width:100%;margin:auto;image-rendering:auto}
+#box{background:#080c16}#box p{text-align:center;padding:6px}
+[hidden]{display:none!important}.bar{margin-top:16px}input{width:100%;display:block;accent-color:#f9c781;cursor:pointer;margin:19px 0 11px}
+.line{justify-content:space-between}.line button{font-size:14px;border:none;background:none;color:#b8caef;padding:3px 0}
+.line button:hover,.line .active{color:#ffda97}output{font-variant-numeric:tabular-nums;color:#d6e6ff}
+footer{border-top:1px solid #2b3852;margin-top:18px;padding-top:12px;color:#97a7c4;font-size:13px}button:focus-visible,a:focus-visible{outline:2px solid white}
+@media(max-width:800px){#gallery{gap:4px}article p{display:none}h2{padding:7px 2px;font-size:13px;text-align:center}button,select{font-size:13px;padding:6px 9px}nav,.line,.bar{gap:6px}.line button{font-size:12px}#full{width:100%}}
+</style>
+<main>
+<header><div><small>MAGIC CATS　 /　 03　 별빛 성채</small><h1>표본 포획진</h1></div><nav><a href="specimen-unity.mp4">Unity 적용본 · A+B ↗</a>　<a href="specimen-ABC.mp4">시안 3종 ↗</a></nav></header>
+<nav aria-label="비교 방식">
+<button data-mode="0" aria-pressed="true">나란히 보기</button>
+<button data-mode="1" aria-pressed="false" style="--ink:#ffce75">전투판 A</button>
+<button data-mode="2" aria-pressed="false" style="--ink:#81e8ff">전투판 B</button>
+<button data-mode="3" aria-pressed="false" style="--ink:#ff9fee">전투판 C</button>
+<span class="grow"></span><span id="phase"></span><output id="hp"></output>
+</nav>
+<section id="gallery">
+<article style="--ink:#ffce75"><h2>A　별자리 포획</h2><canvas width="192" height="144"></canvas><p>별이 이어지고 금빛 잠금쇠가 닫힙니다.</p></article>
+<article style="--ink:#81e8ff"><h2>B　수정 봉인</h2><canvas width="192" height="144"></canvas><p>푸른 수정이 양옆에서 솟아올라 부서집니다.</p></article>
+<article style="--ink:#ff9fee"><h2>C　별빛 압축</h2><canvas width="192" height="144"></canvas><p>보랏빛 소용돌이가 모여 섬광을 터뜨립니다.</p></article>
+</section>
+<section id="box" hidden><canvas id="full" width="1280" height="720"></canvas><p>3-1 순간이동 조준 화면에 합성한 시안입니다. F3 칸에서 청록색 모서리와 포획진을 함께 확인하세요.</p></section>
+<div class="bar">
+<button id="toggle">일시정지</button><button id="prev" aria-label="이전 프레임">−1F</button><button id="next" aria-label="다음 프레임">+1F</button>
+<select id="rate" aria-label="속도"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select>
+<button aria-pressed="false" id="repeat">발동만 반복</button><span class="grow"></span><output id="counter"></output>
+</div>
+<input type="range" min="0" max="143" value="0" aria-label="프레임" id="seek">
+<div class="line"><button data-n="0">접근</button><button data-n="30">착지</button><button data-n="38">포획</button><button data-n="74">대기 2턴</button><button data-n="94">대기 1턴</button><button data-n="114">재장전</button></div>
+<footer>시계 부엉이의 착지 피해는 1입니다. 세 연출 모두 추가 상태 이상은 없습니다. 대기 2턴은 짧게 편집했습니다.　스페이스 재생·정지　← → 한 프레임씩　1·2·3 전투판　0 비교</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const modeButtons=all('[data-mode]'),steps=all('[data-n]'),boards=all('article canvas').map(c=>c.getContext('2d'));
+const full=$('#full').getContext('2d'),seek=$('#seek'),toggle=$('#toggle');
+const load=async file=>{const img=new Image;img.src=file;await img.decode();return img};
+const stage=document.createElement('canvas');stage.width=1280;stage.height=720;
+let atlases,mode=0,f=0,playing=true,loop=false,last=0;
+const setPlay=b=>{playing=b;toggle.textContent=b?'일시정지':'재생'};
+function draw(){
+ if(!atlases)return;
+ const n=Math.floor(f);
+ const stamp=(ctx,i,x,y,w,h)=>ctx.drawImage(atlases[i],(n%12)*192,Math.floor(n/12)*144,192,144,x,y,w,h);
+ if(mode===0){
+   boards.forEach((ctx,i)=>{
+     ctx.fillStyle='#222033';ctx.fillRect(0,0,192,144);
+     for(let r=-1;r<2;r++)for(let c=-1;c<2;c++){
+       ctx.fillStyle=(r||c)?'#3e394d':'#464058';ctx.fillRect(64+64*c,40+64*r,63,63);
+     }
+     stamp(ctx,i,0,0,192,144);
+   });
+ }else{
+   full.imageSmoothingEnabled=false;full.drawImage(stage,0,0);
+   stamp(full,mode-1,640,208,202,152);
+ }
+ const index=steps.reduce((v,b,j)=>n>=+b.dataset.n?j:v,0);
+ steps.forEach((b,j)=>b.classList.toggle('active',j===index));
+ $('#phase').textContent=(n>=123?'준비 완료':n>=57&&n<74?'이탈':steps[index].textContent);
+ $('#hp').textContent='시계 부엉이　HP '+(n<30?3:2)+'/3';
+ $('#counter').textContent=String(n).padStart(3,'0')+' / 143 F';seek.value=n;
+}
+function change(m){mode=m;$('#gallery').hidden=!!mode;$('#box').hidden=!mode;modeButtons.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));draw()}
+function limit(b){loop=b;$('#repeat').setAttribute('aria-pressed',b)}
+function jump(n){setPlay(false);f=(n+144)%144;if(f<17||f>=59)limit(false);draw()}
+modeButtons.forEach((b,i)=>b.onclick=()=>change(i));steps.forEach(b=>b.onclick=()=>jump(+b.dataset.n));
+toggle.onclick=()=>setPlay(!playing);seek.oninput=()=>jump(+seek.value);
+$('#prev').onclick=()=>jump(Math.floor(f)-1);$('#next').onclick=()=>jump(Math.floor(f)+1);
+$('#repeat').onclick=()=>{limit(!loop);if(loop){f=17;setPlay(true);draw()}};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('select')||e.target===seek&&e.key!==' ')return;
+ if(e.key===' '){e.preventDefault();toggle.click()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();jump(Math.floor(f)+(e.key==='ArrowLeft'?-1:1))}
+ if(/^[0-3]$/.test(e.key))change(+e.key);
+});
+function tick(now){
+ if(playing){
+   const old=Math.floor(f);
+   f+=Math.min(100,now-last)*.03*Number($('#rate').value);
+   if(loop&&f>=59)f=17+(f-59)%42;else if(f>=144)f%=144;
+   if(Math.floor(f)!==old)draw();
+ }
+ last=now;requestAnimationFrame(tick);
+}
+Promise.all(['specimen-A.png','specimen-B.png','specimen-C.png','Unity/starlight-citadel-aim.png'].map(load)).then(images=>{
+ const g=stage.getContext('2d'),ui=images[3];g.drawImage(ui,0,0);
+ // Borrow an empty cell and an empty Q target from this same 3-1 screenshot.
+ g.drawImage(ui,506,453,66,67,573,453,66,67);
+ g.drawImage(ui,776,251,65,66,709,251,65,66);
+ atlases=images.slice(0,3);draw();last=performance.now();requestAnimationFrame(tick);
+}).catch(()=>{$('#phase').textContent='이미지를 불러오지 못했습니다. 영상 링크를 이용해 주세요.'});
+</script>
+</html>

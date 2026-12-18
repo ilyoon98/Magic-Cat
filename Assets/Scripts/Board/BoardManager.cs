@@ -9,9 +9,21 @@ public class BoardManager : MonoBehaviour
     [SerializeField] private int width = 8;
     [SerializeField] private int height = 8;
     [SerializeField] private float tileSize = 1f;
+    private float hudScale = 1.12f;
 
     public int Width  => width;
     public int Height => height;
+    internal float WorldWidth => width * tileSize;
+    internal int LayoutVersion { get; private set; }
+    internal int ThreatLayoutVersion { get; private set; }
+
+    internal void NotifyLayoutChanged()
+    {
+        LayoutVersion++;
+        ThreatLayoutVersion++;
+    }
+
+    internal void NotifyThreatMarkersChanged() => LayoutVersion++;
 
     [Header("Prefabs")]
     [SerializeField] private GameObject tilePrefab;
@@ -50,6 +62,7 @@ public class BoardManager : MonoBehaviour
         }
 
         CenterCamera();
+        NotifyLayoutChanged();
         Debug.Log($"[BoardManager] {width}x{height} 보드 생성 완료");
     }
 
@@ -115,7 +128,9 @@ public class BoardManager : MonoBehaviour
             // 공격 예고는 하이라이트와 별개 레이어라 따로 걷어내야 한다.
             // (EnemyManager.Reset은 적을 Destroy만 하고 ClearWarning을 거치지 않으므로,
             //  여기서 지우지 않으면 맵을 옮겨도 빨간 타일이 남는다)
-            tile.SetDanger(false);
+            tile.ClearDanger();
+            tile.SetWaveShelter(false);
+            tile.SetWaveExposure(0);
             tile.SetHighlight(Tile.HighlightType.None);
         }
     }
@@ -140,9 +155,6 @@ public class BoardManager : MonoBehaviour
     {
         float boardCX   = (width  - 1) * tileSize / 2f;
         float boardCY   = (height - 1) * tileSize / 2f;
-        // 최대 UI 크기(125%)에서도 상단 HUD와 하단 행동 패널 사이에 보드 전체가 들어오게 한다.
-        float orthoSize = Mathf.Max(width, height) * tileSize / 2f + 1.35f;
-
         var cam = Camera.main;
         if (cam == null)
         {
@@ -150,8 +162,26 @@ public class BoardManager : MonoBehaviour
             return;
         }
 
-        // 보드를 살짝 위로 올려 하단 조작 안내가 마지막 줄을 가리지 않게 한다.
-        cam.transform.position = new Vector3(boardCX, boardCY - 0.18f, -10f);
-        cam.orthographicSize   = orthoSize;
+        // 상단 HUD와 보드 좌표 안내가 겹치지 않도록 보드 중심을 프레임 안쪽에 둔다.
+        cam.transform.position = new Vector3(boardCX, boardCY + 0.375f, -10f);
+        SetHudScale(hudScale);
+    }
+
+    private float lastAspect;
+    private void LateUpdate()
+    {
+        var cam = Camera.main;
+        if (cam != null && !Mathf.Approximately(lastAspect,cam.aspect)) SetHudScale(hudScale);
+    }
+
+    internal void SetHudScale(float scale)
+    {
+        hudScale = scale;
+        var camera = Camera.main;
+        if (camera == null) return;
+        lastAspect = camera.aspect;
+        float margin = Mathf.Lerp(1.21f, 1.49f, Mathf.InverseLerp(1f, 1.25f, scale));
+        camera.orthographicSize = (Mathf.Max(width, height) * tileSize / 2f + margin) * Mathf.Max(1f, (16f/9f)/camera.aspect);
+        PortraitPanel.Instance?.RefreshPortraitLayout();
     }
 }

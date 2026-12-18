@@ -28,6 +28,18 @@ public class BlackWhitePlayerUnit : PlayerUnit
     /// <summary>0 = 완전 흑 (BlackEmpowered), 100 = 완전 백 (WhiteEmpowered), 초기 50</summary>
     public float Gauge { get; private set; } = 50f;
 
+    protected override System.Action<PlayerUnit> CaptureCharacterResources()
+    {
+        Mode mode = CurrentMode;
+        float gauge = Gauge;
+        return player =>
+        {
+            var blackWhite = (BlackWhitePlayerUnit)player;
+            blackWhite.CurrentMode = mode;
+            blackWhite.Gauge = gauge;
+        };
+    }
+
     /// <summary>스킬·평타 1회당 게이지 이동량. 중립(50)에서 양 끝까지 2회가 걸린다.</summary>
     public const float GaugeStep = 25f;
 
@@ -61,35 +73,24 @@ public class BlackWhitePlayerUnit : PlayerUnit
     }
 
     // ── 평타 오버라이드 ──────────────────────────────────────────────────
-    public override bool TryAttackToward(Vector2Int targetPos)
-    {
-        if (!CanAttack) return false;
-
-        bool success = CurrentMode switch
+    protected override bool LaunchBasicAttack(Vector2Int targetPos) => CurrentMode switch
         {
             Mode.Black => AttackBlackMode(targetPos),
             Mode.White => AttackWhiteMode(targetPos),
             _          => AttackDefaultMode(targetPos),
         };
 
-        if (!success) return false;
-
-        hasAttackedThisTurn = true;
-        ActionsUsed++;
-        GameUI.Instance?.Refresh();
-        return true;
-    }
+    protected override void OnBasicAttackCommitted() => GameUI.Instance?.Refresh();
 
     // ── 기본 평타: 무제한 사거리 단일 타격 ──────────────────────────────
     private bool AttackDefaultMode(Vector2Int targetPos)
     {
         Vector2Int dir   = GridUtil.SnapToCardinal(targetPos - GridPos);
-        EnemyUnit  enemy = GridUtil.FindFirstEnemyInDir(GridPos, dir);
+        EnemyUnit  enemy = GetDirectionalAttackTarget(dir);
+        if (enemy == null) return false;
 
         Vector3 from = BoardManager.Instance.GridToWorld(GridPos);
-        Vector3 to   = enemy != null
-            ? BoardManager.Instance.GridToWorld(enemy.GridPos)
-            : BoardManager.Instance.GridToWorld(GridUtil.GetFarEdge(GridPos, dir));
+        Vector3 to   = BoardManager.Instance.GridToWorld(enemy.GridPos);
 
         EnemyUnit captured = enemy;
         BlackWhitePlayerUnit self = this;
@@ -98,10 +99,9 @@ public class BlackWhitePlayerUnit : PlayerUnit
         {
             self.IsProjectilePending = false;
             if (captured == null || !captured.IsAlive) return;
-            EffectManager.Instance?.PlayAttack(captured.transform.position);
             // Unit.Attack() 의 거리 체크(attackRange=1)를 우회, 직접 데미지
             captured.TakeDamage(self.attackDamage);
-        });
+        }, frames: EffectManager.EclipseProjectile(Mode.None));
         return true;
     }
 
@@ -109,12 +109,11 @@ public class BlackWhitePlayerUnit : PlayerUnit
     private bool AttackBlackMode(Vector2Int targetPos)
     {
         Vector2Int dir   = GridUtil.SnapToCardinal(targetPos - GridPos);
-        EnemyUnit  enemy = GridUtil.FindFirstEnemyInDir(GridPos, dir);
+        EnemyUnit  enemy = GetDirectionalAttackTarget(dir);
+        if (enemy == null) return false;
 
         Vector3 from = BoardManager.Instance.GridToWorld(GridPos);
-        Vector3 to   = enemy != null
-            ? BoardManager.Instance.GridToWorld(enemy.GridPos)
-            : BoardManager.Instance.GridToWorld(GridUtil.GetFarEdge(GridPos, dir));
+        Vector3 to   = BoardManager.Instance.GridToWorld(enemy.GridPos);
 
         EnemyUnit captured = enemy;
         BlackWhitePlayerUnit self = this;
@@ -125,9 +124,8 @@ public class BlackWhitePlayerUnit : PlayerUnit
             self.IsProjectilePending = false;
             if (captured == null || !captured.IsAlive) return;
 
-            EffectManager.Instance?.PlayFireHit(captured.transform.position);
-
             // 체인 순서 보장: OnDeath의 즉시 분열을 억제하고 체인 이후 분열
+            EffectManager.Instance?.PlayEclipseImpact(to, dark: true);
             captured.PrepareForChainKill();
             captured.TakeDamage(self.attackDamage);
 
@@ -141,7 +139,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
             {
                 captured.CancelChainKillPrep(); // 생존 시 플래그 롤백
             }
-        });
+        }, frames: EffectManager.EclipseProjectile(Mode.Black));
 
         // 게이지 이동 (흑 방향)
         AddGauge(Mode.Black, GaugeStep);
@@ -159,13 +157,17 @@ public class BlackWhitePlayerUnit : PlayerUnit
             if (tile == null) continue;
             if (tile.OccupiedUnit is EnemyUnit adj && adj.IsAlive)
             {
+                EffectManager.Instance?.PlayEclipseChain(BoardManager.Instance.GridToWorld(origin),
+                    BoardManager.Instance.GridToWorld(origin + dir));
                 adj.TakeDamage(attackDamage); // 원본 평타 데미지와 동일, 추가 연쇄 없음
-                EffectManager.Instance?.PlayBlood(adj.transform.position);
                 splashed = true;
             }
         }
         if (splashed)
+        {
+            AudioManager.Instance?.PlaySFX("SFX_MoonChain");
             GameUI.Instance?.ShowNotify("⛓ 흑마법 처치 — 연쇄!", 1.0f);
+        }
     }
 
     // ── 백마법 평타: 지정한 적 단일 타격 (장애물 무시, 거리 무관) ──────────
@@ -181,6 +183,7 @@ public class BlackWhitePlayerUnit : PlayerUnit
         Vector3 from = BoardManager.Instance.GridToWorld(GridPos);
         Vector3 to   = BoardManager.Instance.GridToWorld(targetPos);
 
+        EffectManager.Instance?.MarkWhiteTarget(to, Vector3.Distance(from, to) / AttackSpeed);
         EnemyUnit captured = target;
         BlackWhitePlayerUnit self = this;
 
@@ -189,10 +192,10 @@ public class BlackWhitePlayerUnit : PlayerUnit
         {
             self.IsProjectilePending = false;
             if (captured == null || !captured.IsAlive) return;
-            EffectManager.Instance?.PlayWoodHit(captured.transform.position);
             // Unit.Attack() 의 거리 체크(attackRange=1)를 우회, 직접 데미지 (백마법은 거리 무제한)
+            EffectManager.Instance?.PlayEclipseImpact(to, dark: false);
             captured.TakeDamage(self.attackDamage);
-        });
+        }, frames: EffectManager.EclipseProjectile(Mode.White));
 
         // 게이지 이동 (백 방향)
         AddGauge(Mode.White, GaugeStep);
@@ -218,13 +221,13 @@ public class BlackWhitePlayerUnit : PlayerUnit
         {
             Gauge = Mathf.Max(0f, Gauge - amount);
             if (Gauge <= 0f)
-                GameUI.Instance?.ShowNotify("⬛ 흑 게이지 MAX — 강화 준비!", 1.2f);
+                GameUI.Instance?.ShowNotify("흑마법 강화 준비  ·  최대 3줄 관통", 1.2f);
         }
         else if (mode == Mode.White)
         {
             Gauge = Mathf.Min(100f, Gauge + amount);
             if (Gauge >= 100f)
-                GameUI.Instance?.ShowNotify("⬜ 백 게이지 MAX — 강화 준비!", 1.2f);
+                GameUI.Instance?.ShowNotify("백마법 강화 준비  ·  신성 지역 최대 9칸", 1.2f);
         }
         GameUI.Instance?.Refresh();
     }

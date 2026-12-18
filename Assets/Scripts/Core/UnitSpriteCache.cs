@@ -18,6 +18,7 @@ public static class UnitSpriteCache
     private static Sprite _bottomShadeSprite;
     private static Sprite _playerTokenSprite;
     private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
+    private static readonly Dictionary<string, Sprite[]> BoardFrameCache = new();
 
     // Enter Play Mode Options에서 Domain Reload를 꺼 둔 경우에도 이전 플레이 세션의
     // 초상화 fallback이 남지 않도록 매 플레이 시작 전에 런타임 캐시를 비운다.
@@ -29,6 +30,7 @@ public static class UnitSpriteCache
         _bottomShadeSprite = null;
         _playerTokenSprite = null;
         SpriteCache.Clear();
+        BoardFrameCache.Clear();
     }
 
     public static Sprite CircleSprite
@@ -113,6 +115,31 @@ public static class UnitSpriteCache
         return textureSprite;
     }
 
+    internal static Sprite[] LoadBoardFrames(string path, int frameCount, int pixelsPerUnit = 0)
+    {
+        if (string.IsNullOrEmpty(path) || frameCount <= 0) return null;
+        if (BoardFrameCache.TryGetValue(path, out Sprite[] cached))
+        {
+            float expected = pixelsPerUnit > 0 ? pixelsPerUnit : cached[0].rect.height;
+            return cached.Length == frameCount && cached[0].pixelsPerUnit == expected ? cached : null;
+        }
+
+        Texture2D texture = Resources.Load<Texture2D>(path);
+        if (texture == null || texture.width != texture.height * frameCount)
+            return null;
+
+        int size = texture.height;
+        int ppu = pixelsPerUnit > 0 ? pixelsPerUnit : size;
+        var frames = new Sprite[frameCount];
+        for (int i = 0; i < frames.Length; i++)
+        {
+            var rect = new Rect(i * size, 0, size, size);
+            frames[i] = Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+        }
+        BoardFrameCache[path] = frames;
+        return frames;
+    }
+
     /// <summary>
     /// 플레이어 전용 보드 스프라이트를 찾는다.
     /// 전용 Units 이미지가 없으면 사용자가 보관한 HP별 Characters/Portraits 이미지를 사용한다.
@@ -122,8 +149,9 @@ public static class UnitSpriteCache
         int safeHp = Mathf.Clamp(hp, 0, 3);
         string[] paths =
         {
-            stage == 3 ? "Units/Stage3/Player_Stage3A" : null,
+            // Stage3A 메달은 체커보드가 화소에 박힌 자료이므로 실제 알파 원본을 우선한다.
             $"Units/Stage{stage}/Player_Stage{stage}",
+            stage == 3 ? "Units/Stage3/Player_Stage3A" : null,
             stage == 3 ? $"Portraits/Stage3/Stage3A_HP{safeHp}" : null,
             stage >= 1 && stage <= 2 ? $"Portraits/Stage{stage}/Stage{stage}_Status_HP{safeHp}" : null,
             $"Characters/Stage{stage}_HP{safeHp}",
@@ -151,6 +179,17 @@ public static class UnitSpriteCache
         string cacheKey = $"PlayerBoard/Stage{stage}_HP{safeHp}";
         if (SpriteCache.TryGetValue(cacheKey, out Sprite cached) && cached != null)
             return cached;
+
+        if (stage is 2 or 3)
+        {
+            string boardPath = $"Units/Stage{stage}/Player_Stage{stage}";
+            Sprite boardPortrait = LoadSprite(boardPath + "_Board") ?? LoadSprite(boardPath + "_Pixel");
+            if (boardPortrait != null)
+            {
+                SpriteCache[cacheKey] = boardPortrait;
+                return boardPortrait;
+            }
+        }
 
         // A안의 Stage 3 보드 이미지는 원형 메달 바깥 배경을 런타임에서 투명하게 잘라낸다.
         if (stage == 3)
@@ -269,7 +308,7 @@ public static class UnitSpriteCache
         return result;
     }
 
-    /// <summary>플레이어를 검은 외곽선과 스테이지 색 테두리가 있는 초상 토큰으로 구성한다.</summary>
+    /// <summary>보드 위에 플레이어 원화와 현재 체력 색을 적용한다.</summary>
     public static void ConfigurePlayerBoardVisual(GameObject playerObject, int stage, int hp)
     {
         if (playerObject == null) return;
@@ -280,54 +319,22 @@ public static class UnitSpriteCache
         Sprite portrait = LoadPlayerBoardSprite(stage, hp);
         bool hasPortrait = portrait != null;
         Color accent = GetPlayerAccent(stage);
+        Color healthTint = hp <= 1 ? new Color(1f, 0.76f, 0.73f)
+            : hp == 2 ? new Color(1f, 0.93f, 0.82f) : Color.white;
+        if (hp <= 1)
+            accent = Color.Lerp(accent, new Color(0.96f, 0.36f, 0.36f), 0.72f);
 
         renderer.sprite = hasPortrait ? portrait : PlayerTokenSprite;
-        renderer.color = hasPortrait ? Color.white : accent;
+        renderer.color = hasPortrait ? healthTint : accent;
         renderer.sortingOrder = 5;
-        // 런타임 SpriteMask가 일부 그래픽 환경에서 초상화만 가리는 문제가 있어
-        // 초상 자체를 직접 표시하고 뒤쪽 토큰 두 겹으로 테두리를 만든다.
         renderer.maskInteraction = SpriteMaskInteraction.None;
-        playerObject.transform.localScale = Vector3.one * (hasPortrait ? 1.12f : 0.82f);
-
-        Transform outlineTransform = playerObject.transform.Find("PlayerTokenOutline");
-        if (outlineTransform == null)
-        {
-            var outlineObject = new GameObject("PlayerTokenOutline");
-            outlineObject.transform.SetParent(playerObject.transform, false);
-            outlineTransform = outlineObject.transform;
-            outlineObject.AddComponent<SpriteRenderer>();
-        }
-
-        outlineTransform.localPosition = Vector3.zero;
-        outlineTransform.localRotation = Quaternion.identity;
-        outlineTransform.localScale = Vector3.one * 1.22f;
-        var outlineRenderer = outlineTransform.GetComponent<SpriteRenderer>();
-        outlineRenderer.sprite = PlayerTokenSprite;
-        outlineRenderer.color = new Color(0.015f, 0.02f, 0.025f, 1f);
-        outlineRenderer.sortingOrder = 3;
-        outlineRenderer.maskInteraction = SpriteMaskInteraction.None;
-
-        Transform accentTransform = playerObject.transform.Find("PlayerTokenAccent");
-        if (accentTransform == null)
-        {
-            var accentObject = new GameObject("PlayerTokenAccent");
-            accentObject.transform.SetParent(playerObject.transform, false);
-            accentTransform = accentObject.transform;
-            accentObject.AddComponent<SpriteRenderer>();
-        }
-
-        accentTransform.localPosition = Vector3.zero;
-        accentTransform.localRotation = Quaternion.identity;
-        accentTransform.localScale = Vector3.one * 1.13f;
-        var accentRenderer = accentTransform.GetComponent<SpriteRenderer>();
-        accentRenderer.sprite = PlayerTokenSprite;
-        accentRenderer.color = accent;
-        accentRenderer.sortingOrder = 4;
-        accentRenderer.maskInteraction = SpriteMaskInteraction.None;
-
-        // 이전 버전에서 생성된 마스크가 남아 있어도 즉시 비활성화한다.
-        Transform oldMask = playerObject.transform.Find("PlayerPortraitMask");
-        if (oldMask != null) oldMask.gameObject.SetActive(false);
+        // The framed Stage 3 art has more padding around the figure than the unframed tokens.
+        float contentHeight = hasPortrait && portrait.name == "Player_Stage3A_CircularToken" ? 0.83f : 0.91f;
+        float size = hasPortrait ? 1.12f / contentHeight : 0.76f;
+        playerObject.transform.localScale = Vector3.one * size;
+        if (playerObject.transform.Find("PlayerCellLabel") == null)
+            BoardLabel.Create(playerObject.transform, "PlayerCellLabel", "나", new Vector3(0f, -0.365f, 0f),
+                new Color(0.76f, 0.97f, 1f), 0.055f, 16);
     }
 
     public static Color GetPlayerAccent(int stage) => stage switch
@@ -361,44 +368,45 @@ public static class UnitSpriteCache
     private static Sprite CreateSoftGlow()
     {
         const int size = 128;
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
         {
+            name = "PortraitBacklight",
             filterMode = FilterMode.Bilinear,
             wrapMode = TextureWrapMode.Clamp
         };
         var pixels = new Color[size * size];
-        float c = (size - 1) / 2f;
+        float center = (size - 1) / 2f;
         for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float dx = (x - c) / c, dy = (y - c) / c;
-                float falloff = 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
-                // smoothstep으로 중심부는 넓게, 가장자리는 경계선 없이 사라지게 한다.
-                float a = falloff * falloff * (3f - 2f * falloff);
-                pixels[y * size + x] = new Color(1f, 1f, 1f, a);
-            }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        for (int x = 0; x < size; x++)
+        {
+            float dx = (x - center) / center;
+            float dy = (y - center) / center;
+            float falloff = 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+            pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, falloff));
+        }
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
     }
 
     private static Sprite CreateBottomShade()
     {
         const int height = 64;
-        var tex = new Texture2D(1, height, TextureFormat.RGBA32, false)
+        var texture = new Texture2D(1, height, TextureFormat.RGBA32, false)
         {
+            name = "DefeatButtonShade",
             filterMode = FilterMode.Bilinear,
             wrapMode = TextureWrapMode.Clamp
         };
         var pixels = new Color[height];
         for (int y = 0; y < height; y++)
         {
-            float t = 1f - y / (height - 1f);       // 아래 1 → 위 0
-            pixels[y] = new Color(1f, 1f, 1f, t * t * (3f - 2f * t));
+            float falloff = 1f - y / (height - 1f);
+            pixels[y] = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, falloff));
         }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, 1, height), new Vector2(0.5f, 0.5f), height);
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, 1, height), new Vector2(0.5f, 0.5f), height);
     }
 
     private static Sprite CreateHexToken()

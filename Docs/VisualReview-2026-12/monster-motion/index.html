@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magic Cats · 전투 모션 비교</title>
+<style>
+:root{color-scheme:dark;--gold:#ffda8d;--line:#313d59;--text:#eff2ff;--dim:#a9b9d6}*{box-sizing:border-box}
+body{margin:0;background:#0a0e1c;color:var(--text);font:15px/1.6 'Malgun Gothic',sans-serif}
+main{width:min(1190px,96%,max(880px,calc((100vh - 248px)*1.85)));margin:14px auto}
+header,nav,.bar,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{margin:0 0 12px}strong{color:var(--gold);letter-spacing:2px;font-size:12px}h1{font-size:21px;margin:0 10px}a{color:#bcd8ff;text-underline-offset:4px}header a{font-size:14px}header a:first-of-type{margin-left:auto}
+button,select{font:inherit;font-size:14px;cursor:pointer;font-weight:600;padding:6px 13px;background:#162039;border:1px solid var(--line);border-radius:6px;color:var(--text)}
+button:hover,select:hover{border-color:#8f9fba}button[aria-pressed=true],#single.on{background:#ffda8d;color:#0c1424;border-color:var(--gold)}
+nav select{margin-left:auto;max-width:100%}video{display:block;width:100%;height:auto;aspect-ratio:1600/864;background:#070915}
+figure{margin:10px 0 0;border:1px solid var(--line);overflow:hidden;border-radius:9px}
+.controls{padding:9px 12px 12px;background:#10182b}
+input{accent-color:var(--gold);width:100%;cursor:pointer;margin:3px 0 9px}#toggle{min-width:90px}
+output{font-size:13px;font-variant-numeric:tabular-nums;color:var(--dim);margin-right:auto}#hit{color:var(--gold)}
+p,footer{font-size:14px;color:var(--dim);margin:9px 0}p{color:#dbe5fc}footer{padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:850px){nav select{margin:0}button,select{padding:6px 9px;font-size:13px}main{width:96%}h1{font-size:17px}header a{font-size:12px}.bar,nav{gap:5px}output{min-width:72px}.controls{padding:6px}header{gap:3px}}
+</style>
+<main>
+<header><strong>MAGIC CATS</strong><h1>전투 모션 비교</h1><a href="motion-review.mp4">전체 영상 24초</a> · <a href="../starlight-trio.html">A/B 시안 전체</a></header>
+<nav aria-label="비교 장면">
+<button data-set="0">01　별나방</button><button data-set="1">02　시계 부엉이</button><button data-set="2">03　도플갱어</button><button data-set="3">04　보스와 슬라임</button>
+<select id="single" aria-label="한 종 확대">
+<option value="">한 종 확대 · Unity 13종</option>
+<optgroup label="01 · 룬의 숲"><option value="1">고블린</option><option value="2">오크</option><option value="13">가시 사냥개</option><option value="3">켄타우로스</option></optgroup>
+<optgroup label="02 · 월식 회랑"><option value="8">그림자 손</option><option value="7">아이볼</option><option value="12">월식 담비</option><option value="4">슬라임</option><option value="5">소형 슬라임</option><option value="6">골렘</option></optgroup>
+<optgroup label="03 · 별빛 성채"><option value="9">별나방</option><option value="14">시계 부엉이</option><option value="10">도플갱어</option></optgroup></select></nav>
+<figure>
+<video muted playsinline preload="auto" aria-label="몬스터 전투 녹화" src="motion-review.mp4"></video>
+<div class="controls">
+<input type="range" id="seek" min="0" max="179" step="1" value="0" aria-label="장면 프레임">
+<div class="bar">
+<button id="toggle">재생</button><button id="prev" title="이전 프레임" aria-label="이전 프레임">−1</button><button id="next" title="다음 프레임" aria-label="다음 프레임">+1</button>
+<output></output>
+<button id="warn">예고</button><button id="hit">명중</button><button id="hurt">피격</button><button id="end">처치</button>
+<select id="rate" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select>
+<select id="loop" aria-label="반복 범위"><option value="all">장면 반복</option><option value="atk">공격 반복</option><option value="out">처치 반복</option></select>
+</div></div></figure>
+<p id="note"></p>
+<footer>실제 Unity 전투판에서 턴과 피격 시점을 지정해 녹화했습니다. 비교 영상은 플레이어의 체력이 줄어드는 순간을 맞췄습니다. 우측 하단 A/B는 접근부터 보여주는 확대 시안입니다. 체력 1인 적은 첫 피격에 처치됩니다.　← → 한 프레임씩 이동 · 스페이스 재생/정지</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),v=document.querySelector('video'),out=document.querySelector('output'),buttons=[...document.querySelectorAll('[data-set]')];
+const contacts={1:77,2:78,3:73,4:78,5:77,6:78,7:77,8:77,9:77,10:78,12:77,13:77,14:77};
+const notes=['고블린과 그림자 손은 몸을 낮춘 뒤 짧게 칩니다. 별나방은 프리즘이 사라지는 순간까지 날개 윤곽이 읽히는지 보세요.','오크와 아이볼은 공격 직전에 자세와 눈의 밝기가 바뀝니다. 부엉이의 시계 문양이 사격 방향보다 더 눈에 띄는지 비교해 보세요.','가시 사냥개와 월식 담비는 몸을 웅크렸다가 뻗습니다. 현재 도플갱어는 맞아도 복제를 유지합니다. 시안은 피격 후 원래 모습으로 돌아갑니다.','켄타우로스의 돌진 거리와 골렘의 내려찍기를 비교해 보세요. 아래는 슬라임의 분열과 소형 슬라임의 소멸입니다.'];
+let scene=0,id='',start=0,contact=73;
+const bounds=()=>$('loop').value==='atk'?[contact-25,contact+22]:$('loop').value==='out'?[118,180]:[0,180];
+const frame=()=>Math.max(0,Math.min(179,Math.floor(v.currentTime*30+0.0001)-start));
+function move(n){v.currentTime=(start+Math.max(0,Math.min(179,n))+.12)/30}
+function still(n){v.pause();const [a,b]=bounds();if(n<a||n>=b)$('loop').value='all';move(n)}
+function play(){v.playbackRate=+$('rate').value;v.play().catch(()=>{})}
+function switchTo(i,key){
+ const wasPlaying=!v.paused,delta=frame()-contact,changed=key!==id;
+ v.pause();scene=i;id=key;start=id?0:i*180;contact=contacts[id]||73;
+ $('single').value=key;$('single').classList.toggle('on',!!id);
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',!id&&i===j));
+ $('note').textContent=id?$('single').selectedOptions[0].text+'　·　Unity 단독 녹화　/　명중 '+(contact+1)+'번째 프레임'+(['1','8','5'].includes(id)?'　/　첫 피격 시 처치':''):notes[i];
+ if(changed)v.src=id?'unit-'+id+'.mp4':'motion-review.mp4';
+ move(contact+delta);if(wasPlaying)play()
+}
+buttons.forEach((b,i)=>b.onclick=()=>switchTo(i,''));$('single').onchange=e=>switchTo(scene,e.target.value);
+$('seek').oninput=e=>still(+e.target.value);
+$('warn').onclick=()=>still(contact-17);$('hit').onclick=()=>still(contact);$('hurt').onclick=()=>still(id?(['1','8','5'].includes(id)?129:105):102);$('end').onclick=()=>still(id?134:130);
+$('prev').onclick=()=>still(frame()-1);$('next').onclick=()=>still(frame()+1);
+$('toggle').onclick=v.onclick=()=>v.paused?play():v.pause();
+$('rate').onchange=()=>v.playbackRate=+$('rate').value;
+$('loop').onchange=()=>{move(bounds()[0]);play()};
+v.onended=()=>{move(bounds()[0]);play()};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select')||e.altKey||e.ctrlKey)return;
+ if(['ArrowLeft','ArrowRight','Space'].includes(e.code)){e.preventDefault();$(e.code==='Space'?'toggle':e.code==='ArrowLeft'?'prev':'next').click()}
+});
+function update(){
+ const [a,b]=bounds();
+ if(v.readyState>=2&&!v.seeking&&!v.paused&&(v.currentTime*30>=start+b||v.currentTime*30<start+a-.5))move(a);
+ const f=frame();$('seek').value=f;out.value=(f+1)+' / 180';$('toggle').textContent=v.paused?'재생':'일시정지';requestAnimationFrame(update)
+}
+switchTo(0,'');update();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+</script></html>

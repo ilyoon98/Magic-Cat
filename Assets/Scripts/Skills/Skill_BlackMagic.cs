@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 /// <summary>
 /// Q — 흑마법
@@ -11,6 +10,13 @@ using System.Collections.Generic;
 public class Skill_BlackMagic : SkillBase
 {
     public override SkillPreviewType PreviewType => SkillPreviewType.Directional;
+    private bool empoweredCast;
+
+    // 강화 시 OnUse에서 양쪽 쿨타임이 이미 초기화됐다.
+    protected override void ApplyCooldown()
+    {
+        if (!empoweredCast) base.ApplyCooldown();
+    }
 
     private void Awake()
     {
@@ -37,31 +43,31 @@ public class Skill_BlackMagic : SkillBase
 
         // 3. 강화 여부 확인
         bool empowered = bw.BlackEmpowered;
+        empoweredCast = empowered;
 
         if (empowered)
         {
             // 강화: 직선 + 좌우 1칸 (3줄 관통)
-            FirePenetratingLine(caster, dir, damage: caster.attackDamage * 2, empowered: true, lane: 0);
+            FirePenetratingLine(caster, dir, damage: caster.attackDamage * 2, empowered: true);
             Vector2Int perpA = new Vector2Int(-dir.y, dir.x);
             Vector2Int perpB = new Vector2Int(dir.y, -dir.x);
-            FirePenetratingLine(caster, dir, perpOffset: perpA, damage: caster.attackDamage * 2, empowered: true, lane: 1);
-            FirePenetratingLine(caster, dir, perpOffset: perpB, damage: caster.attackDamage * 2, empowered: true, lane: 2);
+            FirePenetratingLine(caster, dir, perpOffset: perpA, damage: caster.attackDamage * 2, empowered: true);
+            FirePenetratingLine(caster, dir, perpOffset: perpB, damage: caster.attackDamage * 2, empowered: true);
 
-            GameUI.Instance?.ShowNotify("⬛ 흑마법 강화 — 광폭 관통!", 1.5f);
+            GameUI.Instance?.ShowNotify("흑마법 강화  ·  광폭 관통!", 1.5f);
             bw.OnEmpoweredSkillUsed(BlackWhitePlayerUnit.Mode.Black);
         }
         else
         {
             // 일반: 직선 관통
-            FirePenetratingLine(caster, dir, damage: caster.attackDamage, empowered: false, lane: 0);
-            GameUI.Instance?.ShowNotify("⬛ 흑마법 — 직선 관통!", 1.0f);
+            FirePenetratingLine(caster, dir, damage: caster.attackDamage, empowered: false);
+            GameUI.Instance?.ShowNotify("흑마법  ·  직선 관통!", 1.0f);
         }
 
         // 4. 게이지 충전 (강화가 아닐 때만)
         if (!empowered)
             bw.AddGauge(BlackWhitePlayerUnit.Mode.Black, BlackWhitePlayerUnit.GaugeStep);
 
-        EffectManager.Instance?.PlayFireHit(caster.transform.position);
         return true;
     }
 
@@ -72,8 +78,7 @@ public class Skill_BlackMagic : SkillBase
     private void FirePenetratingLine(PlayerUnit caster, Vector2Int dir,
                                      Vector2Int perpOffset = default,
                                      int damage = 1,
-                                     bool empowered = false,
-                                     int lane = 0)
+                                     bool empowered = false)
     {
         Vector2Int startGrid = caster.GridPos + perpOffset;
         // 보드 가장자리에서 강화 보조선이 바깥에 생기면 투사체와 판정을 만들지 않는다.
@@ -83,38 +88,15 @@ public class Skill_BlackMagic : SkillBase
         Vector3    to        = BoardManager.Instance.GridToWorld(
                                    GridUtil.GetFarEdge(startGrid, dir));
 
-        EffectManager.Instance?.PlayBlackMagicLine(from, to, empowered, lane);
-
         // 직선 위 모든 적 수집 후 관통 데미지
-        var targets = CollectEnemiesInLine(startGrid, dir);
+        var targets = GridUtil.GetEnemiesInOpenLine(startGrid, dir);
+        bool critical = targets.Count == 1;
 
-        SkillProjectile.Fire(from, to, new Color(0.4f, 0.1f, 0.7f), speed: 18f, onHit: () =>
+        SkillProjectile.FireThroughEnemies(from, to, new Color(0.4f, 0.1f, 0.7f), 18f, targets, enemy =>
         {
-            foreach (var enemy in targets)
-            {
-                if (enemy == null || !enemy.IsAlive) continue;
-                enemy.TakeDamage(damage, isCritical: targets.Count == 1);
-                EffectManager.Instance?.PlayFireHit(enemy.transform.position);
-            }
-        });
+            enemy.TakeDamage(damage, isCritical: critical);
+            EffectManager.Instance?.PlayEclipseImpact(enemy.transform.position, dark: true, empowered: empowered);
+        }, frames: EffectManager.EclipseProjectile(BlackWhitePlayerUnit.Mode.Black), scale: empowered ? 1.52f : 1.25f);
     }
 
-    private static List<EnemyUnit> CollectEnemiesInLine(Vector2Int start, Vector2Int dir)
-    {
-        var list = new List<EnemyUnit>();
-        Vector2Int cur = start + dir;
-        const int max  = 32;
-
-        for (int i = 0; i < max; i++)
-        {
-            Tile tile = BoardManager.Instance.GetTile(cur);
-            if (tile == null || tile.IsWall) break;
-
-            if (tile.OccupiedUnit is EnemyUnit e)
-                list.Add(e);
-
-            cur += dir;
-        }
-        return list;
-    }
 }

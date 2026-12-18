@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
+    public static bool IsResolvingVictory => EnemyManager.Instance?.IsAwaitingMapClear == true;
 
     // Idle = 게임 시작 전 (타이틀/스테이지 선택 화면) — 입력 완전 차단
     public enum GameState { Idle, PlayerTurn, EnemyTurn, MapClear, GameOver, Paused }
@@ -33,15 +34,22 @@ public class GameManager : MonoBehaviour
     /// <summary>startingStage: 1~3, 해당 스테이지부터 시작</summary>
     public void StartGame(int startingStage = 1)
     {
-        CancelPendingGameOver();
-        Unit.CancelPendingAttackImpacts();
-        LastKillerName = "";
-        LastKillerUnit = null;
-        SkillProjectile.CancelAll();
+        ResetBattleCallbacks();
         TurnManager.Instance?.Reset();        // 진행 중인 턴 처리 초기화
-        StageManager.Instance?.CancelPendingTransition();
         StageManager.Instance?.InitStage(startingStage);
         ChangeState(GameState.PlayerTurn);
+    }
+
+    public bool TryRetryCurrentMap()
+    {
+        var stage = StageManager.Instance;
+        if (CurrentState is not (GameState.GameOver or GameState.Paused)
+            || stage?.CanRetryCurrentMap != true) return false;
+
+        ResetBattleCallbacks();
+        if (!stage.RetryCurrentMap()) return false;
+        ChangeState(GameState.PlayerTurn);
+        return true;
     }
 
     /// <summary>
@@ -50,18 +58,33 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void ReturnToIdle()
     {
+        ResetBattleCallbacks();
+        // 숨겨진 보드의 이동 코루틴이 이후에 함정·회복 타일을 발동하지 않게 한다.
+        var player = TurnManager.Instance?.GetPlayer();
+        if (player != null)
+        {
+            player.CancelBoardMotion();
+            player.StopAllCoroutines();
+        }
+        TurnManager.Instance?.Reset();
+        StageManager.Instance?.ForgetCurrentMap();
+        BoardBackground.Instance?.SetStage(0);
+        EffectManager.Instance?.ClearBattleEffects();
+        EnemyManager.Instance?.Reset();
+        FloorObjectManager.Instance?.ClearAll();
+        WallManager.Instance?.ClearAll();
+        boardManager?.ClearAllHighlights();
+        ChangeState(GameState.Idle);
+    }
+
+    private void ResetBattleCallbacks()
+    {
         CancelPendingGameOver();
-        Unit.CancelPendingAttackImpacts();
+        EnemyAttackQueue.CancelAll();
         SkillProjectile.CancelAll();
         LastKillerName = "";
         LastKillerUnit = null;
-        // 이동/피격 애니메이션을 진행하던 플레이어가 메뉴 이탈 후 다시 움직여
-        // 숨겨진 보드의 함정·회복 타일을 뒤늦게 발동하지 않도록 먼저 중지한다.
-        TurnManager.Instance?.GetPlayer()?.StopAllCoroutines();
-        TurnManager.Instance?.Reset();
         StageManager.Instance?.CancelPendingTransition();
-        EnemyManager.Instance?.Reset();
-        ChangeState(GameState.Idle);
     }
 
     // ── 일시정지 / 재개 ───────────────────────────────────────────────────
@@ -98,30 +121,69 @@ public class GameManager : MonoBehaviour
         if (newState == GameState.PlayerTurn)
             turnManager.StartPlayerTurn();
         else if (newState == GameState.GameOver)
-            OnGameOver();
+        {
+            EndBattlePresentation();
+            OnGameOver(StageManager.Instance?.CurrentStage ?? 1, Unit.NormalizePlayerKillerKey(LastKillerName));
+        }
+        else if (newState == GameState.MapClear || newState == GameState.Idle)
+            EndBattlePresentation();
     }
 
     public void OnPlayerDead()
     {
-        if (CurrentState == GameState.GameOver || gameOverPending) return;
+        if (CurrentState is GameState.Idle or GameState.MapClear or GameState.GameOver || gameOverPending) return;
 
-        // 입력과 턴 진행은 즉시 잠그되, 결과 원화는 보드 위 사망 모션이 끝난 뒤 연다.
+        // 입력과 턴 진행은 즉시 잠그고, 보드와 초상화의 패배 연출을 끝까지 보여준다.
         gameOverPending = true;
-        Time.timeScale = 1f;
+        if (CurrentState == GameState.Paused) Time.timeScale = 1f;
         CurrentState = GameState.GameOver;
         SkillProjectile.CancelAll();
-        gameOverRoutine = StartCoroutine(ShowGameOverAfterDeath());
+        EndBattlePresentation();
+        int stage = StageManager.Instance?.CurrentStage ?? 1;
+        string killerKey = Unit.NormalizePlayerKillerKey(LastKillerName);
+        SpecialSceneController.Instance?.PreloadDefeatArt(stage, killerKey);
+        gameOverRoutine = StartCoroutine(ShowGameOverAfterDeath(turnManager?.GetPlayer(), stage, killerKey));
     }
 
-    private System.Collections.IEnumerator ShowGameOverAfterDeath()
+    private void EndBattlePresentation()
     {
-        int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
-        float presentationDuration =
-            Unit.GetPlayerDefeatPresentationDuration(stage, LastKillerName);
-        yield return new WaitForSecondsRealtime(presentationDuration);
+        AudioManager.Instance?.StopBossWarningLoop();
+        AudioManager.Instance?.EndBattleAmbience(immediate: CurrentState == GameState.Idle);
+        var player = turnManager?.GetPlayer();
+        if (player is ArcanePlayerUnit arcane) arcane.ClearSpatialEchoImmediate();
+        player?.GetComponent<PlayerInputController>()?.ClearBoardPreviews();
+        GameUI.Instance?.HideTileInfo();
+        GameUI.Instance?.Refresh();
+        RefreshCombatPressure();
+    }
+
+    public void RefreshCombatPressure()
+    {
+        if (CurrentState == GameState.Paused) return;
+
+        float pressure = 0f;
+        var player = turnManager?.GetPlayer();
+        if ((CurrentState == GameState.PlayerTurn || CurrentState == GameState.EnemyTurn)
+            && player != null && player.IsAlive)
+        {
+            pressure = player.currentHp <= 1 ? 0.90f : player.currentHp < player.maxHp ? 0.42f : 0.16f;
+            if (StageManager.Instance?.IsBossMap == true) pressure = Mathf.Max(pressure, 0.48f);
+            if (boardManager?.GetTile(player.GridPos)?.IsDanger == true) pressure = Mathf.Max(pressure, 0.74f);
+        }
+
+        AudioManager.Instance?.SetCombatPressure(pressure);
+    }
+
+    private System.Collections.IEnumerator ShowGameOverAfterDeath(PlayerUnit player, int stage, string killerKey)
+    {
+        float timeout = Time.unscaledTime + Unit.GetPlayerDefeatPresentationDuration(stage, killerKey) + 0.35f;
+        yield return null;
+        while ((player != null && player.IsPlayingDefeatPresentation && Time.unscaledTime < timeout)
+               || PortraitPanel.Instance?.IsPlayingDefeatPortrait == true)
+            yield return null;
         gameOverRoutine = null;
         gameOverPending = false;
-        OnGameOver();
+        OnGameOver(stage, killerKey);
     }
 
     private void CancelPendingGameOver()
@@ -131,16 +193,9 @@ public class GameManager : MonoBehaviour
         gameOverPending = false;
     }
 
-    private void OnGameOver()
+    private void OnGameOver(int stage, string killerKey)
     {
-        int stage = StageManager.Instance != null ? StageManager.Instance.CurrentStage : 1;
-        string killerKey = Unit.NormalizePlayerKillerKey(LastKillerName);
         Debug.Log($"[GameManager] 게임오버 — Stage{stage}, Killer={killerKey}");
-
-        // 패배 기록 해금 (갤러리용)
-        if (!string.IsNullOrEmpty(killerKey))
-            ProgressManager.UnlockDefeat(stage, killerKey);
-
         SpecialSceneController.Instance?.ShowGameOver(stage, killerKey);
     }
 }

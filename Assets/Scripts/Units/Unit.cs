@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -21,10 +22,15 @@ public abstract class Unit : MonoBehaviour
     }
 
     [Header("Stats")]
-    public int maxHp = 3;
-    public int currentHp;
-    public int attackDamage = 1;
-    public int attackRange = 1;
+    [SerializeField, FormerlySerializedAs("maxHp")] private int maximumHealth = 3;
+    [SerializeField, FormerlySerializedAs("currentHp")] private int health;
+    [SerializeField, FormerlySerializedAs("attackDamage")] private int basicDamage = 1;
+    [SerializeField, FormerlySerializedAs("attackRange")] private int basicRange = 1;
+
+    public int maxHp { get => maximumHealth; protected set => maximumHealth = value; }
+    public int currentHp { get => health; protected set => health = value; }
+    public int attackDamage { get => basicDamage; protected set => basicDamage = value; }
+    public int attackRange { get => basicRange; protected set => basicRange = value; }
 
     public Vector2Int GridPos { get; protected set; }
     public bool IsAlive => currentHp > 0;
@@ -33,15 +39,31 @@ public abstract class Unit : MonoBehaviour
 
     private bool placed = false;
     private bool deathStarted = false;
+    private bool defeatPresentationFinished;
     private Coroutine attackPoseRoutine;
-    private static int pendingAttackImpacts;
+    private Vector3 attackRestScale;
+    private Quaternion attackRestRotation;
+    private SpriteRenderer attackSpriteRenderer;
+    private Sprite attackRestSprite;
+    private bool attackRestFlipX;
+    private Sprite attackImpactSprite;
+    private float attackImpactAt;
+    private int boardMotionVersion;
+    private bool boardMotionActive;
+    private System.Action restoreBoardMotionPose;
+    private static readonly int SpriteTintId = Shader.PropertyToID("_Color");
+    private SpriteRenderer hitFlashRenderer;
+    private MaterialPropertyBlock originalSpriteProperties;
+    private MaterialPropertyBlock hitFlashProperties;
+    private Color originalSpriteTint;
+    private Color hitFlashTint;
+    private double hitFlashStartedAt;
+    private float hitFlashDuration;
+    internal bool IsInBoardMotion => boardMotionActive;
+    internal bool IsPlayingDefeatPresentation =>
+        deathStarted && !defeatPresentationFinished && gameObject.activeInHierarchy;
 
-    public static bool HasPendingAttackImpacts => pendingAttackImpacts > 0;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetPendingAttackState() => pendingAttackImpacts = 0;
-
-    public static void CancelPendingAttackImpacts() => pendingAttackImpacts = 0;
+    private protected virtual UnitMotionProfile MotionProfile => UnitMotionProfile.Default;
 
     /// <summary>
     /// 패배 원인별 인게임 연출 선택 지점. 이후 보스 전용 연출은 이 매핑만 확장한다.
@@ -133,57 +155,128 @@ public abstract class Unit : MonoBehaviour
         currentHp = maxHp;
     }
 
-    public virtual void PlaceOnBoard(Vector2Int pos)
+    protected virtual void LateUpdate()
     {
-        // 최초 배치 시 GridPos는 (0,0) 기본값이므로, 내가 점유한 타일일 때만 해제한다.
-        // (무조건 해제하면 (0,0)에 있던 다른 유닛의 타일 등록이 지워져 보드가 어긋난다)
+        if (hitFlashRenderer == null) return;
+
+        float progress = (float)(Time.unscaledTimeAsDouble - hitFlashStartedAt) / hitFlashDuration;
+        if (progress >= 1f)
+        {
+            StopHitFlash();
+            return;
+        }
+
+        float strength = 1f - Mathf.Clamp01(progress);
+        SetHitFlashTint(Color.Lerp(originalSpriteTint, hitFlashTint, strength * strength));
+    }
+
+    protected virtual void OnDisable()
+    {
+        StopAttackPose();
+        CancelBoardMotion();
+        StopHitFlash();
+    }
+
+    /// <summary>앞선 이동과 착지 콜백을 무효화하고, 마지막으로 선점한 칸에 표시말을 맞춘다.</summary>
+    internal void CancelBoardMotion()
+    {
+        if (!boardMotionActive) return;
+        boardMotionActive = false;
+        restoreBoardMotionPose?.Invoke();
+        restoreBoardMotionPose = null;
+
+        if (placed && BoardManager.Instance != null)
+            transform.position = BoardManager.Instance.GridToWorld(GridPos);
+    }
+
+    protected int BeginBoardMotion()
+    {
+        StopAttackPose();
+        CancelBoardMotion();
+        boardMotionActive = true;
+        return ++boardMotionVersion;
+    }
+
+    protected bool OwnsBoardMotion(int motion) =>
+        boardMotionActive && motion == boardMotionVersion && !deathStarted && isActiveAndEnabled;
+
+    protected void SetBoardMotionSprite(int motion, SpriteRenderer renderer, Sprite sprite)
+    {
+        if (!OwnsBoardMotion(motion) || renderer == null || sprite == null) return;
+        if (restoreBoardMotionPose == null)
+        {
+            Sprite rest = renderer.sprite;
+            restoreBoardMotionPose = () => { if (renderer != null) renderer.sprite = rest; };
+        }
+        renderer.sprite = sprite;
+    }
+
+    protected bool CompleteBoardMotion(int motion)
+    {
+        if (!OwnsBoardMotion(motion)) return false;
+        CancelBoardMotion();
+        return true;
+    }
+
+    protected void SetBoardPosition(Vector2Int pos)
+    {
         Tile oldTile = BoardManager.Instance.GetTile(GridPos);
-        if (oldTile != null && oldTile.OccupiedUnit == this) oldTile.ClearUnit();
+        if (oldTile != null && oldTile.OccupiedUnit == this && GridPos != pos) oldTile.ClearUnit();
 
         GridPos = pos;
-        Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
+        BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+        if (this is EnemyUnit) GetComponent<EnemyHPDisplay>()?.UpdateAnchor(pos);
+    }
 
-        Tile newTile = BoardManager.Instance.GetTile(pos);
-        newTile?.SetUnit(this);
+    protected void ActivateLandingTile(Vector2Int pos)
+    {
+        if (!IsAlive || !isActiveAndEnabled || GridPos != pos) return;
+        if (BoardManager.Instance?.GetTile(pos)?.OccupiedUnit == this)
+            FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+    }
+
+    public virtual void PlaceOnBoard(Vector2Int pos) => PlaceOnBoard(pos, null);
+
+    protected void PlaceOnBoard(Vector2Int pos, Vector3? spawnOrigin)
+    {
+        if (deathStarted || !isActiveAndEnabled) return;
+        int motion = BeginBoardMotion();
+        SetBoardPosition(pos);
+        Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
 
         if (!placed)
         {
             transform.position = targetPos;
             placed = true;
             if (this is EnemyUnit)
-                StartCoroutine(SpawnAnimation());
+                StartCoroutine(SpawnAnimation(motion, spawnOrigin));
+            else
+                CompleteBoardMotion(motion);
             // 초기 배치 시에도 바닥 오브젝트 체크
-            FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+            ActivateLandingTile(pos);
         }
         else
         {
-            StartCoroutine(SmoothMoveAndCheck(targetPos, pos));
+            StartCoroutine(SmoothMoveAndCheck(motion, targetPos, pos));
         }
     }
 
-    private IEnumerator SmoothMoveAndCheck(Vector3 target, Vector2Int gridPos)
+    private IEnumerator SmoothMoveAndCheck(int motion, Vector3 target, Vector2Int gridPos)
     {
         Vector3 start = transform.position;
-        float duration = 0.15f;
-        float arcHeight = 0.075f;
-        EnemyUnit movingEnemy = this as EnemyUnit;
-        EffectManager.EnemyAttackVisual moveVisual = EffectManager.EnemyAttackVisual.Generic;
-        if (movingEnemy != null)
+        var (duration, arcHeight, effectOnLanding) = MotionProfile.Move;
+        var sparks = this is PlayerUnit ? GameUI.Instance?.particles : null;
+        if (sparks != null)
         {
-            moveVisual = EffectManager.ResolveEnemyVisual(movingEnemy);
-            if (movingEnemy is GoblinUnit) { duration = 0.12f; arcHeight = 0.13f; }
-            else if (movingEnemy is ShadowHandUnit) { duration = 0.10f; arcHeight = 0.01f; }
-            else if (movingEnemy is StarMothUnit) { duration = 0.11f; arcHeight = 0.17f; }
-            else if (movingEnemy is GolemUnit) { duration = 0.22f; arcHeight = 0.025f; }
-            if (!(movingEnemy is GolemUnit))
-                EffectManager.Instance?.PlayEnemyMoveVisual(moveVisual, start, target);
+            sparks.World(start + Vector3.down * .33f, StarLayout.Gold, 12);
+            if (CombatPresentationSettings.Density > 0) arcHeight = Mathf.Max(.16f, arcHeight);
         }
+        if (!effectOnLanding) OnMovePresented(start, target);
 
         float elapsed = 0f;
         while (elapsed < duration)
         {
-            // 이동 중 사망·파괴될 수 있다 (화상 틱, 바닥 함정 등)
-            if (this == null || !gameObject.activeInHierarchy) yield break;
+            if (!OwnsBoardMotion(motion)) yield break;
             float t = Mathf.Clamp01(elapsed / duration);
             float eased = t * t * (3f - 2f * t);
             Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * arcHeight);
@@ -191,110 +284,127 @@ public abstract class Unit : MonoBehaviour
             elapsed += Time.deltaTime;
             yield return null;
         }
-        transform.position = target;
-        if (movingEnemy is GolemUnit)
-            EffectManager.Instance?.PlayEnemyMoveVisual(moveVisual, start, target);
+        if (!CompleteBoardMotion(motion)) yield break;
+        if (sparks != null) sparks.World(target + Vector3.down * .33f, StarLayout.Mint,18,true);
+        if (effectOnLanding) OnMovePresented(start, target);
         // 이동 완료 후 바닥 오브젝트 발동
-        FloorObjectManager.Instance?.OnUnitEnterTile(this, gridPos);
+        ActivateLandingTile(gridPos);
     }
 
-    private IEnumerator SpawnAnimation()
+    private IEnumerator SpawnAnimation(int motion, Vector3? spawnOrigin)
     {
         var sr = GetComponent<SpriteRenderer>();
-        if (sr == null) yield break;
+        if (sr == null)
+        {
+            CompleteBoardMotion(motion);
+            yield break;
+        }
 
         Vector3 finalScale = transform.localScale;
         Color finalColor = sr.color;
         Vector3 finalPosition = transform.position;
         Quaternion finalRotation = transform.rotation;
-        float startScale = 0.56f;
-        float duration = 0.26f;
-        float verticalOffset = 0f;
-        float startTilt = 0f;
-
-        if (this is EnemyUnit enemy)
+        restoreBoardMotionPose = () =>
         {
-            EffectManager.EnemyAttackVisual visual = EffectManager.ResolveEnemyVisual(enemy);
-            EffectManager.Instance?.PlayEnemySpawnVisual(visual, finalPosition);
-            if (enemy is GoblinUnit) { startScale = 0.42f; duration = 0.24f; verticalOffset = 0.18f; startTilt = -8f; }
-            else if (enemy is ShadowHandUnit) { startScale = 0.68f; duration = 0.30f; verticalOffset = -0.22f; }
-            else if (enemy is StarMothUnit) { startScale = 0.72f; duration = 0.34f; verticalOffset = 0.34f; startTilt = 10f; }
-            else if (enemy is DoppelgangerUnit) { startScale = 0.34f; duration = 0.36f; verticalOffset = -0.08f; }
-            else if (enemy is GolemUnit) { startScale = 1.18f; duration = 0.38f; verticalOffset = 0.30f; }
-            else if (enemy is CentaurusUnit) { startScale = 0.50f; duration = 0.34f; verticalOffset = 0.18f; startTilt = -6f; }
-            else if (enemy is ArchmageUnit) { startScale = 0.62f; duration = 0.48f; verticalOffset = 0.12f; startTilt = 14f; }
-        }
+            transform.localScale = finalScale;
+            transform.rotation = finalRotation;
+            if (sr != null) sr.color = finalColor;
+        };
+        var (startScale, duration, verticalOffset, startTilt, wobble) = MotionProfile.Spawn;
+        bool jumpingFromOrigin = spawnOrigin.HasValue;
+        Vector3 startPosition = spawnOrigin ?? (finalPosition + Vector3.up * verticalOffset);
+        if (!jumpingFromOrigin) OnSpawnPresented(finalPosition);
 
         transform.localScale = finalScale * startScale;
-        transform.position = finalPosition + Vector3.up * verticalOffset;
+        transform.position = startPosition;
         transform.rotation = finalRotation * Quaternion.Euler(0f, 0f, startTilt);
         sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, 0f);
 
         float elapsed = 0f;
         while (elapsed < duration)
         {
-            if (deathStarted) yield break;
+            if (!OwnsBoardMotion(motion)) yield break;
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
             float p = t - 1f;
             float back = 1f + 2.70158f * p * p * p + 1.70158f * p * p;
             float settle = Mathf.LerpUnclamped(startScale, 1f, back);
-            if (this is DoppelgangerUnit)
-            {
-                float squash = Mathf.Sin(t * Mathf.PI * 2f) * (1f - t) * 0.24f;
-                transform.localScale = new Vector3(
-                    finalScale.x * (settle + squash),
-                    finalScale.y * (settle - squash * 0.65f), finalScale.z);
-            }
-            else
-            {
-                transform.localScale = finalScale * settle;
-            }
-            transform.position = Vector3.Lerp(finalPosition + Vector3.up * verticalOffset, finalPosition, back);
+            float squash = Mathf.Sin(t * Mathf.PI * 2f) * (1f - t) * wobble;
+            transform.localScale = new Vector3(finalScale.x * (settle + squash),
+                finalScale.y * (settle - squash * 0.65f), finalScale.z * (wobble > 0f ? 1f : settle));
+            float travel = jumpingFromOrigin ? t : back;
+            float arc = jumpingFromOrigin ? Mathf.Sin(Mathf.PI * t) * verticalOffset : 0f;
+            transform.position = Vector3.Lerp(startPosition, finalPosition, travel) + Vector3.up * arc;
             transform.rotation = Quaternion.Lerp(
                 finalRotation * Quaternion.Euler(0f, 0f, startTilt), finalRotation, t);
             sr.color = new Color(finalColor.r, finalColor.g, finalColor.b, Mathf.Clamp01(t * 1.8f));
             yield return null;
         }
 
-        transform.localScale = finalScale;
-        transform.position = finalPosition;
-        transform.rotation = finalRotation;
-        sr.color = finalColor;
+        if (CompleteBoardMotion(motion) && jumpingFromOrigin) OnSpawnPresented(finalPosition);
     }
 
-    public virtual void TakeDamage(int amount, bool isCritical = false)
+    public virtual void TakeDamage(int amount, bool isCritical = false,
+        ElementalPlayerUnit.Element? element = null, bool fromFloor = false) =>
+        ApplyDamage(amount, isCritical, default, instantDefeat: false, element: element, fromFloor: fromFloor);
+
+    internal void TakeImpact(int amount, CombatHitSource source, bool instantDefeat = false) =>
+        ApplyDamage(amount, false, source, instantDefeat);
+
+    private void ApplyDamage(int amount, bool isCritical, CombatHitSource source, bool instantDefeat,
+        ElementalPlayerUnit.Element? element = null, bool fromFloor = false)
     {
-        if (deathStarted) return;
+        if (deathStarted || amount <= 0 || !IsAlive) return;
 
         // 치트: 무적 (플레이어만)
-        if (this is PlayerUnit &&
+        bool playerHit = this is PlayerUnit;
+        if (playerHit && !instantDefeat &&
             CheatManager.Instance != null && CheatManager.Instance.Invincible)
         {
             DamagePopup.Create(transform.position, 0, isHeal: false);
             return;
         }
 
-        currentHp -= amount;
-        currentHp = Mathf.Max(0, currentHp);
-        AudioManager.Instance?.PlaySFX(isCritical ? "SFX_Critical" : "SFX_Hit");
+        int previousHp = currentHp;
+        currentHp = instantDefeat ? 0 : Mathf.Max(0, currentHp - amount);
 
-        // 피격 이펙트
-        if (this is PlayerUnit)
-            EffectManager.Instance?.PlayPlayerHit(transform.position);
-        else if (isCritical)
-            EffectManager.Instance?.PlayCritical(transform.position);
+        if (playerHit)
+        {
+            if (!IsAlive)
+            {
+                GameManager.LastKillerName = source.Key ?? "";
+                GameManager.LastKillerUnit = source.Attacker;
+            }
+            EffectManager.Instance?.PlayPlayerImpact(source, transform.position, previousHp - currentHp, !IsAlive);
+            DamagePopup.Create(transform.position, previousHp - currentHp, isPlayerDamage: true, instant: instantDefeat);
+            PortraitPanel.Instance?.PlayHealthLoss(previousHp, currentHp);
+            if (!string.IsNullOrEmpty(source.Key))
+            {
+                string cause = source.Attacker != null ? $"{source.Label}의 공격" : source.Label;
+                GameUI.Instance?.ShowNotify(instantDefeat ? $"{cause} · 즉사"
+                    : cause, 0.8f);
+            }
+        }
         else
-            EffectManager.Instance?.PlayBlood(transform.position);
-
-        // 데미지 팝업
-        DamagePopup.Create(transform.position, amount, isHeal: false, isCritical: isCritical);
+        {
+            var impact = new EnemyImpact(transform.position, isCritical || amount > 1, !IsAlive, element);
+            EffectManager.Instance?.PlayEnemyHit(transform.position, impact, fromFloor ? element : null);
+            DamagePopup.Create(transform.position, previousHp - currentHp, isCritical: impact.Heavy,
+                impactTint: impact.Tint);
+            OnDamagePresented(impact);
+            if (IsAlive && CombatPresentationSettings.FlashEnabled)
+                StartHitFlash(impact.Heavy, impact.Tint);
+        }
 
         OnHpChanged();
-        if (IsAlive)
-            StartCoroutine(HitFlash(isCritical));
-        else
+        if (playerHit) GameManager.Instance?.RefreshCombatPressure();
+
+        if (playerHit && IsAlive) StartHitFlash(isCritical, Color.white);
+        if (!IsAlive)
+        {
             OnDeath();
+            if (playerHit) GameManager.Instance?.OnPlayerDead();
+        }
     }
 
     /// <summary>
@@ -304,8 +414,13 @@ public abstract class Unit : MonoBehaviour
     public void DefeatInstantly()
     {
         if (deathStarted) return;
+        bool lostHp = currentHp > 0;
         currentHp = 0;
         OnHpChanged();
+        if (this is PlayerUnit && lostHp)
+            GameManager.Instance?.RefreshCombatPressure();
+        if (this is EnemyUnit && lostHp)
+            EffectManager.Instance?.PlayEnemyHit(transform.position, new EnemyImpact(transform.position, true, true, null));
         OnDeath();
     }
 
@@ -326,60 +441,91 @@ public abstract class Unit : MonoBehaviour
         AudioManager.Instance?.PlaySFX("SFX_Heal");
         DamagePopup.Create(transform.position, healed, isHeal: true);
         OnHpChanged();
+        if (this is PlayerUnit)
+            GameManager.Instance?.RefreshCombatPressure();
         return healed;
     }
 
-    private IEnumerator HitFlash(bool critical)
+    private void StartHitFlash(bool critical, Color tint)
     {
-        var sr = GetComponent<SpriteRenderer>();
-        if (sr == null) yield break;
-        Color original = sr.color;
-        Vector3 originalScale = transform.localScale;
-        Vector3 originalPosition = transform.position;
-        float duration = critical ? 0.22f : 0.15f;
-        float elapsed = 0f;
+        if (!isActiveAndEnabled) return;
+        var renderer = GetComponent<SpriteRenderer>();
+        Material material = renderer != null ? renderer.sharedMaterial : null;
+        if (material == null || !material.HasProperty(SpriteTintId)) return;
 
-        while (elapsed < duration)
+        // 재피격은 진행 중인 색만 갱신한다. 원본 속성은 첫 피격 때의 값을 유지한다.
+        if (hitFlashRenderer != renderer)
         {
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            float kick = 1f - t;
-            float wave = Mathf.Sin(t * Mathf.PI * (critical ? 4f : 3f));
-            sr.color = t < 0.28f
-                ? Color.Lerp(Color.white, new Color(1f, 0.28f, 0.22f, original.a), t / 0.28f)
-                : Color.Lerp(new Color(1f, 0.28f, 0.22f, original.a), original, (t - 0.28f) / 0.72f);
-            transform.localScale = new Vector3(
-                originalScale.x * (1f + wave * 0.12f * kick),
-                originalScale.y * (1f - wave * 0.10f * kick),
-                originalScale.z);
-            float jitter = (critical ? 0.055f : 0.030f) * kick;
-            transform.position = originalPosition + (Vector3)(Random.insideUnitCircle * jitter);
-            yield return null;
+            StopHitFlash();
+            originalSpriteProperties ??= new MaterialPropertyBlock();
+            hitFlashProperties ??= new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(originalSpriteProperties);
+            renderer.GetPropertyBlock(hitFlashProperties);
+            originalSpriteTint = originalSpriteProperties.HasColor(SpriteTintId)
+                ? originalSpriteProperties.GetColor(SpriteTintId)
+                : material.GetColor(SpriteTintId);
+            hitFlashRenderer = renderer;
         }
 
-        sr.color = original;
-        transform.localScale = originalScale;
-        transform.position = originalPosition;
+        Color impact = this is PlayerUnit
+            ? new Color(1.15f, 0.35f, 0.38f)
+            : Color.Lerp(tint, Color.white, critical ? .42f : .58f) * (critical ? 1.4f : 1.2f);
+        impact.a = 1f;
+        hitFlashTint = originalSpriteTint * impact;
+        hitFlashStartedAt = Time.unscaledTimeAsDouble;
+        hitFlashDuration = critical ? 0.22f : 0.15f;
+        SetHitFlashTint(hitFlashTint);
+    }
+
+    private void SetHitFlashTint(Color tint)
+    {
+        // 이동·출현·순간이동 애니메이션의 위치, 크기, SpriteRenderer.color와 독립적인 셰이더 틴트다.
+        hitFlashProperties.SetColor(SpriteTintId, tint);
+        hitFlashRenderer.SetPropertyBlock(hitFlashProperties);
+    }
+
+    private void StopHitFlash()
+    {
+        if (hitFlashRenderer != null)
+            hitFlashRenderer.SetPropertyBlock(originalSpriteProperties.isEmpty ? null : originalSpriteProperties);
+        hitFlashRenderer = null;
     }
 
     protected virtual void OnHpChanged() { }
+    private protected virtual void OnDamagePresented(EnemyImpact impact) { }
+    private protected virtual Sprite[] EnemyReactionFrames => null;
+    private protected virtual Sprite[] EnemyDefeatFrames => null;
+    internal float EnemyDefeatPresentationEndAt { get; private set; }
 
     protected virtual void OnDeath()
     {
         if (deathStarted) return;
         deathStarted = true;
-        AudioManager.Instance?.PlaySFX("SFX_Death");
+        StopAttackPose();
+        CancelBoardMotion();
+        StopHitFlash();
+        if (this is PlayerUnit)
+            transform.Find("PlayerCellLabel")?.gameObject.SetActive(false);
+        GetComponent<StatusEffectHandler>()?.ClearStatusVisuals();
+        if (this is PlayerUnit) AudioManager.Instance?.PlaySFX("SFX_Death");
         Debug.Log($"[Unit] {name} 사망");
-        BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
+        Tile tile = BoardManager.Instance?.GetTile(GridPos);
+        if (tile != null && tile.OccupiedUnit == this) tile.ClearUnit();
 
         // 적과 플레이어를 분리한다. 플레이어는 결과 원화로 넘어가기 전에 보드 위에서
         // 짧은 패배 동작을 보여 주어 마지막 공격과 패배 원인이 이어져 보이게 한다.
         if (this is EnemyUnit && gameObject.activeInHierarchy)
             StartCoroutine(DeathAnimation());
         else if (this is PlayerUnit && gameObject.activeInHierarchy)
-            StartCoroutine(PlayerDeathAnimation());
+            StartCoroutine(PlayDefeatPresentation());
         else
             gameObject.SetActive(false);
+    }
+
+    private IEnumerator PlayDefeatPresentation()
+    {
+        yield return PlayerDeathAnimation();
+        defeatPresentationFinished = true;
     }
 
     private IEnumerator PlayerDeathAnimation()
@@ -424,8 +570,8 @@ public abstract class Unit : MonoBehaviour
         }
         if (presentation == PlayerDefeatPresentation.ArchmageDoll)
         {
-            Sprite dollSprite = UnitSpriteCache.LoadCircularTokenSprite("Units/Stage3/Player_Stage3A_Doll")
-                             ?? UnitSpriteCache.LoadSprite("Units/Stage3/Player_Stage3_Doll");
+            Sprite dollSprite = UnitSpriteCache.LoadSprite("Units/Stage3/Player_Stage3_Doll")
+                             ?? UnitSpriteCache.LoadCircularTokenSprite("Units/Stage3/Player_Stage3A_Doll");
             if (dollSprite != null)
             {
                 yield return PlayArchmageDollTransformation(sr, dollSprite);
@@ -638,7 +784,7 @@ public abstract class Unit : MonoBehaviour
             yield return null;
         }
 
-        // 연기가 가장 짙을 때 보드 표시말과 토큰 받침을 교체한다.
+        // 마법실이 내려와 몸에 닿는 순간 표시말과 토큰 받침을 교체한다.
         SetPlayerTokenBackplatesActive(false);
         sr.sprite = dollSprite;
         sr.color = Color.white;
@@ -1101,12 +1247,45 @@ public abstract class Unit : MonoBehaviour
 
     private IEnumerator DeathAnimation()
     {
-        var hp = transform.Find("HPDisplay");
-        if (hp != null) hp.gameObject.SetActive(false);
-
         var sr = GetComponent<SpriteRenderer>();
+        Sprite[] defeatFrames = EnemyDefeatFrames;
+        if (sr != null && defeatFrames != null)
+        {
+            GetComponent<EnemyOutline>()?.HideForDefeat();
+            const float defeatFps = 20f;
+            float startedAt = Time.time;
+            EnemyDefeatPresentationEndAt = startedAt + defeatFrames.Length / defeatFps;
+            while (Time.time < EnemyDefeatPresentationEndAt)
+            {
+                int index = Mathf.FloorToInt((Time.time - startedAt) * defeatFps);
+                sr.sprite = defeatFrames[Mathf.Min(index, defeatFrames.Length - 1)];
+                yield return null;
+            }
+            gameObject.SetActive(false);
+            yield break;
+        }
+
         if (sr == null)
         {
+            gameObject.SetActive(false);
+            yield break;
+        }
+
+        Sprite[] frames = EnemyReactionFrames;
+        if (frames?.Length >= 2)
+        {
+            sr.sprite = frames[0];
+            yield return new WaitForSeconds(0.07f);
+            sr.sprite = frames[1];
+
+            Color poseColor = sr.color;
+            float downAt = Time.time;
+            while (Time.time - downAt < 0.20f)
+            {
+                float fade = Mathf.InverseLerp(0.09f, 0.20f, Time.time - downAt);
+                sr.color = new Color(poseColor.r, poseColor.g, poseColor.b, poseColor.a * (1f - fade));
+                yield return null;
+            }
             gameObject.SetActive(false);
             yield break;
         }
@@ -1143,77 +1322,127 @@ public abstract class Unit : MonoBehaviour
         // 벽 너머·시야 밖 타격을 허용해 예고 표시와 어긋났다.
         if (!IsInAttackRange(target)) return;
 
-        bool hostile = this is EnemyUnit;
         bool heavy = attackDamage >= 2 || IsBoss;
-        EffectManager.Instance?.PlayAttackTrail(transform.position, target.transform.position, hostile, heavy);
-        if (attackPoseRoutine == null && gameObject.activeInHierarchy)
-            attackPoseRoutine = StartCoroutine(AttackPose(target.transform.position, heavy));
+        PresentAttack(target.transform.position, heavy);
+        ResolveBasicAttack(target, heavy);
+    }
+
+    protected virtual void ResolveBasicAttack(Unit target, bool heavy) => target.TakeDamage(attackDamage);
+
+    protected void PresentAttack(Vector3 target, bool heavy)
+    {
+        PlayAttackPose(target, heavy);
+        OnAttackPresented(target, heavy);
+    }
+
+    protected virtual void OnSpawnPresented(Vector3 position) { }
+    protected virtual void OnMovePresented(Vector3 from, Vector3 to) { }
+    private protected virtual Sprite[] AttackPoseFrames => null;
+    private protected virtual bool HasPendingAttackImpact => false;
+    private protected virtual bool BoardArtworkFacesLeft => false;
+    private protected bool ShouldFlipBoardSprite(bool facingLeft) => facingLeft != BoardArtworkFacesLeft;
+    private protected bool IsPlayingAttackPose => attackPoseRoutine != null;
+    private protected bool IsSpriteAttackWindingUp => attackSpriteRenderer != null && attackImpactAt < 0f;
+
+    protected virtual void OnAttackPresented(Vector3 target, bool heavy)
+    {
+        EffectManager.Instance?.PlayAttackTrail(transform.position, target, false, heavy);
         AudioManager.Instance?.PlaySFX(heavy ? "SFX_HeavyAttack" : "SFX_Attack");
-
-        // 플레이어 투사체는 이 메서드가 착탄 콜백에서 호출되므로 즉시 판정한다.
-        // 적의 근접 공격만 타격 모션의 정점까지 짧게 기다린 뒤 피해를 적용한다.
-        if (this is EnemyUnit)
-            QueueAttackDamage(target, attackDamage, heavy ? 0.14f : 0.10f);
-        else
-            target.TakeDamage(attackDamage);
     }
 
-    /// <summary>
-    /// 공격 연출 이후 피해를 적용하고 TurnManager가 명중 완료까지 기다릴 수 있게 추적한다.
-    /// 특수 광역 공격도 같은 경로를 사용해 다음 턴이 먼저 열리지 않게 한다.
-    /// </summary>
-    protected void QueueAttackDamage(Unit target, int amount, float delay,
-        System.Action beforeImpact = null)
+    protected void PlayAttackPose(Vector3 target, bool heavy)
     {
-        if (target == null || !target.IsAlive) return;
-        pendingAttackImpacts++;
-        StartCoroutine(ResolveQueuedAttack(target, amount, Mathf.Max(0f, delay), beforeImpact));
-    }
-
-    private IEnumerator ResolveQueuedAttack(Unit target, int amount, float delay,
-        System.Action beforeImpact)
-    {
-        if (delay > 0f) yield return new WaitForSeconds(delay);
-
-        if (target != null && target.IsAlive)
+        if (attackPoseRoutine != null || IsInBoardMotion || deathStarted || !isActiveAndEnabled) return;
+        attackRestScale = transform.localScale;
+        attackRestRotation = transform.rotation;
+        AttackMotion motion = MotionProfile.GetAttack(heavy);
+        Sprite[] frames = AttackPoseFrames;
+        if (frames != null && TryGetComponent<SpriteRenderer>(out var renderer) && renderer.sprite != null)
         {
-            OnBeforeAttackImpact(target);
-            beforeImpact?.Invoke();
-            target.TakeDamage(amount);
+            attackSpriteRenderer = renderer;
+            attackRestSprite = renderer.sprite;
+            attackRestFlipX = renderer.flipX;
+            attackImpactSprite = frames[1];
+            attackImpactAt = -1f;
+            float deltaX = target.x - transform.position.x;
+            if (Mathf.Abs(deltaX) > 0.001f) renderer.flipX = ShouldFlipBoardSprite(deltaX < 0f);
+            attackPoseRoutine = StartCoroutine(AttackSpritePose(frames[0], frames[2], motion.Duration, heavy));
+            return;
         }
-        pendingAttackImpacts = Mathf.Max(0, pendingAttackImpacts - 1);
+        attackPoseRoutine = StartCoroutine(AttackPose(target, motion));
     }
 
-    protected virtual void OnBeforeAttackImpact(Unit target) { }
-
-    private IEnumerator AttackPose(Vector3 targetPosition, bool heavy)
+    private protected bool ShowAttackImpactFrame()
     {
-        Vector3 baseScale = transform.localScale;
-        Quaternion baseRotation = transform.rotation;
+        if (!IsSpriteAttackWindingUp) return false;
+        attackSpriteRenderer.sprite = attackImpactSprite;
+        attackImpactAt = Time.time;
+        return true;
+    }
+
+    private IEnumerator AttackSpritePose(Sprite windup, Sprite followThrough, float duration, bool heavy)
+    {
+        float beganAt = Time.time;
+        attackSpriteRenderer.sprite = windup;
+
+        // Attack() registers its hit after starting the windup. The queue owns the contact time.
+        yield return null;
+        while (IsSpriteAttackWindingUp && HasPendingAttackImpact) yield return null;
+
+        if (attackSpriteRenderer != null && attackImpactAt >= 0f)
+        {
+            float impactHold = heavy ? 0.06f : 0.04f;
+            float recoveryEnd = Mathf.Max(impactHold + 0.05f, duration - (attackImpactAt - beganAt));
+            while (Time.time - attackImpactAt < impactHold) yield return null;
+            if (attackSpriteRenderer != null) attackSpriteRenderer.sprite = followThrough;
+            while (Time.time - attackImpactAt < recoveryEnd) yield return null;
+        }
+        RestoreAttackPose();
+    }
+
+    private IEnumerator AttackPose(Vector3 targetPosition, AttackMotion motion)
+    {
         float direction = targetPosition.x >= transform.position.x ? -1f : 1f;
-        float duration = heavy ? 0.24f : 0.18f;
+        float motionScale = CombatPresentationSettings.MotionScale;
         float elapsed = 0f;
 
-        while (elapsed < duration && !deathStarted)
+        while (elapsed < motion.Duration)
         {
             elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            float strike = Mathf.Sin(t * Mathf.PI);
-            float overshoot = Mathf.Sin(Mathf.Clamp01(t * 1.6f) * Mathf.PI);
+            float t = Mathf.Clamp01(elapsed / motion.Duration);
+            float pull = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / motion.Windup));
+            float swing = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(motion.Windup, 1f, t));
+            float pose = swing - 0.43f * pull;
             transform.localScale = new Vector3(
-                baseScale.x * (1f + strike * (heavy ? 0.16f : 0.10f)),
-                baseScale.y * (1f - strike * (heavy ? 0.12f : 0.07f)),
-                baseScale.z);
-            transform.rotation = baseRotation * Quaternion.Euler(0f, 0f,
-                direction * overshoot * (heavy ? 7f : 4f));
+                attackRestScale.x * (1f + pose * motion.Width * motionScale),
+                attackRestScale.y * (1f + pose * motion.Height * motionScale),
+                attackRestScale.z);
+            transform.rotation = attackRestRotation * Quaternion.Euler(0f, 0f,
+                direction * pose * motion.Tilt * motionScale);
             yield return null;
         }
+        RestoreAttackPose();
+    }
 
-        if (!deathStarted)
+    private void StopAttackPose()
+    {
+        if (attackPoseRoutine == null) return;
+        StopCoroutine(attackPoseRoutine);
+        RestoreAttackPose();
+    }
+
+    private void RestoreAttackPose()
+    {
+        if (attackSpriteRenderer != null)
         {
-            transform.localScale = baseScale;
-            transform.rotation = baseRotation;
+            attackSpriteRenderer.sprite = attackRestSprite;
+            attackSpriteRenderer.flipX = attackRestFlipX;
         }
+        attackSpriteRenderer = null;
+        attackRestSprite = null;
+        attackImpactSprite = null;
+        transform.localScale = attackRestScale;
+        transform.rotation = attackRestRotation;
         attackPoseRoutine = null;
     }
 
@@ -1222,10 +1451,11 @@ public abstract class Unit : MonoBehaviour
     /// </summary>
     public void ForceMove(Vector2Int pos)
     {
-        BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
-        GridPos = pos;
+        if (deathStarted || !isActiveAndEnabled) return;
+        StopAttackPose();
+        CancelBoardMotion();
+        SetBoardPosition(pos);
         transform.position = BoardManager.Instance.GridToWorld(pos);
-        BoardManager.Instance.GetTile(pos)?.SetUnit(this);
     }
 
     /// <summary>
@@ -1234,28 +1464,37 @@ public abstract class Unit : MonoBehaviour
     /// </summary>
     public void TeleportTo(Vector2Int pos)
     {
-        BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
-        GridPos = pos;
-        transform.position = BoardManager.Instance.GridToWorld(pos);
-        BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+        if (deathStarted || !isActiveAndEnabled) return;
+        ForceMove(pos);
         placed = true;
 
-        if (gameObject.activeInHierarchy)
-            StartCoroutine(TeleportArrival());
-        FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+        // 공격 연출이 이미 표시말의 크기를 조절 중이면 순간이동 궤적만 사용한다.
+        if (attackPoseRoutine == null)
+            StartCoroutine(TeleportArrival(BeginBoardMotion()));
+        ActivateLandingTile(pos);
     }
 
-    private IEnumerator TeleportArrival()
+    private IEnumerator TeleportArrival(int motion)
     {
         var renderer = GetComponent<SpriteRenderer>();
-        if (renderer == null) yield break;
+        if (renderer == null)
+        {
+            CompleteBoardMotion(motion);
+            yield break;
+        }
 
         Vector3 finalScale = transform.localScale;
         Color finalColor = renderer.color;
+        restoreBoardMotionPose = () =>
+        {
+            transform.localScale = finalScale;
+            if (renderer != null) renderer.color = finalColor;
+        };
         const float duration = 0.20f;
         float elapsed = 0f;
-        while (elapsed < duration && !deathStarted)
+        while (elapsed < duration)
         {
+            if (!OwnsBoardMotion(motion)) yield break;
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
             float eased = 1f - Mathf.Pow(1f - t, 3f);
@@ -1265,11 +1504,7 @@ public abstract class Unit : MonoBehaviour
             yield return null;
         }
 
-        if (!deathStarted)
-        {
-            transform.localScale = finalScale;
-            renderer.color = finalColor;
-        }
+        CompleteBoardMotion(motion);
     }
 
     /// <summary>
@@ -1277,33 +1512,36 @@ public abstract class Unit : MonoBehaviour
     /// </summary>
     public void StartSmoothKnockback(List<Vector2Int> path, System.Action onComplete)
     {
-        StartCoroutine(SmoothKnockbackCoroutine(path, onComplete));
+        if (deathStarted || !isActiveAndEnabled) return;
+        StartCoroutine(SmoothKnockbackCoroutine(BeginBoardMotion(), path, onComplete));
     }
 
-    private IEnumerator SmoothKnockbackCoroutine(List<Vector2Int> path, System.Action onComplete)
+    private IEnumerator SmoothKnockbackCoroutine(int motion, List<Vector2Int> path, System.Action onComplete)
     {
         const float stepDuration = 0.07f; // 타일 1칸당 이동 시간
         foreach (var pos in path)
         {
+            if (!OwnsBoardMotion(motion)) yield break;
             Vector3 startPos  = transform.position;
             Vector3 targetPos = BoardManager.Instance.GridToWorld(pos);
 
             // 그리드 위치 선점 (시각적 이동 전에 점유 처리)
-            BoardManager.Instance.GetTile(GridPos)?.ClearUnit();
-            GridPos = pos;
-            BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+            SetBoardPosition(pos);
 
             float elapsed = 0f;
             while (elapsed < stepDuration)
             {
-                if (this == null || !gameObject.activeInHierarchy) yield break;
+                if (!OwnsBoardMotion(motion)) yield break;
                 transform.position = Vector3.Lerp(startPos, targetPos, elapsed / stepDuration);
                 elapsed += Time.deltaTime;
                 yield return null;
             }
+            if (!OwnsBoardMotion(motion)) yield break;
             transform.position = targetPos;
         }
-        onComplete?.Invoke();
+
+        if (CompleteBoardMotion(motion))
+            onComplete?.Invoke();
     }
 
     /// <summary>
@@ -1313,7 +1551,7 @@ public abstract class Unit : MonoBehaviour
     /// 공격 판정(IsInAttackRange)과 예고 표시(EnemyUnit.RefreshWarning)가
     /// 반드시 이 목록 하나만 보도록 해서 둘이 어긋나지 않게 한다.
     /// </summary>
-    public List<Vector2Int> GetAttackableTiles()
+    public List<Vector2Int> GetAttackableTiles(bool includeTilesBeyondPlayer = false)
     {
         var result = new List<Vector2Int>();
         Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
@@ -1327,7 +1565,8 @@ public abstract class Unit : MonoBehaviour
                 if (tile == null || tile.IsWall) break; // 보드 밖·벽 → 그 너머 불가
 
                 result.Add(pos);
-                if (tile.IsOccupied) break;            // 유닛에 막힘 → 그 너머 불가
+                if (tile.IsOccupied && !(includeTilesBeyondPlayer && tile.OccupiedUnit is PlayerUnit))
+                    break;
             }
         }
         return result;

@@ -17,13 +17,33 @@ public class StageManager : MonoBehaviour
     public bool IsBossMap => CurrentMap == 3;
     public string MapLabel => IsBossMap ? "BOSS" : $"MAP {CurrentMap}";
 
+    private int turnsBeforeMap;
+    public int CurrentMapTurns => Mathf.Max(0, (TurnManager.Instance?.TurnCount ?? 0) - turnsBeforeMap);
+
     // 스테이지별 캐릭터 정보
-    private static readonly (string name, string portrait, Color color)[] StageCharacters =
+    private static readonly (string character, string battlefield, System.Func<GameObject, PlayerUnit> create)[] Stages =
     {
-        ("원소마법사", "🐱", new Color(0.35f, 0.65f, 1f)),   // Stage 1
-        ("흑백마법사", "🌓", new Color(0.7f,  0.35f, 1f)),   // Stage 2
-        ("비전마법사", "✨", new Color(0.95f, 0.85f, 0.3f)), // Stage 3
+        ("루미", "룬의 숲", owner => owner.AddComponent<ElementalPlayerUnit>()),
+        ("녹스", "월식 회랑", owner => owner.AddComponent<BlackWhitePlayerUnit>()),
+        ("아스터", "별빛 성채", owner => owner.AddComponent<ArcanePlayerUnit>()),
     };
+
+    private static int StageIndex(int stage) => Mathf.Clamp(stage, 1, Stages.Length) - 1;
+
+    internal static string GetCharacterName(int stage) => Stages[StageIndex(stage)].character;
+    internal static string GetBattlefieldName(int stage) => Stages[StageIndex(stage)].battlefield;
+
+    internal static PlayerUnit CreatePlayer(int stage)
+    {
+        int index = StageIndex(stage);
+        var owner = new GameObject("Player");
+        owner.AddComponent<SpriteRenderer>().sortingOrder = 5;
+        var player = Stages[index].create(owner);
+        player.SetVisualStage(index + 1);
+        owner.AddComponent<StatusEffectHandler>();
+        owner.AddComponent<PlayerInputController>().Init(player);
+        return player;
+    }
 
     private void Awake()
     {
@@ -31,21 +51,87 @@ public class StageManager : MonoBehaviour
         Instance = this;
     }
 
-    // ── 현재 맵 적 스폰 ───────────────────────────────────────────────────
-    /// <param name="keepPlayerPosition">true = 플레이어 위치 유지, 적/오브젝트만 랜덤 배치</param>
+    private sealed class MapLayout
+    {
+        public Vector2Int PlayerPosition;
+        public List<Vector2Int> Walls;
+        public readonly List<(int Type, Vector2Int Position)> Enemies = new();
+        public readonly List<(FloorObject.ObjectType Type, Vector2Int Position)> FloorObjects = new();
+    }
+
+    private sealed class MapCheckpoint
+    {
+        public int Stage;
+        public int Map;
+        public int TurnsBeforeMap;
+        public MapLayout Layout;
+        public PlayerUnit.MapEntryResources Resources;
+    }
+
+    private MapCheckpoint checkpoint;
+    public bool CanRetryCurrentMap => checkpoint != null && checkpoint.Stage == CurrentStage
+        && checkpoint.Map == CurrentMap;
+
+    /// <param name="keepPlayerPosition">같은 스테이지의 다음 맵으로 이동할 때 현재 위치 유지.</param>
     public void SpawnCurrentMap(bool keepPlayerPosition = false)
     {
+        var turnManager = TurnManager.Instance;
+        turnsBeforeMap = turnManager.TurnCount;
+        PrepareBoardForMap();
+
+        var player = turnManager.GetPlayer();
+        MapLayout layout = CreateMapLayout(keepPlayerPosition ? player?.GridPos : null);
+        PopulateMap(layout, player);
+
+        if (player is ArcanePlayerUnit arcane) arcane.RefillTeleportForNewMap();
+        checkpoint = player != null ? new MapCheckpoint
+        {
+            Stage = CurrentStage,
+            Map = CurrentMap,
+            TurnsBeforeMap = turnsBeforeMap,
+            Layout = layout,
+            Resources = player.CaptureMapEntryResources()
+        } : null;
+
+        PresentMap();
+    }
+
+    internal bool RetryCurrentMap()
+    {
+        if (!CanRetryCurrentMap) return false;
+
+        MapCheckpoint saved = checkpoint;
+        TurnManager.Instance.Reset(saved.TurnsBeforeMap);
+        turnsBeforeMap = saved.TurnsBeforeMap;
+        PrepareBoardForMap();
+        SwitchPlayerForStage(CurrentStage);
+
+        var player = TurnManager.Instance.GetPlayer();
+        PopulateMap(saved.Layout, player);
+        player.RestoreMapEntryResources(saved.Resources);
+        PresentMap(retry: true);
+        return true;
+    }
+
+    internal void ForgetCurrentMap() => checkpoint = null;
+
+    private void PrepareBoardForMap()
+    {
+        GameUI.Instance?.HideBossWarning();
+        EffectManager.Instance?.ClearBattleEffects();
         BoardManager.Instance?.ApplyStageVisual(CurrentStage);
-        mapClearing = false; // 새 맵 — 클리어 시퀀스 다시 받을 수 있도록 해제
+        mapClearing = false;
         FloorObjectManager.Instance?.ClearAll();
         WallManager.Instance?.ClearAll();
         EnemyManager.Instance.Reset();
+        BoardManager.Instance?.ClearAllHighlights();
         GameUI.Instance?.HideBossCountdown();
+        GameUI.Instance?.ClearCombatNotifications();
+    }
 
-        var enemyTypes = EnemySpawnManager.Instance != null
-            ? EnemySpawnManager.Instance.GetEnemyIndices(CurrentStage, CurrentMap)
-            : null;
-
+    private MapLayout CreateMapLayout(Vector2Int? savedPosition)
+    {
+        var enemyTypes = EnemySpawnManager.Instance?.GetEnemyIndices(CurrentStage, CurrentMap);
         if (enemyTypes != null)
         {
             int invalidCount = enemyTypes.RemoveAll(index => !EnemyDataTable.Contains(index));
@@ -53,107 +139,218 @@ public class StageManager : MonoBehaviour
                 Debug.LogWarning($"[StageManager] 등록되지 않은 적 INDEX {invalidCount}개를 스폰 편성에서 제외했습니다.");
         }
 
-        // CSV 누락·파싱 실패가 빈 목록으로 돌아오면 적이 0명인 맵이 열린다.
-        // 이 경우에는 사망 콜백이 한 번도 발생하지 않아 맵이 영원히 클리어되지 않으므로,
-        // 실행 가능한 최소 편성으로 복구한다.
         if (enemyTypes == null || enemyTypes.Count == 0)
         {
             Debug.LogWarning($"[StageManager] Stage{CurrentStage} Map{CurrentMap} 스폰 데이터 없음 → 기본 편성 사용");
             enemyTypes = GetEnemyTypesFallback(CurrentStage, CurrentMap);
         }
-        var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
-
-        var player   = TurnManager.Instance.GetPlayer();
-        var occupied = new HashSet<Vector2Int>();
-
-        // 벽 배치 — 플레이어/적 위치 선택 전에 occupied에 등록하여 겹침 방지
-        var wallPositions = GetWallPositions(CurrentStage, CurrentMap);
-        foreach (var wp in wallPositions)
-        {
-            occupied.Add(wp);
-            WallManager.Instance?.PlaceWall(wp);
-        }
 
         const int boardSize = 8;
-        const int enemyMinDist = 4; // 적은 플레이어와 최소 4칸 거리
+        const int enemyMinDist = 4;
+        var walls = GetWallPositions(CurrentStage, CurrentMap);
+        if (CurrentStage == 1 && CurrentMap == 1 && !ProgressManager.IsMapCleared(1, 1)
+            && enemyTypes.Contains(1) && enemyTypes.Contains(2))
+            return CreateOpeningLayout(enemyTypes, walls, boardSize, enemyMinDist);
 
-        if (keepPlayerPosition && player != null)
+        var occupied = new HashSet<Vector2Int>(walls);
+        Vector2Int playerPos = savedPosition.HasValue && IsInsideBoard(savedPosition.Value, boardSize)
+            && !occupied.Contains(savedPosition.Value)
+            ? savedPosition.Value
+            : PickSecondRingPosition(occupied, boardSize);
+        occupied.Add(playerPos);
+
+        var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
+        const int golemId = 6, archmageId = 11;
+        int bossIndex = (CurrentStage, CurrentMap) switch
         {
-            // 플레이어 현재 위치 유지 — 적/바닥 오브젝트만 랜덤 배치
-            Vector2Int savedPos = player.GridPos;
-
-            // 다음 맵의 고정 벽이 기존 플레이어 위치에 생길 수 있다.
-            // 그 경우에는 빈 두 번째 링 칸으로 옮겨 벽과 유닛이 겹치지 않게 한다.
-            if (!IsInsideBoard(savedPos, boardSize) || occupied.Contains(savedPos))
-                savedPos = PickSecondRingPosition(occupied, boardSize);
-
-            occupied.Add(savedPos);
-
-            var enemyPos = PickEnemyPositions(enemyTypes.Count, savedPos, occupied, enemyMinDist, boardSize);
-            var floorPos = PickRandomPositions(floorTypes.Count, occupied, boardSize);
-
-            player.PlaceOnBoard(savedPos);
-
-            for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPos.Count); i++)
-                SpawnEnemy(enemyTypes[i], enemyPos[i]);
-
-            if (FloorObjectManager.Instance != null)
-                for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPos.Count); i++)
-                    FloorObjectManager.Instance.Spawn(floorTypes[i], floorPos[i]);
-        }
-        else
+            (2, 3) => enemyTypes.IndexOf(golemId),
+            (3, 3) => enemyTypes.IndexOf(archmageId),
+            _ => -1
+        };
+        var enemyPositions = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize,
+            bossIndex, CurrentStage);
+        int openingRange = (CurrentStage, CurrentMap) switch
         {
-            // 플레이어: 바깥에서 2번째 라인(두 번째 링) 중 랜덤 배치
-            Vector2Int playerPos = PickSecondRingPosition(occupied, boardSize);
-            occupied.Add(playerPos);
+            (1, 3) => 1,
+            (3, 2) => Skill_Teleport.DefaultRange,
+            _ => 0
+        };
+        var floorPositions = CurrentStage == 3 && CurrentMap == 3 &&
+                             bossIndex >= 0 && bossIndex < enemyPositions.Count
+            ? PickArchmageFloors(floorTypes, playerPos, enemyPositions[bossIndex], walls, occupied, boardSize)
+            : PickFloorPositions(floorTypes, playerPos, occupied, boardSize, enemyPositions, openingRange);
+        var layout = new MapLayout { PlayerPosition = playerPos, Walls = walls };
+        for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPositions.Count); i++)
+            layout.Enemies.Add((enemyTypes[i], enemyPositions[i]));
+        for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPositions.Count); i++)
+            layout.FloorObjects.Add((floorTypes[i], floorPositions[i]));
+        return layout;
+    }
 
-            // 적: 플레이어와 최소 4칸 거리
-            var enemyPos = PickEnemyPositions(enemyTypes.Count, playerPos, occupied, enemyMinDist, boardSize);
+    private MapLayout CreateOpeningLayout(List<int> enemyTypes, List<Vector2Int> walls, int boardSize, int distance)
+    {
+        int orientation = Random.Range(0, 4);
+        Vector2Int Mirror(int x, int y) => new Vector2Int(
+            (orientation & 1) == 0 ? x : boardSize - 1 - x,
+            (orientation & 2) == 0 ? y : boardSize - 1 - y);
 
-            // 바닥 오브젝트: 나머지 빈 칸 중 랜덤
-            var floorPos = PickRandomPositions(floorTypes.Count, occupied, boardSize);
+        var layout = new MapLayout { PlayerPosition = Mirror(1, 2), Walls = walls };
+        // 고블린은 바로 맞힐 수 있고, 오크는 다른 축에서 접근한다.
+        layout.Enemies.Add((1, Mirror(5, 2)));
+        layout.Enemies.Add((2, Mirror(3, 6)));
+        var remaining = new List<int>(enemyTypes);
+        remaining.Remove(1);
+        remaining.Remove(2);
 
-            if (player != null)
-            {
-                player.PlaceOnBoard(playerPos);
-            }
+        var occupied = new HashSet<Vector2Int>(walls) { layout.PlayerPosition };
+        foreach (var enemy in layout.Enemies) occupied.Add(enemy.Position);
+        foreach (var adjacent in BoardManager.Instance.GetAdjacentTiles(layout.PlayerPosition))
+            occupied.Add(adjacent.GridPos);
 
-            for (int i = 0; i < Mathf.Min(enemyTypes.Count, enemyPos.Count); i++)
-                SpawnEnemy(enemyTypes[i], enemyPos[i]);
+        var additional = PickEnemyPositions(remaining.Count, layout.PlayerPosition, occupied, distance, boardSize);
+        for (int i = 0; i < additional.Count; i++)
+            layout.Enemies.Add((remaining[i], additional[i]));
 
-            if (FloorObjectManager.Instance != null)
-                for (int i = 0; i < Mathf.Min(floorTypes.Count, floorPos.Count); i++)
-                    FloorObjectManager.Instance.Spawn(floorTypes[i], floorPos[i]);
-        }
+        var floorTypes = GetFloorObjectTypes(CurrentStage, CurrentMap);
+        var floorPositions = PickRandomPositions(floorTypes.Count, occupied, boardSize);
+        for (int i = 0; i < floorPositions.Count; i++)
+            layout.FloorObjects.Add((floorTypes[i], floorPositions[i]));
+        return layout;
+    }
 
-        // 배경 이미지 적용
+    private static void PopulateMap(MapLayout layout, PlayerUnit player)
+    {
+        foreach (Vector2Int wall in layout.Walls)
+            WallManager.Instance?.PlaceWall(wall);
+        player?.PlaceOnBoard(layout.PlayerPosition);
+        foreach (var enemy in layout.Enemies)
+            SpawnEnemy(enemy.Type, enemy.Position);
+        foreach (var floor in layout.FloorObjects)
+            FloorObjectManager.Instance?.Spawn(floor.Type, floor.Position);
+    }
+
+    private void PresentMap(bool retry = false)
+    {
         BoardBackground.Instance?.SetStage(CurrentStage);
+        AudioManager.Instance?.StartBattleAmbience(CurrentStage);
         ProgressManager.UnlockBackground(CurrentStage);
 
-        // 맵 성격에 맞는 BGM으로 전환. 보스 맵은 같은 스테이지의 긴장도 높은 변주를 쓴다.
-        string bgmName = IsBossMap
-            ? $"BGM_Stage{CurrentStage}_Boss"
-            : $"BGM_Stage{CurrentStage}";
+        string bgmName = IsBossMap ? $"BGM_Stage{CurrentStage}_Boss" : $"BGM_Stage{CurrentStage}";
         AudioManager.Instance?.CrossfadeBGM(bgmName, IsBossMap ? 1.1f : 0.7f);
-        if (IsBossMap) AudioManager.Instance?.PlaySFX("SFX_BossWarning");
+        if (IsBossMap) GameUI.Instance?.ShowBossWarning(retry);
 
-        // UI 갱신
-        if (CurrentStage == 3 && player is ArcanePlayerUnit arcane)
-            arcane.RefillTeleportForNewMap();
-
-        var (charName, portrait, _) = StageCharacters[CurrentStage - 1];
         PortraitPanel.Instance?.SetStage(CurrentStage);
-        PortraitPanel.Instance?.SetCharacterInfo(charName, portrait);
         GameUI.Instance?.Refresh();
+    }
+
+    // 3-3은 대마법사가 이동하지 않는다. 고정된 공격 축에 포획진이 재장전되지 않게
+    // 하고, 첫 이동으로 하트를 먹으며 바로 사격할 수 있는 자리를 우선한다.
+    private static List<Vector2Int> PickArchmageFloors(List<FloorObject.ObjectType> types,
+        Vector2Int player, Vector2Int boss, List<Vector2Int> walls, HashSet<Vector2Int> occupied, int boardSize)
+    {
+        var cells = ShuffledFreeCells(occupied, boardSize);
+        int count = Mathf.Min(types.Count, cells.Count);
+        bool OnAxis(Vector2Int p) => p.x == boss.x || p.y == boss.y;
+        int Distance(Vector2Int a, Vector2Int b) =>
+            Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
+        bool CanShoot(Vector2Int p)
+        {
+            if (!OnAxis(p)) return false;
+            var step = GridUtil.SnapToCardinal(boss - p);
+            for (var at = p + step; at != boss; at += step)
+                if (walls.Contains(at)) return false;
+            return true;
+        }
+
+        // 같은 셔플의 미사용 칸 안에서만 교환해 중복과 추가 난수 소비를 막는다.
+        for (int i = 0; i < count; i++)
+        {
+            int pick;
+            if (types[i] == FloorObject.ObjectType.Heart)
+            {
+                // 즉시 사격할 수 없으면 사격선까지 가장 적게 이동하는 하트 칸을 고른다.
+                var firingCells = cells.FindAll(CanShoot);
+                int bestDistance = int.MaxValue;
+                pick = -1;
+                for (int j = i; j < cells.Count && bestDistance > 0; j++)
+                {
+                    var cell = cells[j];
+                    if (Distance(player, cell) > Skill_Teleport.DefaultRange) continue;
+                    int gap = boardSize * 2;
+                    foreach (var shot in firingCells)
+                        gap = Mathf.Min(gap, Distance(cell, shot));
+                    if (gap >= bestDistance) continue;
+                    bestDistance = gap;
+                    pick = j;
+                }
+            }
+            else if (types[i] == FloorObject.ObjectType.Trap)
+                pick = cells.FindIndex(i, p => !OnAxis(p) && (p - player).sqrMagnitude > 1);
+            else continue;
+
+            if (pick >= 0) (cells[i], cells[pick]) = (cells[pick], cells[i]);
+        }
+        return cells.GetRange(0, count);
+    }
+
+    // 맵 전환 시 이전 위치와 체력을 이어받는다. 함정 때문에 퇴로가 하나로
+    // 줄어들면 해당 함정만 같은 셔플의 남은 칸으로 옮긴다. 하트는 통행 가능하다.
+    private static List<Vector2Int> PickFloorPositions(List<FloorObject.ObjectType> types,
+        Vector2Int playerPos, HashSet<Vector2Int> occupied, int boardSize,
+        List<Vector2Int> openingTargets, int openingRange)
+    {
+        var candidates = ShuffledFreeCells(occupied, boardSize);
+        int count = Mathf.Min(types.Count, candidates.Count);
+        bool Adjacent(Vector2Int p) => (p - playerPos).sqrMagnitude == 1;
+        const int minimumSafeExits = 2;
+        int safeExits = 0;
+        foreach (var cell in candidates)
+            if (Adjacent(cell)) safeExits++;
+
+        int spare = count;
+        for (int i = 0; i < count; i++)
+        {
+            if (types[i] != FloorObject.ObjectType.Trap || !Adjacent(candidates[i])) continue;
+            if (safeExits > minimumSafeExits)
+            {
+                safeExits--;
+                continue;
+            }
+
+            while (spare < candidates.Count && Adjacent(candidates[spare])) spare++;
+            if (spare == candidates.Count) break;
+            // 함정을 옮겨 비운 칸도 하트 후보로 남겨 둔다.
+            (candidates[i], candidates[spare]) = (candidates[spare], candidates[i]);
+            spare++;
+        }
+        // 1-3은 한 걸음, 3-2는 첫 순간이동으로 회복하고 같은 턴에 공격할 수 있는 칸을 우선한다.
+        // 두 전장에는 벽이 없어 같은 행이나 열이면 사격할 수 있다.
+        if (openingRange > 0)
+        {
+            int heart = types.IndexOf(FloorObject.ObjectType.Heart);
+            if (heart >= 0 && heart < count)
+            {
+                bool InReach(Vector2Int cell) =>
+                    Mathf.Abs(cell.x - playerPos.x) + Mathf.Abs(cell.y - playerPos.y) <= openingRange;
+                bool CanShoot(Vector2Int cell) =>
+                    openingTargets.Exists(e => e.x == cell.x || e.y == cell.y);
+                if (!InReach(candidates[heart]) || !CanShoot(candidates[heart]))
+                {
+                    int pick = candidates.FindIndex(count, cell => InReach(cell) && CanShoot(cell));
+                    if (pick < 0 && !InReach(candidates[heart]))
+                        pick = candidates.FindIndex(count, InReach);
+                    if (pick >= 0) candidates[heart] = candidates[pick];
+                }
+            }
+        }
+        return candidates.GetRange(0, count);
     }
 
     // ── 랜덤 위치 생성 헬퍼 ──────────────────────────────────────────────
 
-    /// <summary>보드 안에서 아무 빈 칸 count개 랜덤 선택</summary>
-    private static List<Vector2Int> PickRandomPositions(int count, HashSet<Vector2Int> occupied, int boardSize = 8)
+    /// <summary>점유되지 않은 칸을 중복 없이 섞어 반환한다.</summary>
+    private static List<Vector2Int> ShuffledFreeCells(HashSet<Vector2Int> occupied, int boardSize)
     {
-        var result = new List<Vector2Int>();
-
         // 무작위 재시도 방식은 보드가 거의 찼을 때 빈칸을 놓치거나 안전 횟수를
         // 소진할 수 있다. 가능한 칸을 한 번 수집한 뒤 섞어서 필요한 만큼 꺼낸다.
         var candidates = new List<Vector2Int>();
@@ -170,6 +367,13 @@ public class StageManager : MonoBehaviour
             (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
         }
 
+        return candidates;
+    }
+
+    private static List<Vector2Int> PickRandomPositions(int count, HashSet<Vector2Int> occupied, int boardSize)
+    {
+        var candidates = ShuffledFreeCells(occupied, boardSize);
+        var result = new List<Vector2Int>();
         int takeCount = Mathf.Min(count, candidates.Count);
         for (int i = 0; i < takeCount; i++)
         {
@@ -228,7 +432,7 @@ public class StageManager : MonoBehaviour
     /// </summary>
     private static List<Vector2Int> PickEnemyPositions(
         int count, Vector2Int playerPos, HashSet<Vector2Int> occupied,
-        int minDist = 4, int boardSize = 8)
+        int minDist, int boardSize, int bossIndex = -1, int stage = 0)
     {
         var result = new List<Vector2Int>();
 
@@ -250,6 +454,38 @@ public class StageManager : MonoBehaviour
             (farCandidates[i], farCandidates[j]) = (farCandidates[j], farCandidates[i]);
         }
 
+        // 기존 셔플 순서를 유지하고, 보스가 불리한 위치에 배정될 때만 한 번 교환한다.
+        if (bossIndex >= 0 && bossIndex < farCandidates.Count)
+        {
+            // 골렘은 세 턴에 한 칸만 이동한다. 한 변의 끝에서 끝보다 먼 경우에만
+            // 최대 거리 안쪽 두 줄에서 다시 골라, 첫 강타가 코앞에 떨어지지 않게 한다.
+            int Distance(Vector2Int p)
+            {
+                var offset = p - playerPos;
+                return Mathf.Abs(offset.x) + Mathf.Abs(offset.y);
+            }
+
+            // 대마법사가 기둥과 보드 끝 사이에 끼면 한 축의 공격이 완전히 막힌다.
+            bool Open(Vector2Int p) => IsInsideBoard(p, boardSize) && !occupied.Contains(p);
+            bool BothAxes(Vector2Int p) =>
+                (Open(p + Vector2Int.left) || Open(p + Vector2Int.right)) &&
+                (Open(p + Vector2Int.up) || Open(p + Vector2Int.down));
+
+            int replacement = -1;
+            var bossPos = farCandidates[bossIndex];
+            if (stage == 2 && Distance(bossPos) > boardSize - 1)
+            {
+                replacement = farCandidates.FindIndex(p =>
+                    Distance(p) >= boardSize - 2 && Distance(p) <= boardSize - 1);
+            }
+            else if (stage == 3 && !BothAxes(bossPos) && count < farCandidates.Count)
+                replacement = farCandidates.FindIndex(count, BothAxes);
+
+            if (replacement >= 0)
+                (farCandidates[bossIndex], farCandidates[replacement]) =
+                    (farCandidates[replacement], farCandidates[bossIndex]);
+        }
+
         foreach (var p in farCandidates)
         {
             if (result.Count >= count) break;
@@ -266,14 +502,13 @@ public class StageManager : MonoBehaviour
     // ── 특정 스테이지부터 초기화 (StageSelect에서 호출) ──────────────────
     public void InitStage(int stage)
     {
-        int clampedStage = Mathf.Clamp(stage, 1, StageCharacters.Length);
+        int clampedStage = StageIndex(stage) + 1;
         if (clampedStage != stage)
             Debug.LogWarning($"[StageManager] 잘못된 시작 스테이지 {stage} → {clampedStage}으로 보정");
 
         CurrentStage = clampedStage;
         CurrentMap   = 1;
         SwitchPlayerForStage(CurrentStage);    // 항상 교체 (같은 스테이지여도 새로 생성)
-        BoardManager.Instance.ClearAllHighlights();
         SpawnCurrentMap();
     }
 
@@ -302,6 +537,7 @@ public class StageManager : MonoBehaviour
     public void CancelPendingTransition()
     {
         StopAllCoroutines();
+        GameUI.Instance?.HideBossWarning();
         mapClearing = false;
     }
 
@@ -309,9 +545,14 @@ public class StageManager : MonoBehaviour
     {
         // 즉시 입력 차단 (클리어 후 플레이어가 계속 행동하는 버그 방지)
         GameManager.Instance?.ChangeState(GameManager.GameState.MapClear);
+        var winner = TurnManager.Instance?.GetPlayer();
+        if (winner is BlackWhitePlayerUnit nox)
+            EffectManager.Instance?.PlayEclipseVictory(nox.transform.position);
+        else if (winner is ElementalPlayerUnit lumi)
+            EffectManager.Instance?.PlayRuneVictory(lumi);
 
         // 모든 맵(일반/보스) 클리어 기록 저장
-        ProgressManager.UnlockMapClear(CurrentStage, CurrentMap);
+        var record = ProgressManager.RecordMapClear(CurrentStage, CurrentMap, Mathf.Max(1, CurrentMapTurns));
 
         yield return new UnityEngine.WaitForSeconds(0.4f);
 
@@ -322,19 +563,19 @@ public class StageManager : MonoBehaviour
         {
             // 전체 클리어 — SpecialScene
             ProgressManager.UnlockClear(CurrentStage);
-            SpecialSceneController.Instance?.ShowAllClear();
+            SpecialSceneController.Instance?.ShowAllClear(record);
         }
         else if (isBoss)
         {
             // 스테이지 클리어 — 다음 스테이지 해금 후 SpecialScene
             ProgressManager.UnlockClear(CurrentStage);
             ProgressManager.UnlockStage(CurrentStage + 1);
-            SpecialSceneController.Instance?.ShowStageClear(CurrentStage);
+            SpecialSceneController.Instance?.ShowStageClear(CurrentStage, record);
         }
         else
         {
             // 일반 맵 클리어 — ResultScreen
-            ResultScreen.Instance?.Show(ResultScreen.ResultType.MapClear);
+            ResultScreen.Instance?.Show(ResultScreen.ResultType.MapClear, record);
         }
     }
 
@@ -360,7 +601,6 @@ public class StageManager : MonoBehaviour
         if (stageChanged)
             SwitchPlayerForStage(CurrentStage);
 
-        BoardManager.Instance.ClearAllHighlights();
         // 같은 스테이지 내 맵 이동 시 플레이어 위치 유지
         SpawnCurrentMap(keepPlayerPosition: !stageChanged);
         GameManager.Instance.ChangeState(GameManager.GameState.PlayerTurn);
@@ -374,36 +614,18 @@ public class StageManager : MonoBehaviour
         // 기존 플레이어 타일 해제 후 제거
         if (oldPlayer != null)
         {
-            BoardManager.Instance.GetTile(oldPlayer.GridPos)?.ClearUnit();
+            Tile oldTile = BoardManager.Instance.GetTile(oldPlayer.GridPos);
+            if (oldTile?.OccupiedUnit == oldPlayer) oldTile.ClearUnit();
+            oldPlayer.gameObject.SetActive(false);
             Destroy(oldPlayer.gameObject);
         }
 
-        // 새 플레이어 오브젝트 생성
-        var go = new GameObject("Player");
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sortingOrder = 5;
-
-        PlayerUnit newPlayer = stage switch
-        {
-            2 => go.AddComponent<BlackWhitePlayerUnit>(),
-            3 => go.AddComponent<ArcanePlayerUnit>(),
-            _ => go.AddComponent<ElementalPlayerUnit>()
-        };
-        newPlayer.SetVisualStage(stage);
-
-        newPlayer.maxHp        = 3;
-        newPlayer.currentHp    = 3;   // Awake 타이밍 문제 보정
-        newPlayer.attackDamage = 1;
-        if (stage < 3) newPlayer.attackRange = 2; // 3스테이지는 ArcanePlayerUnit.Awake에서 999 설정
-
-        go.AddComponent<StatusEffectHandler>();
-        go.AddComponent<PlayerInputController>().Init(newPlayer);
-
+        PlayerUnit newPlayer = CreatePlayer(stage);
         TurnManager.Instance.SetPlayer(newPlayer);
         // SpawnCurrentMap이 이전 맵 오브젝트를 모두 정리한 뒤 실제 위치에 처음 배치한다.
         // 여기서 (0,0)에 임시 배치하면 이전 맵 함정이 새 캐릭터에게 발동할 수 있다.
 
-        Debug.Log($"[StageManager] 플레이어 교체 → {StageCharacters[stage - 1].name}");
+        Debug.Log($"[StageManager] 플레이어 교체 → {GetCharacterName(stage)}");
     }
 
     // ── 스테이지/맵별 적 종류 정의 — EnemySpawnManager 미로드 시 폴백 ─────
@@ -412,7 +634,7 @@ public class StageManager : MonoBehaviour
         // Stage 1: Goblin(1) / Orc(2) / Centaurus(3) / BriarHound(13)
         (1, 1) => new List<int> { 1, 2, 13 },          // 고블린 1 + 오크 1 + 가시 사냥개 1
         (1, 2) => new List<int> { 1, 1, 2, 13 },       // 고블린 2 + 오크 1 + 가시 사냥개 1
-        (1, 3) => new List<int> { 3, 2, 2 },          // 켄타우로스 1 + 오크 2
+        (1, 3) => new List<int> { 3, 2, 1 },          // 켄타우로스 + 오크 + 고블린
         // Stage 2: Slime(4) / Golem(6) / Eyeball(7) / ShadowHand(8) / EclipseMarten(12)
         (2, 1) => new List<int> { 4, 4, 8, 12 },
         (2, 2) => new List<int> { 4, 4, 7, 7, 8, 12 },

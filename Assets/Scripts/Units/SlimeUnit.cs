@@ -52,11 +52,14 @@ public class SlimeUnit : EnemyUnit
             Tile        tile = BoardManager.Instance.GetTile(pos);
             if (tile == null || tile.IsOccupied || tile.IsWall) continue;
 
-            EnemySpawnManager.Instance.SpawnEnemy(5, pos); // INDEX 5 = 소형슬라임
-            spawned++;
+            if (EnemySpawnManager.Instance.SpawnEnemy(5, pos, GridPos) != null)
+                spawned++; // INDEX 5 = 소형슬라임
         }
 
         if (spawned > 0)
-            GameUI.Instance?.ShowNotify($"💧 {name} 분열!", 1.0f);
+        {
+            AudioManager.Instance?.PlaySFX("SFX_SlimeSplit");
+            GameUI.Instance?.ShowNotify($"💧 {CombatHitSource.GetEnemyName(this)} 분열!", 1.0f);
+        }
     }
 }

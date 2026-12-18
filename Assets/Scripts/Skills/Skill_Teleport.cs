@@ -7,11 +7,20 @@ using UnityEngine;
 public class Skill_Teleport : SkillBase
 {
     public int maxCharges    = 2;
-    public int teleportRange = 3;
+    internal const int DefaultRange = 3;
+    public int teleportRange = DefaultRange;
     public int rechargeEveryNTurns = 2;
 
     private int charges;
     private int turnsSinceLastRecharge;
+
+    internal (int Charges, int RechargeTurns) CaptureMapEntryCharges() => (charges, turnsSinceLastRecharge);
+
+    internal void RestoreMapEntryCharges((int Charges, int RechargeTurns) state)
+    {
+        charges = state.Charges;
+        turnsSinceLastRecharge = state.RechargeTurns;
+    }
 
     public int Charges => charges;
 
@@ -33,21 +42,22 @@ public class Skill_Teleport : SkillBase
         return charges > 0;
     }
 
+    public override string GetTargetError(PlayerUnit caster, Tile tile)
+    {
+        if (tile == null) return "이동 불가한 타일입니다";
+        int dist = Mathf.Abs(caster.GridPos.x - tile.GridPos.x)
+                 + Mathf.Abs(caster.GridPos.y - tile.GridPos.y);
+
+        if (dist == 0 || dist > teleportRange) return "순간이동 범위 밖입니다";
+        return tile.IsOccupied || tile.IsWall ? "이동 불가한 타일입니다" : null;
+    }
+
     protected override bool OnUse(PlayerUnit caster, Vector2Int targetPos)
     {
-        int dist = Mathf.Abs(caster.GridPos.x - targetPos.x)
-                 + Mathf.Abs(caster.GridPos.y - targetPos.y);
-
-        if (dist == 0 || dist > teleportRange)
+        string error = GetTargetError(caster, BoardManager.Instance.GetTile(targetPos));
+        if (error != null)
         {
-            GameUI.Instance?.ShowNotify("순간이동 범위 밖입니다", 0.7f);
-            return false;
-        }
-
-        var tile = BoardManager.Instance.GetTile(targetPos);
-        if (tile == null || tile.IsOccupied || tile.IsWall)
-        {
-            GameUI.Instance?.ShowNotify("이동 불가한 타일입니다", 0.7f);
+            GameUI.Instance?.ShowNotify(error, 0.7f);
             return false;
         }
 
@@ -55,16 +65,25 @@ public class Skill_Teleport : SkillBase
         Vector3 originWorld = BoardManager.Instance.GridToWorld(origin);
         Vector3 destinationWorld = BoardManager.Instance.GridToWorld(targetPos);
         var sourceRenderer = caster.GetComponent<SpriteRenderer>();
+        // TeleportTo starts the arrival animation immediately, shrinking the caster on its first frame.
+        Vector3 departureScale = caster.transform.localScale;
         EffectManager.Instance?.PlayTeleport(
-            originWorld, destinationWorld, sourceRenderer, caster.transform.localScale);
+            originWorld, destinationWorld, sourceRenderer, departureScale);
 
+        var sparks = GameUI.Instance?.particles;
+        if (sparks != null)
+        {
+            sparks.World(originWorld + Vector3.down * .32f,StarLayout.Tints[1],20,true);
+            for (int i=1;i<6;i++)
+                sparks.World(Vector3.Lerp(originWorld,destinationWorld,i/6f),StarLayout.Tints[2],4,false,i*.021f);
+            sparks.World(destinationWorld + Vector3.down * .32f,StarLayout.Mint,22,true,.12f);
+        }
         charges--;
         caster.TeleportTo(targetPos);
 
         if (caster.IsAlive && caster is ArcanePlayerUnit arcane)
-            arcane.CreateSpatialEcho(origin);
+            arcane.CreateSpatialEcho(origin, departureScale);
 
-        GameUI.Instance?.ShowNotify($"⚡ 순간이동! (충전 {charges}/{maxCharges})", 0.8f);
         return true;
     }
 

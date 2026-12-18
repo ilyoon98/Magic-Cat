@@ -164,6 +164,9 @@ public class EnemySpawnManager : MonoBehaviour
     /// Inspector에 프리팹이 연결돼 있으면 Instantiate, 없으면 런타임으로 생성.
     /// </summary>
     public EnemyUnit SpawnEnemy(int enemyIndex, Vector2Int pos)
+        => SpawnEnemy(enemyIndex, pos, null);
+
+    internal EnemyUnit SpawnEnemy(int enemyIndex, Vector2Int pos, Vector2Int? splitOrigin)
     {
         if (!EnemyDataTable.Contains(enemyIndex))
         {
@@ -174,32 +177,9 @@ public class EnemySpawnManager : MonoBehaviour
         var data = EnemyDataTable.Get(enemyIndex);
         GameObject go = BuildEnemyObject(enemyIndex, data);
 
-        // ── 로직 컴포넌트 추가 (INDEX 기반 서브클래스 선택) ──────────────
-        EnemyUnit enemy = enemyIndex switch
-        {
-            1 => go.GetComponent<GoblinUnit>()     ?? go.AddComponent<GoblinUnit>(),     // 스피더
-            3 => go.GetComponent<CentaurusUnit>()  ?? go.AddComponent<CentaurusUnit>(),  // 돌진 보스
-            4 => go.GetComponent<SlimeUnit>()      ?? go.AddComponent<SlimeUnit>(),      // 분열 슬라임
-            5 => go.GetComponent<SmallSlimeUnit>() ?? go.AddComponent<SmallSlimeUnit>(), // 소형 슬라임
-            6 => go.GetComponent<GolemUnit>()      ?? go.AddComponent<GolemUnit>(),      // 광역 보스
-            7  => go.GetComponent<EyeballUnit>()      ?? go.AddComponent<EyeballUnit>(),      // 레인저
-            8  => go.GetComponent<ShadowHandUnit>()   ?? go.AddComponent<ShadowHandUnit>(),   // 스피더
-            9  => go.GetComponent<StarMothUnit>()     ?? go.AddComponent<StarMothUnit>(),     // 별나방 — 빠른 근접
-            10 => go.GetComponent<DoppelgangerUnit>() ?? go.AddComponent<DoppelgangerUnit>(), // 도플갱어 — 장거리+순간이동
-            11 => go.GetComponent<ArchmageUnit>()     ?? go.AddComponent<ArchmageUnit>(),     // 대마법사 — 인형화 파동 보스
-            _  => go.GetComponent<EnemyUnit>()        ?? go.AddComponent<EnemyUnit>()         // 기본 AI
-        };
-
-        // ── 스탯 적용 ─────────────────────────────────────────────────────
-        // AddComponent 시점에 Awake()가 즉시 실행되어 currentHp = maxHp(기본값 3)으로
-        // 고정되므로, maxHp를 외부에서 바꾼 뒤 currentHp도 함께 초기화해야 한다.
-        enemy.maxHp        = data.HP;
-        enemy.currentHp    = data.HP;   // ← Awake 타이밍 문제 보정
-        enemy.attackDamage = data.Damage;
-        enemy.attackRange  = data.AttackRange;
-        enemy.moveSpeed    = data.MoveSpeed;
-        enemy.attackType   = data.AttackType;
-        enemy.SetEnemyIndex(enemyIndex);
+        var archetype = EnemyArchetype.Find(enemyIndex);
+        EnemyUnit enemy = archetype.Create(go);
+        enemy.Initialize(data, archetype, EffectManager.Instance);
 
         // ── 보조 컴포넌트 ─────────────────────────────────────────────────
         if (go.GetComponent<StatusEffectHandler>() == null)
@@ -212,7 +192,8 @@ public class EnemySpawnManager : MonoBehaviour
         if (data.IsBoss) EnemyManager.Instance.SpawnBoss(enemy);
         else             EnemyManager.Instance.RegisterEnemy(enemy);
 
-        enemy.PlaceOnBoard(pos);
+        if (splitOrigin.HasValue) enemy.PlaceSpawnedFrom(pos, splitOrigin.Value);
+        else                      enemy.PlaceOnBoard(pos);
         return enemy;
     }
 

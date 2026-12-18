@@ -9,7 +9,7 @@ using UnityEngine;
 ///
 /// [AI 행동 우선순위]
 ///   1. 공격 준비 완료 → 공격 실행 (기본 EnemyUnit AI)
-///   2. 플레이어와 사선이 맞음(IsInAttackRange) → 공격 준비 (기본 EnemyUnit AI)
+///   2. 다른 도플갱어가 공격을 예고 중이면 대기한다. 그 외에는 사선이 맞으면 공격 준비.
 ///   3. 사선이 맞지 않음 → moveSpeed(teleportRange) 내에서 플레이어와 사선이 맞는
 ///      빈 칸으로 순간이동. 순간이동한 턴에는 공격하지 않고 사선을 예고한다.
 ///   4. 순간이동 가능한 칸이 없으면 BFS 1칸 이동으로 대체.
@@ -23,6 +23,14 @@ public class DoppelgangerUnit : EnemyUnit
     private int TeleportRange => moveSpeed;
 
     private bool hasCopiedPlayer;
+    private bool imitationVisible;
+    private bool replacingPlayer;
+    private Sprite[] shadeHurt, shadeVanish;
+    protected override bool CanShowAmbientPose => imitationVisible && !replacingPlayer;
+    private protected override Sprite[] EnemyReactionFrames => imitationVisible
+        ? base.EnemyReactionFrames : shadeHurt;
+    private protected override Sprite[] EnemyDefeatFrames => imitationVisible
+        ? base.EnemyDefeatFrames : shadeVanish;
     private Sprite originalBlobSprite;
     private Color originalBlobColor;
     private Vector3 originalScale;
@@ -31,6 +39,8 @@ public class DoppelgangerUnit : EnemyUnit
     protected override void Awake()
     {
         base.Awake();
+        shadeHurt = UnitSpriteCache.LoadBoardFrames("Effects/StarlightShadeHurt", 1, 64);
+        shadeVanish = UnitSpriteCache.LoadBoardFrames("Effects/StarlightShadeVanish", 16, 64);
         var renderer = GetComponent<SpriteRenderer>();
         if (renderer != null)
         {
@@ -47,16 +57,25 @@ public class DoppelgangerUnit : EnemyUnit
         // ① 공격 준비 완료 → 공격 실행
         if (willAttackNextTurn)
         {
+            UpdateFacing(GridPos, player.GridPos);
             RevealImitation(player);
             ClearWarning();
             willAttackNextTurn = false;
-            GameUI.Instance?.ShowNotify($"⚠ {name} 공격!", 1.0f);
+            GameUI.Instance?.ShowNotify($"⚠ {CombatHitSource.GetEnemyName(this)} 공격!", 1.0f);
 
             if (IsInAttackRange(player))
             {
                 Attack(player);
             }
             return;
+        }
+
+        // 한 번에 한 마리만 사선을 예고한다. 이미 예고한 공격은 위에서 그대로 처리한다.
+        if (EnemyManager.Instance != null)
+        {
+            foreach (var enemy in EnemyManager.Instance.GetActiveEnemies())
+                if (enemy is DoppelgangerUnit other && other != this && other.IsAlive && other.willAttackNextTurn)
+                    return;
         }
 
         // ② 플레이어와 사선이 맞음 → 공격 준비 (이동 없음)
@@ -72,28 +91,23 @@ public class DoppelgangerUnit : EnemyUnit
         if (dest != null)
         {
             PlaceOnBoard(dest.Value);
-            RevealImitation(player);
+            if (!IsAlive) return;
+            UpdateFacing(GridPos, player.GridPos);
+            RevealImitation(player, arrivedByTeleport: true);
             willAttackNextTurn = true;
-            EffectManager.Instance?.PlayExplosion(BoardManager.Instance.GridToWorld(dest.Value));
-            GameUI.Instance?.ShowNotify($"⚡ {name} 순간이동 — 공격 사선 예고!", 1.2f);
+            GameUI.Instance?.ShowNotify($"⚡ {CombatHitSource.GetEnemyName(this)} 순간이동 — 공격 사선 예고!", 1.2f);
             return;
         }
 
         // ④ 순간이동 불가 → BFS 1칸 이동으로 대체
-        Vector2Int? next = BFSNextStep(GridPos, player.GridPos);
-        if (next != null)
-        {
-            Tile tile = BoardManager.Instance.GetTile(next.Value);
-            if (tile != null && !tile.IsOccupied && !tile.IsWall)
-                PlaceOnBoard(next.Value);
-        }
+        AdvanceOneTileToward(player.GridPos);
     }
 
     /// <summary>
     /// 처음 공격 사선을 잡는 순간 점액형 기본 상태에서 현재 플레이어의 보드 외형으로 변한다.
     /// 완전히 같은 토큰으로 오인하지 않도록 원래 점액 실루엣과 보라색 틴트를 뒤에 남긴다.
     /// </summary>
-    private void RevealImitation(PlayerUnit player)
+    private void RevealImitation(PlayerUnit player, bool arrivedByTeleport = false)
     {
         if (hasCopiedPlayer || player == null) return;
 
@@ -109,7 +123,7 @@ public class DoppelgangerUnit : EnemyUnit
         Vector3 worldPos = BoardManager.Instance != null
             ? BoardManager.Instance.GridToWorld(GridPos)
             : transform.position;
-        EffectManager.Instance?.PlayDoppelgangerTransform(worldPos);
+        if (!arrivedByTeleport) EffectManager.Instance?.PlayMirrorReveal(worldPos);
         AudioManager.Instance?.PlaySFX("SFX_Doppelganger_Transform");
         GameUI.Instance?.ShowNotify("도플갱어가 플레이어의 모습을 복제했다!", 1.25f);
     }
@@ -139,6 +153,7 @@ public class DoppelgangerUnit : EnemyUnit
 
         while (elapsed < duration && renderer != null)
         {
+            if (!IsAlive || replacingPlayer) yield break;
             elapsed += Time.deltaTime;
             float progress = Mathf.Clamp01(elapsed / duration);
             float pulse = Mathf.Sin(progress * Mathf.PI) * 0.18f;
@@ -147,8 +162,9 @@ public class DoppelgangerUnit : EnemyUnit
             if (!swapped && progress >= 0.46f)
             {
                 swapped = true;
-                renderer.sprite = imitationSprite;
-                renderer.color = new Color(0.82f, 0.62f, 1f, 0.96f);
+                imitationVisible = true;
+                if (!IsPlayingAttackPose) renderer.sprite = imitationSprite;
+                renderer.color = Color.white;
             }
             else if (!swapped)
             {
@@ -158,12 +174,14 @@ public class DoppelgangerUnit : EnemyUnit
             yield return null;
         }
 
-        if (renderer != null)
-        {
-            renderer.sprite = imitationSprite;
-            renderer.color = new Color(0.82f, 0.62f, 1f, 0.96f);
-        }
-        transform.localScale = startScale;
+        if (IsAlive && !replacingPlayer) transform.localScale = startScale;
+    }
+
+    protected override void OnDeath()
+    {
+        var shadow = transform.Find("DoppelgangerShadowForm");
+        if (shadow != null) shadow.gameObject.SetActive(false);
+        base.OnDeath();
     }
 
     /// <summary>
@@ -178,6 +196,7 @@ public class DoppelgangerUnit : EnemyUnit
         SpriteRenderer renderer = GetComponent<SpriteRenderer>();
         if (renderer == null || imitationSprite == null) return;
 
+        replacingPlayer = true;
         hasCopiedPlayer = true;
         CreateBlobShadow(renderer);
         Transform hpDisplay = transform.Find("HPDisplay");
@@ -233,17 +252,10 @@ public class DoppelgangerUnit : EnemyUnit
         {
             Vector2Int previous = GridPos;
             Vector3 from = transform.position;
-            Tile oldTile = BoardManager.Instance.GetTile(previous);
-            if (oldTile != null && oldTile.OccupiedUnit == this) oldTile.ClearUnit();
-
-            GridPos = pos;
-            BoardManager.Instance.GetTile(pos)?.SetUnit(this);
+            ForceMove(pos);
             UpdateFacing(previous, pos);
-            Vector3 to = BoardManager.Instance.GridToWorld(pos);
-            transform.position = to;
-            EffectManager.Instance?.PlayEnemyMoveVisual(
-                EffectManager.EnemyAttackVisual.DoppelgangerBeam, from, to);
-            FloorObjectManager.Instance?.OnUnitEnterTile(this, pos);
+            OnMovePresented(from, transform.position);
+            ActivateLandingTile(pos);
         }
 
         Transform shadow = transform.Find("DoppelgangerShadowForm");

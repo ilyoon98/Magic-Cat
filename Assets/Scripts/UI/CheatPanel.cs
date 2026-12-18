@@ -28,7 +28,10 @@ public class CheatPanel : MonoBehaviour
     private void Update()
     {
         if (UnityEngine.InputSystem.Keyboard.current?.f1Key.wasPressedThisFrame == true)
+        {
+            if (!panel.activeSelf) panel.transform.SetAsLastSibling();
             panel.SetActive(!panel.activeSelf);
+        }
 
         RefreshButtonColors();
     }

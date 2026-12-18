@@ -34,6 +34,11 @@ public abstract class SkillBase : MonoBehaviour
     /// <summary>UI에 표시할 쿨다운 값. 원소별 개별 쿨타임 스킬에서 오버라이드.</summary>
     public virtual int DisplayCooldown => currentCooldown;
 
+    internal void RestoreMapEntryCooldown(int remaining) => currentCooldown = remaining;
+
+    /// <summary>단일 칸을 선택하는 스킬의 시전 가능 여부를 미리보기에 공유한다.</summary>
+    public virtual string GetTargetError(PlayerUnit caster, Tile tile) => null;
+
     public virtual bool CanUse()
     {
         // 치트: 쿨타임 0

@@ -22,6 +22,26 @@ public class ArcanePlayerUnit : PlayerUnit
 
     protected override Color AttackColor  => new Color(0.9f, 0.85f, 0.3f); // 금색
     protected override float AttackSpeed  => 14f;
+    protected override Sprite[] BasicProjectileFrames =>
+        UnitSpriteCache.LoadBoardFrames("Effects/AstralSpark", 8, 48);
+
+    protected override System.Action<Unit> CaptureBasicAttackImpact()
+    {
+        EffectManager.Instance?.PlaySpellbook(transform.position, false);
+        AudioManager.Instance?.PlaySFX("SFX_AstralSpark");
+        return base.CaptureBasicAttackImpact();
+    }
+
+    protected override System.Action<PlayerUnit> CaptureCharacterResources()
+    {
+        if (skill1 is not Skill_Teleport blink) return null;
+        var charges = blink.CaptureMapEntryCharges();
+        return player =>
+        {
+            if (((ArcanePlayerUnit)player).skill1 is Skill_Teleport skill)
+                skill.RestoreMapEntryCharges(charges);
+        };
+    }
 
     protected override void Awake()
     {
@@ -40,7 +60,7 @@ public class ArcanePlayerUnit : PlayerUnit
             teleport.OnPlayerTurnStart();
     }
 
-    public void CreateSpatialEcho(Vector2Int origin)
+    public void CreateSpatialEcho(Vector2Int origin, Vector3 departureScale)
     {
         ClearSpatialEchoImmediate();
         spatialEchoPos = origin;
@@ -51,7 +71,7 @@ public class ArcanePlayerUnit : PlayerUnit
 
         spatialEchoVisual = new GameObject("SpatialEchoVisual");
         spatialEchoVisual.transform.position = BoardManager.Instance.GridToWorld(origin);
-        spatialEchoBaseScale = transform.localScale * 0.96f;
+        spatialEchoBaseScale = departureScale * 0.96f;
         spatialEchoVisual.transform.localScale = spatialEchoBaseScale;
         spatialEchoRenderer = spatialEchoVisual.AddComponent<SpriteRenderer>();
         spatialEchoRenderer.sprite = source.sprite;
@@ -73,8 +93,9 @@ public class ArcanePlayerUnit : PlayerUnit
             teleport.RefillForNewMap();
     }
 
-    private void LateUpdate()
+    protected override void LateUpdate()
     {
+        base.LateUpdate();
         if (!spatialEchoActive || spatialEchoVisual == null || spatialEchoRenderer == null) return;
         float pulse = (Mathf.Sin(Time.unscaledTime * 5.5f) + 1f) * 0.5f;
         spatialEchoVisual.transform.localScale = spatialEchoBaseScale * Mathf.Lerp(0.94f, 1.05f, pulse);
@@ -106,7 +127,7 @@ public class ArcanePlayerUnit : PlayerUnit
         if (fadingSpatialEchoVisual == visual) fadingSpatialEchoVisual = null;
     }
 
-    private void ClearSpatialEchoImmediate()
+    internal void ClearSpatialEchoImmediate()
     {
         spatialEchoActive = false;
         if (spatialEchoVisual != null) Destroy(spatialEchoVisual);
@@ -116,15 +137,18 @@ public class ArcanePlayerUnit : PlayerUnit
         spatialEchoRenderer = null;
     }
 
-    private void OnDisable()
+    protected override void OnDisable()
     {
+        base.OnDisable();
         ClearSpatialEchoImmediate();
     }
 
-    /// <summary>비전 평타 — 투사체는 TryAttackToward가 발사, 여기선 데미지만 처리</summary>
+    /// <summary>비전 평타 — 도착한 투사체의 피해와 작은 별빛을 같은 시점에 표시한다.</summary>
     public override void Attack(Unit target)
     {
         if (target == null || !target.IsAlive) return;
+        Vector3 position = target.transform.position;
         target.TakeDamage(attackDamage);
+        EffectManager.Instance?.PlayStarSpark(position);
     }
 }

@@ -9,7 +9,7 @@ using System.Collections.Generic;
 ///
 /// [충전 사이클]
 ///   · 새 사이클 시작 시 별나방을 소환하고 위험 지역(파동 도달 범위)을 계산해 표시한다.
-///   · 매 플레이어 턴마다 충전이 1씩 줄어든다. 기본 충전 시간은 3턴.
+///   · 충전을 시작하는 적 턴부터 4턴째에 발동한다. 플레이어는 예고를 보고 3턴 동안 대응한다.
 ///   · 충전 중 누적 피해가 staggerThreshold(기본 3) 이상이면 주문이 취소되고
 ///     1턴 동안 무력화된다. TakeDamage 오버라이드로 보스 체력 차감과 동시에 집계한다.
 ///   · 충전이 0에 도달하면 파동을 발동한다 — 위험 지역에 있는 플레이어는
@@ -23,7 +23,7 @@ using System.Collections.Generic;
 public class ArchmageUnit : EnemyUnit
 {
     [Header("인형화 파동")]
-    public int chargeTurnsMax   = 3;
+    public int chargeTurnsMax   = 4;
     public int staggerThreshold = 3;
 
     [Header("별나방 소환")]
@@ -35,11 +35,83 @@ public class ArchmageUnit : EnemyUnit
     private int  staggerDamageAccum;
     private bool isCharging;
     private bool isStaggered;
+    internal bool IsStaggered => isStaggered;
+    internal int WaveTurnsRemaining => isCharging ? Mathf.Max(0, chargeTurnsLeft) : 0;
+
+    public override string GetIntentSummary() => WaveTurnsRemaining > 0
+        ? $"인형화 파동까지 {WaveTurnsRemaining}턴  ·  방패 칸에서 회피"
+        : base.GetIntentSummary();
 
     private readonly List<Vector2Int> waveDangerTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> waveShelterTiles = new List<Vector2Int>();
 
-    protected override void Awake() { base.Awake(); }
+    // Each pose is four hand-keyed frames on the original 64 px grid. The larger
+    // bounds leave room for the staff without changing the size of the boss.
+    private enum CastPose { Idle, Charge, Imminent, Release, Stagger }
+    private SpriteRenderer body, aura;
+    private Sprite[] poses, circleFrames, staggerFrames;
+    private CastPose pose;
+    private float poseStart;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        body = GetComponent<SpriteRenderer>();
+        poses = UnitSpriteCache.LoadBoardFrames("Effects/ArchmagePoses", 20, 64);
+        circleFrames = UnitSpriteCache.LoadBoardFrames("Effects/ArchmageCircle", 16, 64);
+        staggerFrames = UnitSpriteCache.LoadBoardFrames("Effects/ArchmageStun", 16, 64);
+        if (body == null) return;
+        aura = new GameObject("ArchmageAura").AddComponent<SpriteRenderer>();
+        aura.transform.SetParent(transform, false);
+        aura.sortingLayerID = body.sortingLayerID;
+        SetPose(CastPose.Idle);
+    }
+
+    private void SetPose(CastPose next)
+    {
+        pose = next;
+        poseStart = Time.unscaledTime;
+        RefreshPose();
+    }
+
+    protected override void LateUpdate()
+    {
+        base.LateUpdate();
+        if (IsAlive) RefreshPose();
+    }
+
+    private void RefreshPose()
+    {
+        if (body == null || aura == null) return;
+        float elapsed = Time.unscaledTime - poseStart;
+        if (pose == CastPose.Release && elapsed >= .42f)
+        {
+            SetPose(CastPose.Idle);
+            return;
+        }
+
+        bool idle = pose == CastPose.Idle;
+        bool casting = pose == CastPose.Charge || pose == CastPose.Imminent;
+        bool stagger = pose == CastPose.Stagger;
+        bool reduced = CombatPresentationSettings.Density == 0;
+        if (poses != null)
+        {
+            int frame = idle ? (reduced ? 0 : (int)(elapsed * 3f) % 4)
+                : Mathf.Min(3, (int)(elapsed * (casting ? 9f : 12f)));
+            body.sprite = poses[4 * (int)pose + frame];
+        }
+
+        var frames = stagger ? staggerFrames : circleFrames;
+        aura.enabled = (stagger || casting) && frames != null;
+        if (!aura.enabled) return;
+        bool imminent = pose == CastPose.Imminent;
+        int sample = (int)(elapsed * (imminent ? 16f : 10f)) % frames.Length;
+        aura.sprite = frames[reduced ? 0 : sample];
+        aura.sortingOrder = body.sortingOrder + (stagger ? 2 : -2);
+        aura.transform.localScale = Vector3.one * (stagger ? .88f : imminent ? 1.08f : .94f);
+        float opacity = pose == CastPose.Charge ? .83f : 1f;
+        aura.color = new Color(1f, 1f, 1f, reduced ? opacity * .7f : opacity);
+    }
 
     public override void ExecuteTurn(PlayerUnit player)
     {
@@ -49,25 +121,28 @@ public class ArchmageUnit : EnemyUnit
         if (isStaggered)
         {
             isStaggered = false;
+            SetPose(CastPose.Idle);
+            GetComponent<StatusEffectHandler>()?.SetStaggerMarker(false);
             AudioManager.Instance?.PlaySFX("SFX_Archmage_Stagger");
             EffectManager.Instance?.PlayBossStagger(transform.position);
-            GameUI.Instance?.ShowNotify($"💫 {name} 무력화 상태!", 1.2f);
+            GameUI.Instance?.ShowNotify($"💫 {CombatHitSource.GetEnemyName(this)} 무력화 상태!", 1.2f);
             return;
         }
 
-        if (!isCharging) StartChargeCycle();
+        if (!isCharging) StartChargeCycle(player);
 
         chargeTurnsLeft--;
-        GameUI.Instance?.ShowBossCountdown(
-            chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
         if (chargeTurnsLeft > 0)
         {
+            RefreshWarning();
+            GameUI.Instance?.ShowBossCountdown(
+                chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
             if (chargeTurnsLeft == 1)
             {
                 AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveImminent");
+                SetPose(CastPose.Imminent);
                 EffectManager.Instance?.PlayBossImminent(transform.position);
             }
-            GameUI.Instance?.ShowNotify($"🌙 인형화 파동 충전 중... ({chargeTurnsLeft}턴 후 발동)", 1.2f);
             return;
         }
 
@@ -75,7 +150,7 @@ public class ArchmageUnit : EnemyUnit
     }
 
     // ── 충전 사이클 시작 ─────────────────────────────────────────────────
-    private void StartChargeCycle()
+    private void StartChargeCycle(PlayerUnit player)
     {
         isCharging         = true;
         chargeTurnsLeft    = chargeTurnsMax;
@@ -83,14 +158,9 @@ public class ArchmageUnit : EnemyUnit
 
         SpawnMoths();
         ComputeAndShowDangerZone();
-        ShowAttackIntent(true, true);
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveStart");
+        SetPose(CastPose.Charge);
         EffectManager.Instance?.PlayBossCharge(transform.position);
-        GameUI.Instance?.ShowBossCountdown(
-            chargeTurnsLeft, chargeTurnsMax, staggerDamageAccum, staggerThreshold);
-
-        GameUI.Instance?.ShowNotify(
-            $"🌙 {name} 인형화 파동 충전 시작! ({chargeTurnsMax}턴 후 발동)", 1.5f);
     }
 
     // ── 파동 발동 ────────────────────────────────────────────────────────
@@ -104,18 +174,17 @@ public class ArchmageUnit : EnemyUnit
         CollectWaveVisualTiles(exposedVisuals, shelteredVisuals);
         ClearDangerZone();
 
-        GameUI.Instance?.ShowNotify($"💥 {name} 인형화 파동 발동!", 1.5f);
+        GameUI.Instance?.ShowNotify($"💥 {CombatHitSource.GetEnemyName(this)} 인형화 파동 발동!", 1.5f);
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveUnleash");
+        AccentAttackOutline(true);
+        SetPose(CastPose.Release);
         EffectManager.Instance?.PlayBossBoardWave(
             transform.position, exposedVisuals, shelteredVisuals);
 
         if (playerExposed && player.IsAlive)
         {
             // 파동 인형화는 체력과 무관한 즉시 패배지만, HP/보드 상태는 일반 사망과 동기화한다.
-            GameManager.LastKillerName = gameObject.name.Replace(" ", "");
-            GameManager.LastKillerUnit = this;
-            player.DefeatInstantly();
-            GameManager.Instance?.OnPlayerDead();
+            player.TakeImpact(player.currentHp, new CombatHitSource(this), instantDefeat: true);
         }
     }
 
@@ -139,9 +208,10 @@ public class ArchmageUnit : EnemyUnit
     }
 
     // ── 피해 처리 — 보스 체력과 무력화 수치에 동시 반영 ───────────────────
-    public override void TakeDamage(int amount, bool isCritical = false)
+    public override void TakeDamage(int amount, bool isCritical = false,
+        ElementalPlayerUnit.Element? element = null, bool fromFloor = false)
     {
-        base.TakeDamage(amount, isCritical);
+        base.TakeDamage(amount, isCritical, element, fromFloor);
         if (!IsAlive) return;
         if (!isCharging || isStaggered) return;
 
@@ -151,13 +221,15 @@ public class ArchmageUnit : EnemyUnit
         if (staggerDamageAccum < staggerThreshold) return;
 
         isCharging         = false;
-        isStaggered        = true;
+        isStaggered = true;
+        SetPose(CastPose.Stagger);
+        GetComponent<StatusEffectHandler>()?.SetStaggerMarker(true);
         staggerDamageAccum = 0;
         ClearDangerZone();
         GameUI.Instance?.HideBossCountdown();
         AudioManager.Instance?.PlaySFX("SFX_Archmage_WaveCancel");
         EffectManager.Instance?.PlayBossCancel(transform.position);
-        GameUI.Instance?.ShowNotify($"⚡ {name} 주문 취소! 무력화!", 1.5f);
+        GameUI.Instance?.ShowNotify($"⚡ {CombatHitSource.GetEnemyName(this)} 주문 취소! 무력화!", 1.5f);
     }
 
     // ── 별나방 소환 ──────────────────────────────────────────────────────
@@ -173,7 +245,10 @@ public class ArchmageUnit : EnemyUnit
         for (int i = 0; i < toSpawn; i++)
         {
             Vector2Int? pos = FindEmptySpawnTile();
-            if (pos != null) EnemySpawnManager.Instance.SpawnEnemy(MothIndex, pos.Value);
+            if (pos == null) continue;
+            var moth = EnemySpawnManager.Instance.SpawnEnemy(MothIndex, pos.Value);
+            if (moth is StarMothUnit)
+                EffectManager.Instance?.PlayMothSummon(BoardManager.Instance.GridToWorld(pos.Value));
         }
     }
 
@@ -216,7 +291,6 @@ public class ArchmageUnit : EnemyUnit
                     continue; // 기둥 뒤 — 안전 지역
                 }
 
-                tile.SetDanger(true);
                 waveDangerTiles.Add(pos);
             }
         }
@@ -225,7 +299,11 @@ public class ArchmageUnit : EnemyUnit
     private void ClearDangerZone()
     {
         foreach (var pos in waveDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(false);
+        {
+            Tile tile = BoardManager.Instance.GetTile(pos);
+            tile?.SetDanger(this, false, specialPattern: true);
+            tile?.SetWaveExposure(0);
+        }
         foreach (var pos in waveShelterTiles)
             BoardManager.Instance.GetTile(pos)?.SetWaveShelter(false);
         waveDangerTiles.Clear();
@@ -255,16 +333,21 @@ public class ArchmageUnit : EnemyUnit
     // 위험 지역은 base.RefreshWarning()의 warningTiles와 별개 목록이므로 재적용해준다.
     public override void RefreshWarning()
     {
-        base.RefreshWarning();
+        if (!isCharging) return;
         foreach (var pos in waveDangerTiles)
-            BoardManager.Instance.GetTile(pos)?.SetDanger(true);
+        {
+            Tile tile = BoardManager.Instance.GetTile(pos);
+            tile?.SetWaveExposure(chargeTurnsLeft);
+            tile?.SetDanger(this, chargeTurnsLeft == 1, specialPattern: true);
+        }
         foreach (var pos in waveShelterTiles)
             BoardManager.Instance.GetTile(pos)?.SetWaveShelter(true);
-        if (isCharging) ShowAttackIntent(true, true);
+        if (chargeTurnsLeft == 1) ShowAttackIntent(true, true);
     }
 
     protected override void OnDeath()
     {
+        if (aura != null) aura.enabled = false;
         ClearDangerZone();
         GameUI.Instance?.HideBossCountdown();
         base.OnDeath();
