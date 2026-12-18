@@ -434,7 +434,7 @@ public class HowToPlayPanel : MonoBehaviour
     {
         "서로 다른 행동을 고르세요.\n\n이동   칸 클릭 / 방향키\n공격   같은 줄의 적 두 번 클릭\n턴 종료   Space\n\n패드   방향 패드 이동 · A/× 공격\nX/□ 턴 종료",
         "Q·E / LB·RB   스킬 선택\n우클릭 / B·○   조준 취소\n\n원소 바꾸기는 행동을 쓰지 않아요.\n순간이동은 이동 행동을 써요.",
-        "빨간 모서리   다음 적 턴에 공격\n보라색 모서리   보스의 파동 예고\n\n− 숫자   잃을 하트 수\n즉사   한 번 맞으면 전투 종료"
+        "붉은 칸   다음 적 턴의 공격 범위\n보라색 모서리   파동 예고\n방패 칸   인형화 파동을 피하는 곳\n\n− 숫자   잃을 하트 수\n즉사   한 번 맞으면 전투 종료"
     };
 
     private void Awake()
@@ -665,10 +665,11 @@ public class HowToPlayPanel : MonoBehaviour
                 SetDiagramCell(x, 2, new Color(0.38f, 0.17f, 0.21f));
                 SetDiagramMark(x, 2, Tile.GetDangerMarkerSprite(), new Color(1f, 0.47f, 0.45f), 1f);
             }
-            SetDiagramCell(0, 0, new Color(0.12f, 0.52f, 0.58f));
-            SetDiagramCell(1, 0, new Color(0.12f, 0.52f, 0.58f));
-            SetDiagramMark(0, 0, Tile.GetWaveShelterSprite(), UITheme.RuneCyan, 0.66f);
-            SetDiagramMark(1, 0, Tile.GetWaveShelterSprite(), UITheme.RuneCyan, 0.66f);
+            for (int x = 0; x < 2; x++)
+            {
+                SetDiagramCell(x, 1, new Color(0.12f, 0.52f, 0.58f));
+                SetDiagramMark(x, 1, Tile.GetWaveShelterSprite(), UITheme.RuneCyan, 0.66f);
+            }
         }
         guideCursor.transform.SetAsLastSibling();
     }
@@ -687,16 +688,13 @@ public class HowToPlayPanel : MonoBehaviour
         Vector2 destination = pageIndex switch
         {
             1 => CellPosition(3, 2),
-            2 => CellPosition(1, 0),
+            2 => CellPosition(1, 1),
             _ => CellPosition(2, 2)
         };
 
         float glide = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.40f, 1.02f, t));
         float step = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.12f, 1.72f, t));
-        Vector2 waypoint = pageIndex == 2 ? CellPosition(1, 1) : destination;
-        playerToken.rectTransform.anchoredPosition = pageIndex == 1 ? from :
-            Vector2.Lerp(Vector2.Lerp(from, waypoint, Mathf.Min(1f, step * 2f)),
-                destination, Mathf.Max(0f, step * 2f - 1f));
+        playerToken.rectTransform.anchoredPosition = pageIndex == 1 ? from : Vector2.Lerp(from, destination, step);
         Vector2 cursor = Vector2.Lerp(from, destination, glide);
         Color cue = pageIndex == 1 ? new Color(0.46f, 1f, 0.82f) : UITheme.RuneCyan;
         if (pageIndex == 0 && t >= 1.80f)

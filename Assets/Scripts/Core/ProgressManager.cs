@@ -24,20 +24,19 @@ public static class ProgressManager
 
     // ── 갤러리 이미지 잠금 ─────────────────────────────────────────────────
     /// <summary>
-    /// hp=3 (풀피) 는 항상 해금.
-    /// hp=2,1,0 은 플레이 중 해당 체력에 도달해야 해금.
+    /// 스테이지가 열리면 기본 초상화를 볼 수 있다. 나머지는 해당 체력에 도달하거나
+    /// 스테이지를 클리어하면 열린다. 기존 저장도 클리어 기록을 그대로 사용한다.
     /// </summary>
     public static bool IsGalleryUnlocked(int stage, int hp)
     {
-        if (hp >= 3) return true;
+        if (hp >= 3 || IsClearUnlocked(stage)) return true;
         return PlayerPrefs.GetInt($"Gallery_S{stage}_HP{hp}", 0) == 1;
     }
 
     public static void UnlockGallery(int stage, int hp)
     {
-        if (hp >= 3) return; // HP3은 항상 해금이므로 저장 불필요
+        if (IsGalleryUnlocked(stage, hp)) return;
         string key = $"Gallery_S{stage}_HP{hp}";
-        if (PlayerPrefs.GetInt(key, 0) == 1) return; // 이미 해금
         PlayerPrefs.SetInt(key, 1);
         PlayerPrefs.Save();
         Debug.Log($"[Gallery] Stage{stage}_HP{hp} 이미지 해금!");
@@ -67,13 +66,15 @@ public static class ProgressManager
     {
         public int Turns { get; }
         public int PreviousBest { get; }
+        public bool IsFirstClear { get; }
         public bool IsNewBest => Turns > 0 && (PreviousBest == 0 || Turns < PreviousBest);
         public int BestTurns => IsNewBest ? Turns : PreviousBest;
 
-        public MapClearRecord(int turns, int previousBest)
+        public MapClearRecord(int turns, int previousBest, bool isFirstClear = false)
         {
             Turns = turns;
             PreviousBest = previousBest;
+            IsFirstClear = isFirstClear;
         }
     }
 
@@ -83,7 +84,7 @@ public static class ProgressManager
     public static MapClearRecord RecordMapClear(int stage, int map, int turns)
     {
         bool wasCleared = IsMapCleared(stage, map);
-        var record = new MapClearRecord(turns, GetBestMapTurns(stage, map));
+        var record = new MapClearRecord(turns, GetBestMapTurns(stage, map), !wasCleared);
         if (record.IsNewBest) PlayerPrefs.SetInt(BestMapTurnsKey(stage, map), turns);
         UnlockMapClear(stage, map);
         // 최초 해금은 UnlockMapClear가 함께 저장한다.
@@ -121,15 +122,15 @@ public static class ProgressManager
     }
 
     // ── 몬스터별 패배 이미지 ──────────────────────────────────────────────
-    /// <summary>해당 몬스터에게 패배 시 자동 해금</summary>
+    /// <summary>클리어 전에도 실제로 본 패배 그림은 바로 열린다.</summary>
     public static bool IsDefeatUnlocked(int stage, string killerKey)
-        => PlayerPrefs.GetInt($"Defeat_S{stage}_{killerKey}", 0) == 1;
+        => !string.IsNullOrEmpty(killerKey) && (IsClearUnlocked(stage)
+            || PlayerPrefs.GetInt($"Defeat_S{stage}_{killerKey}", 0) == 1);
 
     public static void UnlockDefeat(int stage, string killerKey)
     {
-        if (string.IsNullOrEmpty(killerKey)) return;
+        if (string.IsNullOrEmpty(killerKey) || IsDefeatUnlocked(stage, killerKey)) return;
         string key = $"Defeat_S{stage}_{killerKey}";
-        if (PlayerPrefs.GetInt(key, 0) == 1) return;
         PlayerPrefs.SetInt(key, 1);
         PlayerPrefs.Save();
         Debug.Log($"[Gallery] Defeat S{stage} by {killerKey} 해금!");
@@ -153,7 +154,7 @@ public static class ProgressManager
     // ── 스테이지 배경 이미지 ──────────────────────────────────────────────
     /// <summary>해당 스테이지에 처음 진입 시 해금</summary>
     public static bool IsBackgroundUnlocked(int stage)
-        => PlayerPrefs.GetInt($"BG_S{stage}", 0) == 1;
+        => IsClearUnlocked(stage) || PlayerPrefs.GetInt($"BG_S{stage}", 0) == 1;
 
     public static void UnlockBackground(int stage)
     {

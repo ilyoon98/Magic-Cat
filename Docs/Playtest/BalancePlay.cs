@@ -693,10 +693,43 @@ public sealed class BalancePlay : MonoBehaviour
                 if(!imgs[row,col].sprite) missing++;
             }
             if(total!=items.Count(k=>k.StartsWith(s+"-"))) throw new Exception("Gallery mismatch "+s);
+            if(ProgressManager.IsClearUnlocked(s) && (total!=(s==2?13:12) || missing!=0))
+                throw new Exception($"Incomplete cleared gallery S{s}: {total}, missing {missing}");
             Debug.Log($"[GalleryAudit] {label} S{s} {total}/{7+defeats} missing={missing} images={CheatManager.Instance?.ShowSensitiveImages}");
         }
         gallery.Hide();
         if(hidden) CheatManager.Instance.ToggleShowImages();
+    }
+
+    // The batch project is disposable. Model a pre-update save with only the clear flag,
+    // no per-image records and no best turn yet, then exercise reset and ordinary unlocks.
+    static void CheckStageArt()
+    {
+        for(int s=1;s<=3;s++)
+        {
+            ProgressManager.ResetAll();
+            ProgressManager.UnlockStage(s);
+            ProgressManager.RecordMapClear(s,1,6);
+            ProgressManager.RecordMapClear(s,2,7);
+            var before=Collection();
+            if(before.Count(k=>k.StartsWith(s+"-"))!=2) throw new Exception("Early completion "+s);
+            PlayerPrefs.SetInt($"Clear_S{s}",1);
+            var after=Collection();
+            if(!after.Where(k=>!k.StartsWith(s+"-")).SequenceEqual(before.Where(k=>!k.StartsWith(s+"-"))))
+                throw new Exception("Art leaked into a different stage "+s);
+            CheckGallery("legacy-"+s);
+            if(ProgressManager.RecordMapClear(s,3,9).IsFirstClear ||
+               ProgressManager.GetBestMapTurns(s,3)!=9 || !Collection().SequenceEqual(after))
+                throw new Exception("Replay changed collection "+s);
+        }
+        ProgressManager.ResetAll();
+        ProgressManager.UnlockDefeat(1,"Trap");
+        ProgressManager.UnlockGallery(1,2);
+        if(Collection().Count!=4 || !ProgressManager.IsDefeatUnlocked(1,"Trap") ||
+           !ProgressManager.IsGalleryUnlocked(1,2)) throw new Exception("Individual unlocks");
+        ProgressManager.ResetAll();
+        if(Collection().Count!=2) throw new Exception("Collection reset");
+        Debug.Log("[GalleryAudit] stage isolation, legacy clear, replay, reset PASS");
     }
 
     // Independent fixture, outside campaign statistics. Keep saved journey progress intact.
@@ -705,10 +738,13 @@ public sealed class BalancePlay : MonoBehaviour
         for(int s=1;s<=3;s++)
         {
             string key=$"Gallery_S{s}_HP2";
-            bool hadTwo=ProgressManager.IsGalleryUnlocked(s,2);
-            bool hadOne=ProgressManager.IsGalleryUnlocked(s,1);
+            string clearKey=$"Clear_S{s}";
+            bool cleared=ProgressManager.IsClearUnlocked(s);
+            bool hadTwo=PlayerPrefs.HasKey(key);
+            bool hadOne=PlayerPrefs.HasKey($"Gallery_S{s}_HP1");
             try
             {
+                PlayerPrefs.DeleteKey(clearKey);
                 Random.InitState(11);
                 Game.StartGame(s);
                 yield return null;
@@ -727,6 +763,7 @@ public sealed class BalancePlay : MonoBehaviour
                 Debug.Log($"[HealthArt] S{s} 3-1-2 HP2=True");
                 Game.ReturnToIdle();
                 yield return null;
+                PlayerPrefs.DeleteKey(key);
                 Game.StartGame(s);
                 yield return null;
                 Hero.TakeDamage(1);
@@ -739,6 +776,7 @@ public sealed class BalancePlay : MonoBehaviour
             finally
             {
                 if(!hadOne) PlayerPrefs.DeleteKey($"Gallery_S{s}_HP1");
+                if(cleared) PlayerPrefs.SetInt(clearKey,1);
                 if(hadTwo) PlayerPrefs.SetInt(key,1);
                 else PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
@@ -768,6 +806,7 @@ public sealed class BalancePlay : MonoBehaviour
             if(Arg("-checkHealing","0")=="1") yield return CheckHealing();
             yield break;
         }
+        if(Arg("-checkGallery","0")=="1") CheckStageArt();
         using var rows=new StreamWriter(Path.Combine(Root,prefix+".csv")){AutoFlush=true};
         using var trace=new StreamWriter(Path.Combine(Root,prefix+"-trace.csv")){AutoFlush=true};
         rows.WriteLine("run,attempt,policy,stage,map,seed,result,turn,hp,killer,initial,seen,left,move,attack,Q,E,inputs,cells,simFrames,firstBossHit,bossCell,startCell,warned,boxed,bossWarnings,overlap,peak,bossHp,entryHp,healed,lost,firstHeal,firstHit,best,artCount,newArt");
@@ -819,6 +858,13 @@ public sealed class BalancePlay : MonoBehaviour
                 else yield return Until(()=>ResultScreen.BlocksGameplayInput,"next map");
                 yield return null;
                 var after=Collection();
+                if(!dead && map==3)
+                {
+                    var caption=Field<UnityEngine.UI.Text>(special,"defeatDiscoveryText");
+                    if(!caption.enabled || !caption.text.Contains("해금") ||
+                       after.Count(k=>k.StartsWith(stage+"-"))!=(stage==2?13:12))
+                        throw new Exception("Stage clear gallery "+plan+" "+stage);
+                }
                 int best=ProgressManager.GetBestMapTurns(stage,map);
                 if(previous.Except(after).Any() || ProgressManager.IsMapCleared(stage,map)==dead ||
                    (best>0)==dead || (map==3 && stage<3 && ProgressManager.IsStageUnlocked(stage+1)==dead))

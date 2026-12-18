@@ -437,7 +437,8 @@ public class SpecialSceneController : MonoBehaviour
                       ?? LoadImage($"Stage/Stage{stage}", $"StageClear_{stage}");
         SetupScene(clearSp, new Color(0.08f, 0.06f, 0.01f),
             $"STAGE {stage:00} COMPLETE", "새로운 전장이 열렸습니다", $"{stage:00}");
-        SetResultCaption($"{StageManager.GetBattlefieldName(stage)} 돌파");
+        SetResultCaption($"{StageManager.GetBattlefieldName(stage)} 돌파",
+            record.IsFirstClear ? "이 스테이지 그림 모두 해금" : null);
 
         SetBtn(btn1, $"스테이지 {stage + 1} 시작", null,
                () => StartCoroutine(LandscapeSeq(stage)));
@@ -462,7 +463,7 @@ public class SpecialSceneController : MonoBehaviour
             finaleLead.gameObject.SetActive(finaleLead.sprite != null);
             finaleStarted = Time.unscaledTime;
         }
-        SetResultCaption("전체 클리어");
+        SetResultCaption("전체 클리어", record.IsFirstClear ? "이 스테이지 그림 모두 해금" : null);
 
         SetBtn(btn1, "스테이지 1 다시", null,
             () => StartCoroutine(RetryBattleSeq(1, retryCurrentMap: false)));

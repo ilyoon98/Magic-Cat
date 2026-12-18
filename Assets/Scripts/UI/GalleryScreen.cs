@@ -577,9 +577,9 @@ public class GalleryScreen : MonoBehaviour
         string[] hpHints =
         {
             "해당 스테이지가 열리면 복원됩니다",
-            "전투 중 체력 2에 도달하면 해금됩니다",
-            "전투 중 체력 1에 도달하면 해금됩니다",
-            "전투 중 체력 0에 도달하면 해금됩니다",
+            "스테이지 클리어 또는 체력 2 도달 시 해금됩니다",
+            "스테이지 클리어 또는 체력 1 도달 시 해금됩니다",
+            "스테이지 클리어 또는 체력 0 도달 시 해금됩니다",
         };
         for (int c = 0; c < 4; c++)
         {
@@ -618,7 +618,7 @@ public class GalleryScreen : MonoBehaviour
         // ── Row 1 col 2: 클리어 ──────────────────────────────────────────
         {
             bool unlocked = ProgressManager.IsClearUnlocked(s);
-            SetCellMetadata(1, 2, "승리의 기록", "보스를 처치하면 해금됩니다");
+            SetCellMetadata(1, 2, "승리의 기록", "클리어하면 이 스테이지의 그림이 모두 열립니다");
             SetCell(1, 2, unlocked,
                 unlocked
                     ? StageArt.Victory(s)
@@ -635,8 +635,8 @@ public class GalleryScreen : MonoBehaviour
         {
             bool unlocked = ProgressManager.IsDefeatUnlocked(s, killerKeys[k].key);
             string defeatHint = killerKeys[k].key == "Trap"
-                ? "함정을 밟아 패배하면 해금됩니다"
-                : $"{KoreanLabel(killerKeys[k].key)}에게 패배하면 해금됩니다";
+                ? "스테이지 클리어 또는 함정 피해로 패배 시 해금됩니다"
+                : $"스테이지 클리어 또는 {KoreanLabel(killerKeys[k].key)}에게 패배 시 해금됩니다";
             SetCellMetadata(1, 3 + k, killerKeys[k].displayLabel, defeatHint);
             Sprite defeatSprite = (s >= 1 && s <= 3
                                    ? LoadSprite($"Defeat/Stage{s}/GameOver_Stage{s}A_{killerKeys[k].key}")

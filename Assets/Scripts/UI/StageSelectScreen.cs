@@ -214,7 +214,7 @@ public class StageSelectScreen : MonoBehaviour
             status[i].text = !open ? "잠김" : cleared ? "완료" : "진행 가능";
             captions[i].text = !open ? "잠김" : cleared ? "다시 도전" : "전투 시작";
             int a = ProgressManager.GetBestMapTurns(stage,1), b = ProgressManager.GetBestMapTurns(stage,2), c = ProgressManager.GetBestMapTurns(stage,3);
-            stageRecords[i].text = !open ? $"{StarLayout.Places[Mathf.Max(0,i-1)]} 보스 처치 시 열림"
+            stageRecords[i].text = !open ? $"{StarLayout.Places[Mathf.Max(0,i-1)]} 클리어 시 열림"
                 : a+b+c>0 ? $"최단 기록   {FormatTurns(a)}  /  {FormatTurns(b)}  /  {FormatTurns(c)}"
                 : "일반 전투 2회  ·  보스전 1회";
         }
