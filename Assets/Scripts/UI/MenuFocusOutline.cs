@@ -60,6 +60,7 @@ public sealed class MenuFocusOutline : MonoBehaviour, ISelectHandler, IDeselectH
 
     private void Awake()
     {
+        if (TryGetComponent<UIButtonFeedback>(out var feedback) && feedback.SelectionMotion != null) return;
         outline = new GameObject("FocusOutline", typeof(RectTransform));
         var rect = (RectTransform)outline.transform;
         rect.SetParent(transform, false);
@@ -92,11 +93,14 @@ public sealed class MenuFocusOutline : MonoBehaviour, ISelectHandler, IDeselectH
 
     public void OnSelect(BaseEventData eventData)
     {
-        outline.SetActive(true);
+        if (outline != null) outline.SetActive(true);
         onSelect?.Invoke();
     }
 
-    public void OnDeselect(BaseEventData eventData) => outline.SetActive(false);
+    public void OnDeselect(BaseEventData eventData)
+    {
+        if (outline != null) outline.SetActive(false);
+    }
 
     public void OnCancel(BaseEventData eventData)
     {

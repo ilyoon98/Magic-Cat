@@ -10,6 +10,7 @@ public class TitleScreen : MonoBehaviour
 
     private GameObject panel;
     private Button startButton;
+    private Text galleryCount;
     private Selectable lastFocusedButton;
     private HomeMagic aurora, meteor, tide, twins, atlas;
     private float homeStarted;
@@ -60,7 +61,7 @@ public class TitleScreen : MonoBehaviour
         var page = StarLayout.Page(panel.transform);
         aurora = HomeMagic.Aurora(page);
         meteor = HomeMagic.Meteor(page);
-        StarLayout.TextAt(page, "Eyebrow", -560, 411, 530, 60, "고양이 마법 전술", 32, StarLayout.Gold, TextAnchor.MiddleLeft);
+        StarLayout.TextAt(page, "Eyebrow", -534, 438, 540, 60, "고양이 마법 전술", 28, StarLayout.Mint);
         BuildLogo(page);
         void Shadow(float x, float y, float width)
         {
@@ -73,24 +74,26 @@ public class TitleScreen : MonoBehaviour
         twins = HomeMagic.Spell(StarLayout.Hero(page, 2, 35, -150, 3), 2);
         atlas = HomeMagic.Spell(StarLayout.Hero(page, 3, 640, -150, 3), 3);
         tide = HomeMagic.Spell(StarLayout.Hero(page, 1, 326, -136, 4), 1);
-        string[] names = { "StartButton", "HowToPlayButton", "GalleryButton", "SettingsButton", "QuitButton" };
-        string[] labels = { "게임 시작", "전술 교본", "그림 모음", "설정", "게임 종료" };
-        AtlasUI.Shape[] marks = { AtlasUI.Shape.Spell, AtlasUI.Shape.Paper, AtlasUI.Shape.Moon, AtlasUI.Shape.Sun, AtlasUI.Shape.Expand };
-        var controls = new Button[names.Length];
-        for(int i = 0; i < controls.Length; i++)
+        startButton = StarLayout.Action(page, "StartButton", "게임 시작", -534, 2, 555, 97, 37, true);
+        StarLayout.Icon(startButton.transform, AtlasUI.Shape.Spell, -230, 0, 34, BattlePixelStyle.Ink);
+        var gallery = StarLayout.Action(page, "GalleryButton", "그림 모음", -534, -105, 555, 84, 30);
+        galleryCount = StarLayout.Counter(gallery, 555);
+        var guide = StarLayout.Action(page, "HowToPlayButton", "전술 교본", -534, -204, 555, 81, 28);
+        var settings = StarLayout.Action(page, "SettingsButton", "설정", -534, -301, 555, 81, 28);
+        var quit = StarLayout.Action(page, "QuitButton", "게임 종료", -534, -398, 555, 81, 28);
+        var rows = new[] { startButton, gallery, guide, settings, quit };
+        for (int i = 0; i < rows.Length; i++)
         {
-            var b = StarLayout.Action(page,names[i],labels[i],-565, i==0 ? 12 : 2-82*i,520,i==0 ? 88 : 70,i==0 ? 38 : 31,i==0);
-            StarLayout.Icon(b.transform, marks[i], -204, 0, 34, i==0 ? BattlePixelStyle.Ink : BattlePixelStyle.Muted);
-            controls[i] = b;
+            MenuSelectionMotion.BindTab(rows[i], compact: false);
+            MenuFocusOutline.Connect(rows[i], up: i > 0 ? rows[i-1] : null,
+                down: i+1 < rows.Length ? rows[i+1] : null);
         }
-        for(int i = 0; i < controls.Length; i++)
-            MenuFocusOutline.Connect(controls[i], up: i>0 ? controls[i-1] : null, down: i<4 ? controls[i+1] : null);
-        startButton = controls[0];
+
         startButton.onClick.AddListener(OnStartClicked);
-        controls[1].onClick.AddListener(() => HowToPlayPanel.Instance?.Show());
-        controls[2].onClick.AddListener(() => { Hide(); GalleryScreen.Instance?.Show(); });
-        controls[3].onClick.AddListener(() => SettingsPanel.Instance?.Show());
-        controls[4].onClick.AddListener(() => Application.Quit());
+        gallery.onClick.AddListener(() => { Hide(); GalleryScreen.Instance?.Show(); });
+        guide.onClick.AddListener(() => HowToPlayPanel.Instance?.Show());
+        settings.onClick.AddListener(() => SettingsPanel.Instance?.Show());
+        quit.onClick.AddListener(() => Application.Quit());
         Show();
     }
 
@@ -99,11 +102,11 @@ public class TitleScreen : MonoBehaviour
         string[] words = { "MAGIC", "CATS" };
         for (int i = 0; i < 2; i++)
         {
-            float y = i == 0 ? 305 : 153;
-            StarLayout.TextAt(page,"LogoShadow", -559, y-9, 582, 168, words[i], i==0 ? 145 : 157,
-                new Color32(103,58,49,255), TextAnchor.MiddleLeft);
-            StarLayout.TextAt(page,"Logo", -559, y, 582, 168, words[i], i==0 ? 145 : 157,
-                StarLayout.Gold, TextAnchor.MiddleLeft);
+            float y = i == 0 ? 316 : 180;
+            int size = i == 0 ? 130 : 145;
+            StarLayout.TextAt(page, "LogoShadow", -534, y-8, 600, 168, words[i], size, new Color32(150,79,51,255));
+            StarLayout.TextAt(page, "Logo", -534, y, 600, 168, words[i], size,
+                i == 0 ? BattlePixelStyle.Paper : StarLayout.Gold);
         }
     }
 
@@ -116,6 +119,7 @@ public class TitleScreen : MonoBehaviour
     // 외부에서 타이틀로 돌아올 때 사용
     public void Show()
     {
+        galleryCount.text = GalleryScreen.CollectionCount();
         homeStarted = Time.unscaledTime;
         panel.SetActive(true);
         RestoreFocus();

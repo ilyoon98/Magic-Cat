@@ -1,0 +1,107 @@
+Menu PASS 2 / 37
+Menu PASS 14 / 37
+Menu PASS 16 / 37
+Menu capture title focus StartButton (UnityEngine.UI.Button)
+Menu PASS StartButton
+Menu PASS latest unlocked gallery
+Menu PASS GalleryButton
+Menu PASS HowToPlayButton
+Menu capture guide-row focus HowToPlayButton (UnityEngine.UI.Button)
+Menu PASS SettingsButton
+Menu PASS QuitButton
+Menu PASS SettingsButton
+Menu PASS SettingsButton
+Menu PASS HowToPlayButton
+Menu PASS StartButton
+Menu capture stages focus Card (UnityEngine.UI.Button)
+Menu PASS stage 2 selected
+Menu PASS stage 3 locked
+Menu PASS SwitchMenu
+Menu capture gallery focus Cell_1_0 (UnityEngine.UI.Button)
+Menu PASS Cell_1_0
+Menu PASS Preview
+Menu PASS Cell_1_0
+Menu capture locked focus Cell_1_2 (UnityEngine.UI.Button)
+Menu PASS Cell_1_2
+Menu PASS Cell_1_1
+Menu PASS FVClose
+Menu PASS skip locked pages
+Menu capture expanded focus FVClose (UnityEngine.UI.Button)
+Menu PASS Cell_1_0
+Menu PASS stage restored
+Menu PASS StartButton
+Menu PASS GalleryButton
+Menu PASS portrait tab active
+Menu capture filtered focus CategoryTab0 (UnityEngine.UI.Button)
+Menu PASS filtered portrait
+Menu PASS portrait available
+Menu PASS FVClose
+Menu PASS filter while expanded
+Menu capture defeat-locks focus CategoryTab2 (UnityEngine.UI.Button)
+Menu PASS five slots
+Menu PASS six slots
+Menu PASS Cell_1_0
+Menu PASS GalleryButton
+Menu PASS 27 / 37
+Menu PASS 37 / 37
+Menu capture title43 focus GalleryButton (UnityEngine.UI.Button)
+Menu capture stages43 focus Card (UnityEngine.UI.Button)
+Menu capture stagesWide focus Card (UnityEngine.UI.Button)
+Menu capture galleryWide focus Cell_1_0 (UnityEngine.UI.Button)
+WIDTH StartButton max=661
+WIDTH GalleryButton max=661
+WIDTH HowToPlayButton max=661
+WIDTH SettingsButton max=661
+WIDTH QuitButton max=661
+Menu PASS reduced motion immediately selected
+Menu PASS reduced motion immediately cleared
+WIDTH Card max=586
+WIDTH Card max=586
+WIDTH Card max=562
+WIDTH StageTab1 max=287
+WIDTH StageTab2 max=287
+WIDTH StageTab3 max=287
+WIDTH CategoryTab0 max=277
+WIDTH CategoryTab1 max=277
+WIDTH CategoryTab2 max=277
+FOCUS B PASS 618 rendered, 75 rapid changes
+Menu PASS loaded 1 Cell_0_0
+Menu PASS loaded 1 Cell_0_1
+Menu PASS loaded 1 Cell_0_2
+Menu PASS loaded 1 Cell_0_3
+Menu PASS loaded 1 Cell_1_0
+Menu PASS loaded 1 Cell_1_1
+Menu PASS loaded 1 Cell_1_2
+Menu PASS loaded 1 Cell_1_3
+Menu PASS loaded 1 Cell_1_4
+Menu PASS loaded 1 Cell_1_5
+Menu PASS loaded 1 Cell_1_6
+Menu PASS loaded 1 Cell_1_7
+Menu PASS loaded 2 Cell_0_0
+Menu PASS loaded 2 Cell_0_1
+Menu PASS loaded 2 Cell_0_2
+Menu PASS loaded 2 Cell_0_3
+Menu PASS loaded 2 Cell_1_0
+Menu PASS loaded 2 Cell_1_1
+Menu PASS loaded 2 Cell_1_2
+Menu PASS loaded 2 Cell_1_3
+Menu PASS loaded 2 Cell_1_4
+Menu PASS loaded 2 Cell_1_5
+Menu PASS loaded 2 Cell_1_6
+Menu PASS loaded 2 Cell_1_7
+Menu PASS loaded 2 Cell_1_8
+Menu PASS loaded 3 Cell_0_0
+Menu PASS loaded 3 Cell_0_1
+Menu PASS loaded 3 Cell_0_2
+Menu PASS loaded 3 Cell_0_3
+Menu PASS loaded 3 Cell_1_0
+Menu PASS loaded 3 Cell_1_1
+Menu PASS loaded 3 Cell_1_2
+Menu PASS loaded 3 Cell_1_3
+Menu PASS loaded 3 Cell_1_4
+Menu PASS loaded 3 Cell_1_5
+Menu PASS loaded 3 Cell_1_6
+Menu PASS loaded 3 Cell_1_7
+Menu PASS all artwork
+Menu PASS stage launch
+MENU QA COMPLETE

@@ -1,8 +1,8 @@
 # Magic Cats · 스테이지별 연출 작업표
 
-2026-12-18 · 현재 캠페인 3개 스테이지, 9개 맵, 적 14종 기준
+2026-12-23 · 현재 캠페인 3개 스테이지, 9개 맵, 적 14종 기준
 
-**시안·제작·검증 기록 95건 완료 · 실기기 확인 2건 남음** · [이전 Windows 빌드와 경고 점검](VisualReview-2026-12/technical-validation.md) · [입력·전환·승리 검사](VisualReview-2026-12/battle-checks.md). 기존 참조 누락과 에디터 검색 예외는 영향 범위까지 확인했으며 원본에 남아 있다.
+**시안·제작·검증 기록 99건 완료 · 실기기 확인 2건 남음** · [이전 Windows 빌드와 경고 점검](VisualReview-2026-12/technical-validation.md) · [입력·전환·승리 검사](VisualReview-2026-12/battle-checks.md). 기존 참조 누락과 에디터 검색 예외는 영향 범위까지 확인했으며 원본에 남아 있다.
 
 **보류 · 1-2와 2-2 첫 돌파 수집 보상** · 시안만 보관한다. 본편 그림 모음은 37장으로 유지한다. 재검토할 경우 C안 마법 유물을 우선하고 B안의 짧은 대사를 함께 고려한다.
 
@@ -27,7 +27,7 @@
 ## 수집과 다음 작업
 
 1. **그림 해금** · 1-3, 2-3, 3-3을 클리어하면 해당 스테이지의 모든 그림이 열린다. 기존 클리어 기록에도 적용된다. 클리어 전에는 체력 변화나 패배로 먼저 수집할 수 있다. 맵 선택 화면 추가는 보류한다.
-2. **UI·UX** · 갤러리와 결과 안내, [게임 방법](Image_Work_Backlog.md)의 한 칸 이동 예시, [전투 HUD](Playtest/battle-hud.md)의 버튼과 마력 게이지, 체력 표시와 툴팁을 수정했다. 다음은 메뉴를 닫았을 때 직전에 선택한 버튼으로 포커스가 복귀하는지 점검한다. 화면 디자인을 바꿀 때는 시안부터 검토한다.
+2. **UI·UX** · [게임 방법](Image_Work_Backlog.md)의 이동 예시, [전투 HUD](Playtest/battle-hud.md), 체력과 툴팁에 이어 [타이틀 A·전장 선택 A·그림 모음 B](VisualReview-2026-12/Menu-Review/Unity.md)를 적용했다. 다음 시안 후보는 설정·일시정지·승리·패배 메뉴다.
 3. **콘텐츠 방향** · 현재 9개 맵을 기준으로 둔다. [12맵으로 확장하는 안](Campaign_Expansion_Planning.md)과 새 콘텐츠를 만드는 안은 선택 전까지 별도로 보관한다. 기존 맵의 번호와 세이브 구조는 유지한다.
 
 ## 작업을 이어가는 방법
@@ -46,6 +46,10 @@
 
 | 날짜 | 대상 | 바꾼 부분과 근거 | 다음 확인 |
 |---|---|---|---|
+| 2026-12-23 | 메뉴 선택 동작 B 적용 | [타이틀 다섯 줄](VisualReview-2026-12/Menu-Review/Unity/selection.gif) · [세 화면 녹화](VisualReview-2026-12/Menu-Review/Unity/selection.mp4). 전술 교본과 설정을 분리하고 모든 줄의 왼쪽과 글자를 고정했다. 전장 카드와 갤러리 탭은 확장 폭과 반동을 줄였다. | 물리 패드로 빠른 이동 확인 |
+| 2026-12-23 | 타이틀 선택 동작 시안 | [동시 비교](VisualReview-2026-12/Menu-Review/select-ab.gif) · 왼쪽 끝, 글자와 클릭 영역을 고정했다. [A](VisualReview-2026-12/Menu-Review/select-A.mp4)는 0.18초간 너비를 늘린다. [B](VisualReview-2026-12/Menu-Review/select-B.mp4)는 0.092초에 최대 너비에 닿고 0.216초에 멈춘다. | 동작 선택 후 본편 적용 범위 결정 |
+| 2026-12-23 | 공통 메뉴 A·A·B 적용 | [타이틀](VisualReview-2026-12/Menu-Review/Unity/title.png) · [전장 선택](VisualReview-2026-12/Menu-Review/Unity/stages.png) · [그림 모음](VisualReview-2026-12/Menu-Review/Unity/gallery.png). 선택한 전장을 유지하며 두 메뉴를 오간다. 확대 중 잠긴 그림을 건너뛰며 현재 볼 수 있는 그림만 페이지 수에 포함한다. | 실제 패드와 Windows 빌드 확인 |
+| 2026-12-18 | 공통 메뉴 시안 | [세 화면 비교](VisualReview-2026-12/Menu-Review/compare.png) · [15초 영상](VisualReview-2026-12/Menu-Review/compare.mp4). A는 전장과 수집 정보를 나란히 배치하고 B는 선택한 캐릭터와 그림을 크게 보여 준다. 원래 대기 동작과 마법 효과를 사용했다. | 화면별 구성 선택 후 Unity 적용 |
 | 2026-12-18 | 체력과 바닥 툴팁 | [2-3 변경 전](Playtest/BossReview/hp-wall-before.png)과 [변경 후](Playtest/BossReview/hp-wall.png). 세 캐릭터의 체력과 자원 표시 배경을 통일했다. 툴팁 크기를 내용에 맞추고 가리킨 칸과 주요 전투 정보를 피해서 띄운다. | 실기기 마우스와 패드로 조준할 때 위치 확인 |
 | 2026-12-18 | 전투 HUD와 녹스 마력 균형 | [세 보스전 HUD 검사](Playtest/battle-hud.md). 스킬과 턴 종료 버튼을 입력 장치에 맞게 바꾸고, 녹스의 마력 막대와 강화 범위 안내를 수정했다. | 물리 패드 조작감 |
 | 2026-12-18 | 스테이지별 그림 해금 | [일반 진행 2회와 패배 후 재도전 1회](Playtest/BossReview/stage-gallery.csv) 모두 37장 수집. 이전 저장, 재실행, 초기화와 첫 클리어 안내를 검사했다. | 다음 Windows 빌드에 반영 |
@@ -249,6 +253,13 @@
 
 <a id="shared"></a>
 ## 공통 마감과 완료 기준
+
+- [x] **메뉴 선택 동작 B** · [Unity 검사 기록](VisualReview-2026-12/Menu-Review/Unity/checks.txt). 화면 전환 후 618프레임과 빠른 선택 전환 75회에서 글자·클릭 영역·왼쪽 끝 고정과 카드·탭 간격을 검사했다. 절약 모드에서는 반동을 생략한다.
+
+- [x] **타이틀 선택 동작 비교 시안** · [별도 Unity 테스트](VisualReview-2026-12/Menu-Review/SelectMotionQA.cs)에서 48fps로 두 안을 각각 6초씩 녹화했다. [576프레임](VisualReview-2026-12/Menu-Review/select-ab.mp4)에서 왼쪽 끝과 문구 위치, 글자 배율, 클릭 영역과 전술 교본의 확장 한도를 검사했다. 수집 수는 예시이며 본편 버튼은 변경하지 않았다.
+
+- [x] **메뉴 시안 비교** · [브라우저에서 A와 B 전환](VisualReview-2026-12/Menu-Review/index.html). 타이틀 A, 전장 선택 A, 그림 모음 B를 채택했다.
+- [x] **공통 메뉴 Unity 적용** · [검증 기록](VisualReview-2026-12/Menu-Review/Unity.md). 원래 대기 동작과 해금 규칙을 유지했다. 가상 입력으로 선택 복귀와 확대를 확인하고 그림 37장, F1 가림, 3개 화면 비율을 점검했다.
 
 - [x] **체력과 자원** · 세 전장에서 체력 3·2·1을 확인했다. [숲 배경과 하트](Playtest/BossReview/hp-fire.png)의 대비를 높이고 체력 1에서 숫자를 강조했다.
 - [x] **바닥 툴팁** · [배치 검사](Playtest/BossReview/hp-after.csv) 491,520건에서 체력·자원·행동·상단 표시, 파동 카운트다운, 이동 영역, 조준한 칸과 겹치지 않았다. [2-3에서 G6과 G5 함정이 함께 보인다](Playtest/BossReview/hp-trap.png).

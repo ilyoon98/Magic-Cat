@@ -100,6 +100,24 @@ internal sealed class StarLayout : MonoBehaviour
         return btn;
     }
 
+    internal static Text Counter(Button button, float width)
+    {
+        var caption = button.GetComponentInChildren<Text>();
+        caption.alignment = TextAnchor.MiddleLeft;
+        caption.rectTransform.sizeDelta = new Vector2(width - 60, 64);
+        return TextAt(button.transform, "Count", 0, 0, width - 60, 64, "", 25, Gold, TextAnchor.MiddleRight);
+    }
+
+    internal static (Button back, Button swap, Text count) MenuHeader(Transform page, bool gallery)
+    {
+        Box(page, "Header", 0, 470, 1920, 140, new Color32(9,19,40,236));
+        Box(page, "Rule", 0, 400, 1920, 3, BattlePixelStyle.Line);
+        TextAt(page, "Title", 0, 470, 650, 80, gallery ? "그림 모음" : "전장 선택", 51, BattlePixelStyle.Paper);
+        var back = Action(page, "BackBtn", "뒤로", -804, 470, 192, 78, 30);
+        var swap = Action(page, "SwitchMenu", gallery ? "전장 선택" : "그림 모음", 738, 470, 324, 78, 28);
+        return (back, swap, Counter(swap, 324));
+    }
+
     private static Sprite rune;
     private static Sprite RuneSprite()
     {

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magic Cats · 메뉴 시안</title>
+<link rel="stylesheet" href="menu.css">
+<header>
+  <strong>MAGIC CATS <small>메뉴 시안</small></strong>
+  <nav aria-label="구성"><button data-mode="A">A · 한눈에</button><button data-mode="B">B · 장면 중심</button></nav>
+  <nav aria-label="화면"><button data-go="0">타이틀</button><button data-go="1">전장 선택</button><button data-go="2">그림 모음</button></nav>
+  <select aria-label="예시 진행도"><option value="0">처음 시작</option><option value="1" selected>2스테이지 진행 중</option><option value="2">3스테이지 진행 중</option><option value="3">전체 클리어</option></select>
+  <button id="motion">움직임 끄기</button>
+</header>
+<main><div id="frame"><div id="game"></div></div></main>
+<footer><span id="comment"></span><span>A / B 안 전환　 1–3 화면 전환　 방향키 · Enter · Esc</span></footer>
+<script src="timings.js"></script>
+<script src="menu.js"></script>
+</html>

@@ -1239,6 +1239,7 @@ public class UIButtonFeedback : MonoBehaviour,
     IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler,
     ISelectHandler, IDeselectHandler, ISubmitHandler
 {
+    internal MenuSelectionMotion SelectionMotion { get; set; }
     private RectTransform rect;
     private Button button;
     private bool hovered, selected, pressed, attention;
@@ -1252,6 +1253,13 @@ public class UIButtonFeedback : MonoBehaviour,
     private void Update()
     {
         bool active = button == null || button.IsInteractable();
+        if (SelectionMotion != null)
+        {
+            // Pointer movement selects the button too. A stationary pointer must
+            // not keep a second selection when the player switches to the pad.
+            SelectionMotion.Tick(active && selected, pressed);
+            return;
+        }
         if (!pressed && !hovered && !selected && !attention && kick == 0 && Mathf.Abs(rect.localScale.x-1)<.0001f) return;
         bool motion = CombatPresentationSettings.Density > 0;
         float target = 1f;
@@ -1305,6 +1313,7 @@ public class UIButtonFeedback : MonoBehaviour,
     private void OnDisable()
     {
         selected = hovered = pressed = false;
+        SelectionMotion?.Reset();
         kick = 0;
         if (rect != null) rect.localScale = Vector3.one;
     }
